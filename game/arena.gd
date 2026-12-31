@@ -44,6 +44,7 @@ const Gush := preload("res://game/gush.gd")
 const Clots := preload("res://game/clots.gd")
 const Brass := preload("res://game/brass.gd")
 const Rites := preload("res://game/rites.gd")
+const Bowels := preload("res://game/bowels.gd")
 const Vents := preload("res://game/vents.gd")
 const Shell := preload("res://game/shell.gd")
 const Rig := preload("res://game/rig.gd")
@@ -162,6 +163,7 @@ var area := Rect2i(0, 0, COLS, ROWS) # and which cells the floor covers
 var ways := Ways.new(self) # where things and enemies can go
 var level: Node3D # the floor being fought on
 var shell: Shell # what makes the floor the inside of a building, or null
+var bowels: Bowels # what lives in a floor of flesh, or null
 var goal: Goals # what this floor wants from you besides killing everybody, or null
 var rig: Rig # what makes the floor an oil rig, or null
 var hose := Hose.new() # on the walls of indoor floors
@@ -473,7 +475,7 @@ func is_up() -> bool:
 		var around := AStarGrid2D.new()
 		around.region = Floors.area(tower_seed, wave + 1)
 		around.update()
-		upper = {level = next, map = site.map, grid = around, area = around.region, wave = wave + 1, shell = next.get_node_or_null("shell"), rig = next.get_node_or_null("rig"), crane = next.get_node_or_null("crane"), goal = null,
+		upper = {level = next, map = site.map, grid = around, area = around.region, wave = wave + 1, shell = next.get_node_or_null("shell"), bowels = next.get_node_or_null("bowels"), rig = next.get_node_or_null("rig"), crane = next.get_node_or_null("crane"), goal = null,
 			holes = Holes.new(self), clings = Clings.new(self)}
 		up_there("holes", "moves_in")
 		if upper_is in broken_up:
@@ -650,7 +652,7 @@ func rains_on(floor_number: int) -> bool:
 # Earth thrown up by something underneath.
 func dig(at: Vector3, power: float) -> void:
 	for big: bool in [false, true]:
-		var p := burst(at, Color("2f2015") if not crane else Color("5a3420"), int(power * (10 if big else 26)), 0.11 if big else 0.056)
+		var p := burst(at, Color("2f2015") if not crane and not bowels else Color("5a3420"), int(power * (10 if big else 26)), 0.11 if big else 0.056)
 		p.direction = Vector3.UP
 		p.spread = 48
 		p.slowest = 1.5
@@ -1001,7 +1003,7 @@ func start_wave() -> void:
 		coop.net.tell("wave", [wave, to_spawn])
 	if goal:
 		player.last.goes_on()
-	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else "%s\n%s" % [Floors.NAMES.railway, Floors.TWISTS[twist()].name] if train and twist() else "THE NEXT FLOOR HANGS ON CHAINS" if slab else Floors.TWISTS[twist()].name if twist() else Floors.NAMES.railway if train else "THE BLACK FORGE IS OUT THERE" if Floors.has_press(wave) and wave <= Floors.PRESSES else Floors.theme(tower_seed, wave).name], true)
+	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.theme(tower_seed, wave).name if bowels else "%s\n%s" % [Floors.NAMES.railway, Floors.TWISTS[twist()].name] if train and twist() else "THE NEXT FLOOR HANGS ON CHAINS" if slab else Floors.TWISTS[twist()].name if twist() else Floors.NAMES.railway if train else "THE BLACK FORGE IS OUT THERE" if Floors.has_press(wave) and wave <= Floors.PRESSES else Floors.theme(tower_seed, wave).name], true)
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 
@@ -1089,7 +1091,7 @@ func floor_cleared() -> void:
 		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
 	get_tree().create_timer(0.08, false).timeout.connect(yard.open_market) # the floor above was work enough for one frame
 	hud.waiting.clear() # whatever still waits to be read is about the fight
-	hud.announce(slab.tells() if fell else "%s\n%s" % ["FLOOR CLEARED" if not called else "THE BELL STILL SWINGS", ("Take a coffin" if not called else "Take one more coffin") + (", choose a floor, climb" if not Floors.one_way(wave + 1) else ", then climb")])
+	hud.announce(slab.tells() if fell else "%s\n%s" % ["FLOOR CLEARED" if not called else "THE BELL STILL SWINGS", ("Take a coffin" if not called else "Take one more coffin") + (", choose a floor, climb" if not Floors.one_way(wave + 1, tower_seed) else ", then climb")])
 	danger.clear(self)
 	play("rumble")
 	# The weight settles overhead after the last gunshot dies away.
@@ -1290,6 +1292,7 @@ func settle_in(floor_number: int) -> void:
 	hose.moves_in()
 	clots.moves_in()
 	shell = level.get_node_or_null("shell")
+	bowels = level.get_node_or_null("bowels")
 	rig = level.get_node_or_null("rig")
 	goal = level.get_node_or_null("goal")
 	train = level.get_node_or_null("train")
@@ -1817,6 +1820,8 @@ func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") ->
 	carriers.blasted(at, reach, damage)
 	loose.blasted(at, reach, damage)
 	worm.blasted(at, reach, damage)
+	if bowels:
+		bowels.blasted(at, reach, damage)
 	if damage >= 50:
 		shakes(at, reach)
 	if rush.bell and not rush.deafens and rush.bell.middle().distance_to(at) < reach and damage >= 50:

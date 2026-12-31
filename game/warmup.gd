@@ -191,6 +191,9 @@ func _ready() -> void:
 		smoke.local_coords = true # or the particles don't get tiny with all the rest: an orange box stood before the headstone (the user, twice)
 		all.add_child(smoke)
 		smoke.emitting = true
+	for part in [[true, true], [false, false]]: # the jaws of a mouth, and the heart (bowels.gd)
+		all.add_child(Arena.shown(Arena.Bowels.Look.jaw(part[0], part[1]), null))
+	Arena.Bowels.Look.heart().map(all.add_child)
 	all.add_child(arena.worm.Look.sample()) # copies of a wet part of a body
 	for m in Collapse.samples():
 		all.add_child(m)

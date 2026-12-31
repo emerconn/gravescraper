@@ -160,7 +160,7 @@ func add_windows(root: Node3D, r: Rect2, axis: int, out: Vector2i, rng: RandomNu
 		if b.tired(): await b.go
 		var middle: Vector3 = spot.call((i + 0.5) * wide - long / 2, (SILL + HEAD) / 2)
 		var bars := []
-		if rng.randf() < 0.14: # boarded up
+		if rng.randf() < 0.14 and look.wall != "bowels": # boarded up
 			for k in 4:
 				bars.append([Transform3D(Basis(Vector3(out.x, 0, out.y), rng.randf_range(-0.12, 0.12)), middle + Vector3.UP * (0.85 - k * 0.55)), size.call(wide - 0.3, 0.42, 0.07), arena.planks])
 		else:
@@ -205,6 +205,8 @@ func loses(cell: Vector2i, way: Vector3) -> void:
 	if cell in saints:
 		break_saint(cell, way, false)
 		return
+	if arena.bowels:
+		arena.bowels.tears_out(cell)
 	if cell in veils:
 		tears_veil(cell, way)
 	elif cell in doors and way:
@@ -228,6 +230,8 @@ func tint(rng: RandomNumberGenerator) -> Color:
 		return Color(["b02a1a", "1a4ab0", "b0841a", "1a8a4a", "6a2ab0"][rng.randi() % 5], 0.55)
 	if look.wall == "neon":
 		return Color("402a60", 0.5)
+	if look.wall == "bowels": # skin
+		return Color("a5714e", 0.62)
 	return Color("9fd0d8", 0.12)
 
 # All the panes at once. Behind each pane are six splinters that stay in the frame when the pane breaks.
@@ -252,6 +256,8 @@ func pierce(from: Vector3, to: Vector3) -> bool:
 	var b := to_local(to)
 	if disco:
 		disco.pierced(a, b)
+	if arena.bowels and arena.shell == self:
+		arena.bowels.pierced(a, b)
 	for cell: Vector2i in saints:
 		if crosses(cell, a, b):
 			break_saint(cell, (b - a).normalized())
@@ -394,7 +400,7 @@ func smash_pane(p: Dictionary, way: Vector3) -> void:
 	for k in 5:
 		var from: Vector3 = middle + side * (k - 2) * p.wide * 0.2 + Vector3.UP * randf_range(-0.8, 0.8)
 		for big: bool in [false, true]:
-			var b = arena.burst(from, Color("bfe4ea") if look.wall != "arch" else Color(p.color, 1).lightened(0.3), 9 if big else 22, 0.13 if big else 0.05)
+			var b = arena.burst(from, Color("bfe4ea") if look.wall not in ["arch", "bowels"] else Color(p.color, 1).lightened(0.3), 9 if big else 22, 0.13 if big else 0.05)
 			b.direction = way + Vector3.UP * 0.25
 			b.spread = 50
 			b.slowest = 1.5
@@ -535,6 +541,11 @@ func hang(at: Vector2i) -> void:
 	add_child(node)
 	var top_at := (DOOR.y + Arena.WALL_H) / 2
 	frames[at] = []
+	if look.wall == "bowels": # a mouth (bowels.gd)
+		for b: Array in Arena.Bowels.Look.LIPS:
+			frames[at].append([Transform3D(Basis(), node.position + node.basis * b[1]), (node.basis * b[0]).abs(), Arena.Bowels.Look.meat(b[2])])
+		node.free()
+		return
 	for b: Array in [[Vector3(2, Arena.WALL_H - DOOR.y, 1.0), Vector3(0, top_at, 0), "stone", 0.0], [Vector3(2, 0.14, 1.16), Vector3(0, DOOR.y + 0.07, 0), "stone", 0.35], [Vector3(0.123, DOOR.y, 1.163), Vector3(-0.9765, DOOR.y / 2, 0), "stone", 0.35], [Vector3(0.123, DOOR.y, 1.163), Vector3(0.9765, DOOR.y / 2, 0), "stone", 0.35]]: # an odd width: a pipe on the wall beside ends 0.92 from the middle
 		frames[at].append([Transform3D(Basis(), node.position + node.basis * b[1]), (node.basis * b[0]).abs(), Arena.matte(Color(look[b[2]]).darkened(b[3]))])
 	if at in veils: # only the frame
@@ -716,6 +727,8 @@ func tears_off(d: Dictionary, way: Vector3) -> void:
 func break_door(at: Vector2i, way: Vector3, told := true) -> void:
 	if at in veils: # half of the frame has gone (holes.gd)
 		tears_veil(at, way)
+		return
+	if at not in doors: # a mouth
 		return
 	var d: Dictionary = doors[at]
 	if d.broken:
@@ -922,7 +935,7 @@ func add_lamps(root: Node3D) -> void:
 		if plan[at] in ".SHc" and not (disco and disco.is_near(at)):
 			spots.append(at)
 	var rng := Arena.seeded(hash([arena.tower_seed, number, "ceiling lamps"]))
-	var hangs: bool = look.wall in ["crypt", "arch", "tank", "hedge"]
+	var hangs: bool = look.wall in ["crypt", "arch", "tank", "hedge", "bowels"]
 	for at: Vector2i in Floors.shuffled(spots, "%d/%d/lamps" % [arena.tower_seed, number]):
 		var here: Vector3 = arena.cell_center(at.x, at.y)
 		if lamps.size() >= Arena.Builder.MOST_LAMPS or lamps.any(func(l: Dictionary) -> bool: return Vector2(l.at.x - here.x, l.at.z - here.z).length() < Arena.Builder.LAMP_REACH * 0.62):

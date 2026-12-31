@@ -82,6 +82,14 @@ heart_rings={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+pulse_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pulse={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 wind={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

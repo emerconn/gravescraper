@@ -47,7 +47,8 @@ func horde() -> void:
 		a.timer = 0.0
 		var middle := Vector3.ZERO
 		var cells: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == ".")
-		cells.sort_custom(func(m: Vector2i, n: Vector2i) -> bool: return a.path(a.cell_center(m.x, m.y), a.cell_center(cells[0].x, cells[0].y)).size() < a.path(a.cell_center(n.x, n.y), a.cell_center(cells[0].x, cells[0].y)).size())
+		var first: Vector2i = cells[0] # and not `cells[0]` in there: the sort moves the cell about, and the player stood in another place in every third run
+		cells.sort_custom(func(m: Vector2i, n: Vector2i) -> bool: return a.path(a.cell_center(m.x, m.y), a.cell_center(first.x, first.y)).size() < a.path(a.cell_center(n.x, n.y), a.cell_center(first.x, first.y)).size())
 		middle = a.cell_center(cells[cells.size() / 2].x, cells[cells.size() / 2].y) + Vector3.UP * a.floor_y(16)
 		a.player.position = middle
 		a.player.velocity = Vector3.ZERO

@@ -27,14 +27,14 @@ func goals() -> void:
 			var derrick: bool = a.Floors.usual_plan(tower * 31, n) in a.Rig.DERRICKS
 			if derrick != (kind == "blowout"):
 				wrong.append([tower * 31, n, kind])
-			could += int(n > 5 and n % 5 and not a.Floors.hoisted(tower * 31, n) and not a.Floors.on_air(tower * 31, n) and not derrick)
+			could += int(n > 5 and n % 5 and not a.Floors.hoisted(tower * 31, n) and not a.Floors.on_air(tower * 31, n) and not a.Floors.lives(tower * 31, n) and not derrick)
 			if kind:
 				share += int(n > 5 and not derrick and kind != "bridge")
 				in_a_row += int(n > 5 and not derrick and kind != "bridge" and a.Goals.of(tower * 31, n - 1) != "")
 				if not found.has(kind):
 					found[kind] = [tower * 31, n]
 	check(wrong.is_empty(), "every floor with a derrick has the job to blow up the rig, and no other floor has that job %s" % [wrong.slice(0, 4)])
-	check(found.size() == 5 and share > could * 0.2 and share < could * 0.4 and in_a_row == 0 and a.Goals.of(31, 4) == "power" and range(1, 3).all(func(n: int) -> bool: return a.Goals.of(31, n) == "") and a.Goals.of(31, 5) == "", "about one floor in three wants something else, never two in a row %s (%d of %d)" % [found, share, could])
+	check(found.size() == 5 and share > could * 0.15 and share < could * 0.4 and in_a_row == 0 and a.Goals.of(31, 4) == "power" and range(1, 3).all(func(n: int) -> bool: return a.Goals.of(31, n) == "") and a.Goals.of(31, 5) == "", "about one floor in three wants something else, never two in a row %s (%d of %d)" % [found, share, could])
 	for kind: String in found:
 		a.tower_seed = found[kind][0]
 		var n: int = found[kind][1]

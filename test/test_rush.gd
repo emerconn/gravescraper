@@ -467,7 +467,7 @@ func in_the_middle() -> void:
 		await fight(a, 0.3, 120)
 		check(a.next != null, "and the floor still ends")
 	# Everybody dies at once
-	await begin(a, 6 if a.Goals.of(1, 6) == "" else 2)
+	await begin(a, 6 if a.Goals.of(1, 6) == "" and not a.Floors.lives(1, 6) else 2)
 	await comes_to(a, "tide")
 	await frames(100)
 	a.slay_all()
@@ -583,7 +583,7 @@ func where_bells_hang() -> void:
 		a.tower_seed = of[0]
 		a.Floors.made.clear()
 		a.Floors.picked.clear()
-		if of[1] % 5 == 0 or a.Goals.of(of[0], of[1]) or a.Floors.plan_of(of[0], of[1]) == "crane" or a.Floors.slabbed(of[0], of[1]):
+		if of[1] % 5 == 0 or a.Goals.of(of[0], of[1]) or a.Floors.plan_of(of[0], of[1]) in ["crane", "bowels", "rift"] or a.Floors.slabbed(of[0], of[1]):
 			continue
 		clear(a)
 		a.go_to_floor(of[1])

@@ -128,7 +128,7 @@ func _process(delta: float) -> void:
 			var up: int = arena.wave + 1
 			var way := Floors.other_way(arena.tower_seed, up)
 			above(Floors.picked.get(up, {}) if not arena.next else {} if up in Floors.picked else way)
-			if not Floors.one_way(up):
+			if not Floors.one_way(up, arena.tower_seed):
 				other = way
 	var steps := Engine.get_physics_frames()
 	var stepped := steps != seen and delta < FAST and not Gore.at_once # everybody has just moved in this frame. The next one is half empty
@@ -305,7 +305,7 @@ class Site extends Node:
 				await go
 		ground = ground.duplicate()
 		self.ground = ground
-		ground.set_shader_parameter("about", Arena.Laid.about(plan, Floors.plan_of(tower, number) != "crane"))
+		ground.set_shader_parameter("about", Arena.Laid.about(plan, Floors.plan_of(tower, number) not in ["crane", "bowels"]))
 		if tired(): await go
 		var torn := plan # the map with the holes
 		if how.has("holes"):
@@ -347,6 +347,9 @@ class Site extends Node:
 				frame.derrick.is_over(true)
 		# dress() makes the bare boxes look like something.
 		var whole := plan # the walls without a window
+		if inside and look.wall == "bowels":
+			whole = plan.duplicate()
+			whole[Floors.heart(tower, number)] = "w" # the heart hangs in there
 		if inside and inside.saints:
 			whole = plan.duplicate()
 			for at: Vector2i in inside.saints:
@@ -369,6 +372,12 @@ class Site extends Node:
 		if inside:
 			inside.glaze()
 			await inside.add_lamps(root)
+			if look.wall == "bowels":
+				var alive := Arena.Bowels.new()
+				root.add_child(alive)
+				await alive.setup(arena, number, plan, self)
+				if note or how.has("holes") or how.has("dark"):
+					alive.is_over()
 			lamps.assign(inside.lamps.map(func(l: Dictionary) -> Vector3: return l.light.position))
 		elif not hoisted:
 			arena.builder.add_lamps(root, plan, look, posts, number)

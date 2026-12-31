@@ -745,7 +745,7 @@ func hangs_there() -> void:
 	var wrong := []
 	var inside := 0
 	for n: int in range(1, 13):
-		if not a.Floors.is_inside(a.tower_seed, n):
+		if not a.Floors.is_inside(a.tower_seed, n) or a.Floors.lives(a.tower_seed, n): # no fire brigade has been where the walls are flesh
 			continue
 		a.go_to_floor(n)
 		await frames(50)

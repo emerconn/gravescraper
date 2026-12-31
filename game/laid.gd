@@ -8,11 +8,11 @@ const FLOORS := 1024 # blocks to a floor's picture, 32 m
 const WALLS := 512 # and to a wall's
 const THINGS := 256 # and to what single things are made of
 const KEEP := 4 # floors' pictures, for this floor, the next and the floor the player could take instead. The pictures are 11 MB each
-const KINDS := ["flags", "poured", "setts", "mats", "carpet", "tiles", "firebrick", "marble", "dancefloor", "earth", "clay", "plates", "asphalt", "boards", "ashlar", "brick", "planks", "rock", "worn", "steel", "timber", "leaves", "plaster", "tiled", "boiler", "gunmetal"]
+const KINDS := ["flags", "poured", "setts", "mats", "carpet", "tiles", "firebrick", "marble", "dancefloor", "earth", "clay", "plates", "asphalt", "boards", "ashlar", "brick", "planks", "rock", "worn", "steel", "timber", "leaves", "plaster", "tiled", "boiler", "gunmetal", "skin", "sinew", "gut"]
 const OF := { # theme: what's on the theme's floor, and what the walls around the floor are made of
 	"THE GRAVEYARD": ["flags", "ashlar"], "THE SCAFFOLD": ["poured", "rock"], "THE GARDENS": ["setts", "ashlar"], "THE HOIST": ["mats", "rock"], "THE OFFICES": ["carpet", "rock"],
 	"THE MORGUE": ["tiles", "ashlar"], "THE BOILERS": ["firebrick", "brick"], "THE CATHEDRAL": ["marble", "ashlar"], "THE NIGHTCLUB": ["dancefloor", "rock"], "THE STUDIO": ["poured", "rock"], "THE CATACOMBS": ["earth", "ashlar"],
-	"THE GREENHOUSE": ["clay", "brick"], "THE RIG": ["plates", "rock"], "THE REFINERY": ["asphalt", "brick"], "THE GALLOWS": ["boards", "ashlar"],
+	"THE GREENHOUSE": ["clay", "brick"], "THE RIG": ["plates", "rock"], "THE REFINERY": ["asphalt", "brick"], "THE GALLOWS": ["boards", "ashlar"], "THE BOWELS": ["skin", "sinew"],
 }
 
 const GREY := Color(0.5, 0.5, 0.5) # what walls are drawn in, because the wall's material gives the wall the colour
@@ -36,7 +36,7 @@ static func pictures(kind: String, base := GREY, line := DARK) -> Array:
 			blank = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
 			for k in KEEP + 1: # in a fight a new picture makes the main thread wait 5 to 11 ms for the graphics chip, so floors paint over old pictures
 				spares.append(pair(FLOORS))
-		var wide := FLOORS if base != GREY else THINGS if kind in ["worn", "steel", "timber", "leaves", "gunmetal"] else WALLS
+		var wide := FLOORS if base != GREY else THINGS if kind in ["worn", "steel", "timber", "leaves", "gunmetal", "gut"] else WALLS
 		var free := range(spares.size() if wide == FLOORS else 0).filter(func(k: int) -> bool: return spares[k][0].get_reference_count() <= 2) # 3 as soon as a material still shows the picture
 		made = spares.pop_at(free[0]) if free else pair(wide)
 		if wide == FLOORS:
@@ -721,6 +721,58 @@ Spot gunmetal(ivec2 c, vec3 base, vec3 line) {
 	return s;
 }
 
+// --- THE BOWELS (bowels.gd). In all three `metal` says how much of a vein is there, and paint.gd sends the beat of the heart along the veins ---
+
+// 1 in the middle of a vein, 0 beside: a crooked line where a hill is just half as high
+float vein(ivec2 c, int far, float wide_, int s) {
+	vec2 q = vec2(c) + 7.0 * vec2(hills(vec2(c), 16, s + 3) - 0.5, hills(vec2(c), 16, s + 4) - 0.5);
+	return 1.0 - smoothstep(wide_ * 0.45, wide_, abs(hills(q, far, s) * 0.8 + hills(q, far / 2, s + 1) * 0.2 - 0.5));
+}
+vec3 vessel(ivec2 c) { return mix(vec3(0.2, 0.15, 0.25), vec3(0.29, 0.2, 0.31), grain(c, 2, 31)); }
+vec3 fat(ivec2 c) { return mix(vec3(0.42, 0.35, 0.22), vec3(0.52, 0.45, 0.3), grain(c, 3, 32)) * (0.85 + 0.2 * grain(c, 1, 33)); }
+
+// Underfoot: wet folds that wind like a brain, fat in patches, and veins under the skin
+Spot skin(ivec2 c, vec3 base, vec3 line) {
+	float fine = grain(c, 2, 1), fines = grain(c, 1, 2);
+	vec2 q = vec2(c) + 18.0 * vec2(hills(vec2(c), 32, 3) - 0.5, hills(vec2(c), 32, 4) - 0.5);
+	float one = abs(hills(q, 32, 5) * 0.8 + hills(q, 16, 6) * 0.2 - 0.5), two = abs(hills(q, 64, 7) - 0.5);
+	float furrow = min(one * 1.5, two * 2.6 + 0.04), high = smoothstep(0.0, 0.15, furrow), lie = patches(c, 128, 9);
+	Spot s = Spot(mix(line * 1.3, base, high) * (0.9 + 0.12 * fine + 0.05 * fines) * mix(vec3(1.09, 0.98, 0.93), vec3(0.9, 0.96, 1.05), lie), 0.16 + 0.62 * high + 0.05 * fine, 0.3 - 0.1 * high + 0.18 * fine, 0.0);
+	s.tint *= 1.0 + 0.16 * smoothstep(0.2, 0.42, furrow);
+	if (patches(c + 90, 64, 12) + 0.05 * fine > 0.7) { s = Spot(mix(fat(c), s.tint, 0.35), 0.62 + 0.2 * grain(c, 3, 13), 0.4, 0.0); }
+	if (fines > 0.988) { s.tint *= 0.66; s.high -= 0.1; } // pores
+	float big = vein(c, 128, 0.02, 15), small = vein(c, 64, 0.022, 21) * step(0.5, hills(vec2(c), 128, 25));
+	s.metal = max(big, small * 0.8);
+	s.tint = mix(s.tint, vessel(c), 0.75 * s.metal);
+	s.high = min(s.high + 0.2 * big, 1.0);
+	return s;
+}
+
+// The walls: muscle that runs up in soft strands, folds between the muscles, and pale tendons
+Spot sinew(ivec2 c, vec3 base, vec3 line) {
+	float fine = grain(c, 2, 1), fines = grain(c, 1, 2);
+	vec2 q = vec2(c) + vec2(34.0 * (hills(vec2(c), 64, 3) - 0.5), 14.0 * (hills(vec2(c), 64, 4) - 0.5)), up = vec2(q.x, float(c.y) * 0.125);
+	float strand = hills(up, 4, 5) * 0.6 + hills(up, 8, 6) * 0.4, furrow = abs(hills(vec2(q.x, q.y * 0.5), 32, 7) * 0.85 + hills(q, 16, 8) * 0.15 - 0.5), high = smoothstep(0.0, 0.1, furrow);
+	Spot s = Spot(mix(line * vec3(1.1, 0.8, 0.82), base, high) * (0.78 + 0.34 * strand + 0.06 * fine + 0.05 * fines) * mix(vec3(1.07, 0.97, 0.94), vec3(0.93, 0.98, 1.04), hills(vec2(c), 64, 9)), 0.15 + 0.4 * high + 0.35 * strand, 0.36 + 0.16 * fine, 0.0);
+	if (strand > 0.72 && high > 0.6) { s.tint = mix(s.tint, base * vec3(1.55, 1.45, 1.25), 0.7); s.high += 0.1; } // a tendon
+	if (patches(c + 60, 64, 12) > 0.71) { s = Spot(mix(s.tint, base * vec3(1.4, 1.25, 0.9), 0.6) * (0.85 + 0.2 * grain(c, 3, 13)), 0.6 + 0.2 * grain(c, 3, 14), 0.4, 0.0); }
+	float v = max(vein(c, 128, 0.024, 15), vein(c, 32, 0.03, 21) * step(0.55, hills(vec2(c), 64, 25)) * 0.8);
+	s.tint = mix(s.tint, vessel(c), v);
+	s.high = min(s.high + 0.25 * v, 1.0);
+	s.metal = v;
+	return s;
+}
+
+// Organs, gums, lids: smooth and wet, with fine veins
+Spot gut(ivec2 c, vec3 base, vec3 line) {
+	float fine = grain(c, 2, 1), fines = grain(c, 1, 2), lump = hills(vec2(c), 16, 3);
+	Spot s = Spot(base * (0.74 + 0.22 * lump + 0.12 * fine + 0.08 * fines) * mix(vec3(1.08, 0.97, 0.94), vec3(0.92, 0.98, 1.04), hills(vec2(c), 64, 5)), 0.35 + 0.5 * lump, 0.24 + 0.2 * fine, 0.0);
+	if (fines > 0.985) { s.tint *= 0.75; }
+	s.metal = vein(c, 32, 0.035, 9) * 0.85;
+	s.tint = mix(s.tint, vessel(c), s.metal);
+	return s;
+}
+
 Spot at(int kind, ivec2 c, vec3 base, vec3 line) {
 	Spot s = Spot(vec3(0.0), 0.5, 1.0, 0.0);
 	switch (kind) {
@@ -749,6 +801,9 @@ Spot at(int kind, ivec2 c, vec3 base, vec3 line) {
 		case 22: s = plaster(c, base, line); break;
 		case 23: s = tiled(c, base, line); break;
 		case 24: s = boiler(c, base, line); break;
+		case 26: s = skin(c, base, line); break;
+		case 27: s = sinew(c, base, line); break;
+		case 28: s = gut(c, base, line); break;
 		default: s = gunmetal(c, base, line); break;
 	}
 	return s;

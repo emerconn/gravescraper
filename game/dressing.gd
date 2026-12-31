@@ -4,6 +4,7 @@ extends RefCounted
 
 const Arena := preload("res://game/arena.gd")
 const Stained := preload("res://game/stained.gd")
+const Bowels := preload("res://game/bowels_look.gd") # walls and organs of THE BOWELS
 const H := 4.0 # walls
 
 var grates: Array[Vector3] = [] # glowing grates, which are more than decoration (vents.gd)
@@ -208,6 +209,8 @@ func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
 				var from := some(-0.5, 0.5)
 				for way: Vector3 in [aside(1, turned), aside(-1, turned), Vector3.DOWN]:
 					grows(under + Vector3.UP * 0.03 + aside(from, turned) + aside(side, not turned), way, rng.randi_range(2, 4))
+		"bowels":
+			Bowels.ceiling(self, at, cell, open)
 		_:
 			plate.call("33363a", 0.5)
 
@@ -556,7 +559,13 @@ func painted_set(face: Vector3, way: Vector3, turned: bool, scene: int) -> void:
 	for x: float in [-0.97, 0.97]: # and the canvas has come off the frame at the edge
 		add(flat(0.05, H, 0.05, turned), face + Vector3.UP * H / 2 + aside(x, turned), paint("8a6a42"))
 
+func wall_bowels(at: Vector3, sides: Array) -> void:
+	Bowels.wall(self, at, sides)
+
 # --- Crates: 2 m wide, 1.2 m high ---
+
+func crate_organ(at: Vector3) -> void:
+	Bowels.organ(self, at)
 
 func crate_coffin(at: Vector3) -> void:
 	add(Vector3(2, 0.5, 2), at + Vector3.UP * 0.25, paint("4d5049"))
@@ -678,6 +687,8 @@ func clutter(at: Vector3) -> void:
 	var spot := at + Vector3(some(-0.7, 0.7), 0, some(-0.7, 0.7))
 	var turn := Vector3(0, some(0, TAU), 0)
 	match look.wall:
+		"bowels":
+			Bowels.clutter(self, at)
 		"crypt": # mostly bare. No grass: sticks on concrete looked silly
 			match rng.randi() % 6:
 				0:
@@ -747,6 +758,8 @@ func skull(at: Vector3, turn: Vector3) -> void:
 # Something to see from anywhere on the floor, on a free cell against the edge.
 func landmark(at: Vector3) -> void:
 	match look.wall:
+		"bowels":
+			Bowels.tusk(self, at)
 		"crypt": # a dead tree
 			add(Vector3(0.3, 2.6, 0.3), at + Vector3.UP * 1.3, paint("2a2018"), Vector3(0.06, 0, 0.05))
 			for k in 9: # each branch begins in the trunk

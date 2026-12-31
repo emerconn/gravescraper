@@ -101,7 +101,7 @@ static func may_lead_to(tower: int, n: int) -> bool:
 	return n % Arena.BOSS_EVERY != 0 and Arena.Floors.shell(tower, n) != "rig" and not Arena.Floors.hoisted(tower, n) and not Arena.Floors.slabbed(tower, n)
 
 static func may_have(tower: int, n: int) -> bool:
-	return may_lead_to(tower, n) and Arena.Goals.of(tower, n) == "" and not Arena.Floors.falls(tower, n) and Arena.Floors.plan_of(tower, n) != "railway" and Arena.Floors.twist_of(n) not in ["blackout", "crowd"]
+	return may_lead_to(tower, n) and Arena.Goals.of(tower, n) == "" and not Arena.Floors.falls(tower, n) and Arena.Floors.plan_of(tower, n) not in ["railway", "bowels"] and Arena.Floors.twist_of(n) not in ["blackout", "crowd"]
 
 # A floor begins (`given` in arena.gd).
 func begin() -> void:
@@ -700,6 +700,8 @@ func gnaws(cell: Vector2i, far: float, ahead: Vector3) -> void:
 func shot(what: Variant, at: Vector3, damage: float, dir: Vector3) -> bool:
 	if is_instance_valid(what) and what is Node and what.has_meta("giant"): # flesh that is no enemy, too (colossus_hand.gd)
 		what.get_meta("giant").shot(what, at, damage, dir)
+		return true
+	if arena.bowels and arena.bowels.shot(what, at, damage, dir): # flesh as well
 		return true
 	if not is_instance_valid(what) or not what is Node or not what.has_meta("worm"):
 		return false

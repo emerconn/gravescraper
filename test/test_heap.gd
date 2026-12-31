@@ -873,7 +873,7 @@ func behind_doors(a, p) -> void:
 		a.rest.inside.clear()
 		clear(a)
 		a.tower_seed = 8
-		a.go_to_floor(8)
+		a.go_to_floor(range(8, 30).filter(func(n: int) -> bool: return a.Floors.is_inside(8, n) and not a.Floors.lives(8, n))[0])
 		a.timer = INF
 		a.to_spawn = 0
 		await frames(3)

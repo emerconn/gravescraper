@@ -80,7 +80,7 @@ static func still_up(tower: int, n: int) -> int:
 # What a floor may cover, whichever of the two floors the player chooses, seen from the middle of the tower.
 static func grounds(tower: int, n: int) -> Array[Rect2]:
 	var all: Array[Rect2] = []
-	for way: Dictionary in [{}] if Floors.one_way(n) else [{}, Floors.other_way(tower, n)]:
+	for way: Dictionary in [{}] if Floors.one_way(n, tower) else [{}, Floors.other_way(tower, n)]:
 		Floors.as_if(n, way, func() -> void: all.append(ground(tower, n)))
 	return all
 

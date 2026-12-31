@@ -31,7 +31,7 @@ func _init(from: Arena) -> void:
 # the sodas. The other stands are along the side of the stairs.
 # left: how many you hadn't taken yet when you fell from here.
 func open_market(left := -1) -> void:
-	picks = (2 if arena.wave % Arena.BOSS_EVERY == 0 else 1) + int(arena.twist() == "restless") + 2 * int(arena.twist() == "charity") + int(arena.rush.won) + arena.bets.settles() if left < 0 else left
+	picks = (2 if arena.wave % Arena.BOSS_EVERY == 0 else 1) + int(arena.twist() == "restless") + 2 * int(arena.twist() == "charity") + int(arena.rush.won) + arena.bets.settles() + int(arena.bowels != null and arena.bowels.dead >= 0) if left < 0 else left
 	deals = 0
 	coffins.clear()
 	if picks:
@@ -41,7 +41,7 @@ func open_market(left := -1) -> void:
 		return
 	var rng := Arena.seeded(hash("%d/%d/market" % [arena.tower_seed, arena.wave]))
 	var stands := ["gun", "ammo", "heal", "bench"]
-	if not Floors.one_way(arena.wave + 1) and not arena.memory.note(arena.wave + 1): # there's only one way to a boss, or back to a floor you've been on
+	if not Floors.one_way(arena.wave + 1, arena.tower_seed) and not arena.memory.note(arena.wave + 1): # there's only one way to a boss, or back to a floor you've been on
 		arena.mason.due = Mason.AHEAD
 		for i in 2:
 			market.append(["way", ["", "other"][i]] + before_stairs(2.8 * (i * 2 - 1), 0.7, 0.35 * (i * 2 - 1)) + [0.7 + i * 0.2])
@@ -49,7 +49,7 @@ func open_market(left := -1) -> void:
 		market.append([stands[i], Nails.inherits(arena.wave, Guns.for_floor(arena.wave + 1, rng)) if stands[i] == "gun" else "", arena.by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(arena.by_stairs(1, 0).x - arena.by_stairs(0, 0).x), 1.0 + i * 0.15])
 	if picks:
 		market.append(["redeal", ""] + beside_stairs(ALTAR.x + 2.35, ALTAR.y - 0.45, 0.3) + [1.4])
-	if arena.wave >= Bets.FROM and not Floors.one_way(arena.wave + 1) and not arena.memory.note(arena.wave + 1): # at the other end of the coffins, looking at the same place
+	if arena.wave >= Bets.FROM and not Floors.one_way(arena.wave + 1, arena.tower_seed) and not arena.memory.note(arena.wave + 1): # at the other end of the coffins, looking at the same place
 		market.append(["bet", Bets.offer(arena, arena.wave + 1)] + beside_stairs(ALTAR.x - 3.35, ALTAR.y - 1.25, -0.75) + [1.3])
 	market.append(["kit", Player.Kit.for_floor(arena.wave, rng)] + beside_stairs(ALTAR.x + 4.4, ALTAR.y - 0.5, 0.25) + [1.5])
 	if arena.wave in Player.Kit.UNLOCKS:
@@ -81,6 +81,12 @@ func stand(kind: String, item: String, at: Vector3, turn: float, delay: float) -
 	(arena.level if not arena.slab or not arena.slab.is_down() else arena.slab.pit).add_child(new_shop)
 	new_shop.rise(delay)
 	return new_shop
+
+# The heart of THE BOWELS died after the floor was cleared.
+func one_more() -> void:
+	picks += 1
+	if coffins.is_empty():
+		deal_coffins()
 
 func deal_coffins() -> void:
 	var site := Mason.site_of(arena.level)

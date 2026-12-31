@@ -126,6 +126,8 @@ func shows() -> void:
 
 # What breaks there: "#" is a wall, "c" a crate, "D" a doorway, "W" a piece of the window frames, which stand outside of the map, and "" nothing.
 func kind(cell: Vector2i) -> String:
+	if arena.bowels and cell == arena.bowels.heart: # a wall on the map, but the heart is no stone
+		return ""
 	var what: String = arena.map.get(cell, " ") if cell not in through else "#"
 	return what if what in ["#", "c"] else "" if cell not in frames() else "D" if what == "D" else "W"
 
@@ -292,6 +294,18 @@ func takes(cell: Vector2i, i: int) -> void:
 		reach[cell] = reach.get(cell, block).merge(block)
 		wider[cell] = true
 
+# Flesh grows together again (bowels.gd): one block is back.
+func mends(cell: Vector2i, i: int) -> void:
+	var l := lump_of(Vector3i(i % N.x, i / N.x % N.y, i / (N.x * N.y)))
+	gone[cell][i] = 0
+	lumps[cell][l] += 1
+	bits[cell][l] |= 1 << bit_of(i)
+	blocks.set_pixelv(dot(cell, i), Color.BLACK)
+	firm.erase(cell)
+	solid(cell)
+	bores(cell)
+	shows_soon()
+
 func boxes_of(cell: Vector2i) -> Array:
 	return arena.level.get_meta({"#": "walls", "c": "crates"}.get(arena.map.get(cell) if cell not in through else "#", "frames"), {}).get(cell, [])
 
@@ -364,6 +378,8 @@ func draws(mat: Arena.Paint, box: Array) -> void:
 		look.set_shader_parameter("gone", blocks_shown)
 		look.set_shader_parameter("slots", plan_shown)
 		look.set_shader_parameter("ground", root.global_position.y)
+		if not mat:
+			look.set_shader_parameter("living", float(root.has_node("bowels")))
 		drawn[mat] = {copies = copies, look = look, all = []}
 		hold().add_child(Arena.drawn(copies, look))
 	var d: Dictionary = drawn[mat]
@@ -961,6 +977,8 @@ func bullet(at: Vector3, much: float, way: Vector3) -> void:
 
 # What flies out of the wall where a bullet hits.
 func chips(cell: Vector2i, at: Vector3, way: Vector3, out: int) -> void:
+	if arena.bowels: # flesh bleeds, and gives no dust
+		return
 	var now := Engine.get_physics_frames()
 	dusty = dusty + 1 if dusty_at == now else 1
 	dusty_at = now

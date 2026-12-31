@@ -35,6 +35,9 @@ uniform float wet = 0.0;
 uniform float flesh = 0.0; // 1: a body, and COLOR.a says which material the colour is of (tint.gd)
 uniform float like = 0.0; // or `like` says the material, for something made of one material only
 uniform float frost = 0.0; // 1: ice (ice.gd)
+uniform float living = 0.0; // 1: THE BOWELS. The heart beats through the veins of floor, walls and organs (bowels.gd)
+global uniform vec4 pulse_at; // where that heart is, and how strong the heart still beats
+global uniform vec4 pulse; // how far the last two beats have run, how far the breath is, and how far around the heart everything is dead
 uniform float glass = 0.0; // 1: a church window. The picture lies on the box once, and light comes through whatever isn't lead (stained.gd)
 uniform float mirror = 0.0; // 1: a mirror ball with the lamps on (disco.gd)
 uniform float forged = 0.0; // 1: a gun in small blocks, and each block says what the block is made of (forge.gd)
@@ -276,10 +279,27 @@ void fragment() {
 				paint *= 0.55;
 			}
 		}
+		if (living > 0.5) {
+			vec3 lies = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+			float far = distance(lies, pulse_at.xyz), dead = smoothstep(0.0, 1.5, pulse.w - far), vein = form.a * (1.0 - reflects);
+			vec2 late = pulse.xy - far;
+			vec2 runs = step(vec2(0.0), late) * exp(-late * 0.75);
+			float beat = (runs.x + runs.y * 0.7) * exp(-far * 0.03) * pulse_at.w * (1.0 - dead);
+			metal = 0.0;
+			vec2 waves = vec2(dot(lies.xz, vec2(1.1, 0.5)) + lies.y * 0.9, dot(lies.xz, vec2(-0.5, 1.3)) + lies.y * 0.6) - pulse.z * vec2(1.0, 0.8); // floor and walls breathe: a swell runs under the skin, and the light of the lamps slides over the swell
+			slope += (vec2(cos(waves.x), cos(waves.y)) * 0.13 + 0.16 * vec2(cos(waves.x * 3.1), cos(waves.y * 2.7)) * beat) * max(1.0 - dead, 0.0);
+			paint *= 1.0 + 0.35 * beat;
+			paint = mix(paint, vec3(dot(paint, vec3(0.3, 0.5, 0.2))) * vec3(0.78, 0.84, 0.86), dead * 0.88);
+			rough = mix(rough, 0.75, dead * 0.7);
+			glint += vein * (beat * vec3(1.0, 0.44, 0.13) * 0.75 + vec3(0.035, 0.012, 0.02) * pulse_at.w * (1.0 - dead)); // as when a lamp shines through a hand
+		}
 		leans = NORMAL + (right * (slope.x + leans.x) + under * (slope.y + leans.y)) * 1.2;
 		NORMAL = normalize(NORMAL + (right * slope.x + under * slope.y) * 1.2);
 	}
 	vec3 shine = emission.rgb * emission_energy_multiplier + glint;
+	if (living > 0.5) { // the heart glows through the meat, and not like paint: brighter where the meat is thin, and less at the sides
+		shine = emission.rgb * emission_energy_multiplier * (0.25 + 3.4 * dot(paint, vec3(0.34))) * (0.3 + 0.7 * pow(max(dot(NORMAL, VIEW), 0.0), 1.5)) + glint;
+	}
 	if (glass > 0.0) { // light from outside: clouds go by before the moon, and a bolt out there lights every pane
 		shine = paint * (emission_energy_multiplier * (0.84 + 0.16 * sin(rain.y * 0.5 + high_up) * sin(rain.y * 0.19 + 1.3)) + dot(air_light.rgb, vec3(1.2)));
 	}
@@ -520,6 +540,10 @@ const HOLE_SHOWN := """
 		float grain = rnd(floor(flat_ * 32.0)), lump = rnd(id.xz + id.y * 17.0);
 		paint = COLOR.rgb * albedo_color.rgb * (0.55 + 0.45 * lump) * (0.75 + 0.4 * grain) + vec3(0.02, 0.017, 0.013);
 		rough = 0.95;
+		if (living > 0.5) { // raw meat
+			paint = mix(vec3(0.27, 0.085, 0.08), vec3(0.4, 0.17, 0.14), lump) * (0.6 + 0.6 * grain) * mix(1.0, 0.6, smoothstep(0.0, 1.5, pulse.w - distance(here_, pulse_at.xyz)));
+			rough = 0.25 + 0.3 * grain;
+		}
 		metal = 0.0;
 		shine = vec3(0.0);
 		NORMAL = normalize(mat3(VIEW_MATRIX) * (faces + (vec3(grain, rnd(floor(flat_ * 32.0) + 9.0), lump) - 0.5) * 0.35));
@@ -660,7 +684,7 @@ func loose() -> ShaderMaterial:
 
 # Everything but the colour. Things with the same answer can be drawn together (ink in boxes.gd).
 func alike() -> Array:
-	return [kind, snappedf(metallic, 0.2), how.get("top", 0.0), how.get("still", 1.0), how.get("edge", 0.0), how.get("stands", 0.0), how.get("blocks", 32.0)]
+	return [kind, snappedf(metallic, 0.2), how.get("top", 0.0), how.get("still", 1.0), how.get("edge", 0.0), how.get("stands", 0.0), how.get("blocks", 32.0), how.get("living", 0.0)]
 
 # What the thing is probably made of, by the colour.
 static func guess(color: Color, metal: float) -> String:

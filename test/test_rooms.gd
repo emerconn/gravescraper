@@ -718,7 +718,7 @@ func way_up() -> void:
 				continue
 			a.tower_seed = tower
 			a.Floors.picked.clear()
-			if k % 2 and n > 1 and not a.Floors.one_way(n):
+			if k % 2 and n > 1 and not a.Floors.one_way(n, tower):
 				a.Floors.picked[n] = a.Floors.other_way(tower, n)
 			var site = a.mason.ask(n)
 			site.finish(k % 5 == 0) # the scenery takes long, and stays away from the stairs anyway (kept_clear)

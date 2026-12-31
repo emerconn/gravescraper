@@ -49,7 +49,7 @@ func hoist_maps() -> void:
 	var wrong := []
 	var hoisted := 0
 	for tower in range(1, 60):
-		if F.plan_of(tower, 7) != "crane" or F.shell(tower, 7) != "open" or a.Goals.of(tower, 7) or not F.one_way(7):
+		if F.plan_of(tower, 7) != "crane" or F.shell(tower, 7) != "open" or a.Goals.of(tower, 7) or not F.one_way(7, tower):
 			wrong.append(tower)
 		for n in range(1, 60):
 			if F.plan_of(tower, n) == "crane":

@@ -55,7 +55,7 @@ func headroom() -> void:
 		for n: int in [2 + k % 22, 3 + k * 3 % 20]:
 			a.tower_seed = tower
 			a.Floors.picked.clear()
-			if k % 2 and not a.Floors.one_way(n):
+			if k % 2 and not a.Floors.one_way(n, tower):
 				a.Floors.picked[n] = a.Floors.other_way(tower, n)
 			var site = a.mason.ask(n)
 			site.finish()

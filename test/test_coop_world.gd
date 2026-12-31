@@ -1174,3 +1174,47 @@ func watch_all(jumps: Array) -> void:
 					jumps.append(["a friend" if n < 0 else a.coop.roll[n].kind, snappedf(places[n].distance_to(was[n]), 0.1), roundi(moved * 1000)])
 		level = str(a.level.get_instance_id())
 		was = places
+
+# THE BOWELS (bowels.gd): both see the same mouths shut and open, the same wounds close, and the heart die once, whichever player shoots.
+func mouths() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.timer = INF
+	a.player.god = true
+	var n := range(1, 40).filter(func(k: int) -> bool: return load("res://game/floors.gd").lives(1, k))[0] as int
+	if who == 0:
+		a.go_to_floor(n)
+	check(await until(func() -> bool: return a.wave == n and a.bowels != null and a.level.has_meta("dressed"), 15), "both are on the floor of flesh")
+	a.timer = INF
+	a.player.position = a.stairs_foot() - Vector3.UP * 1.5 + Vector3(0, 0, who)
+	await all_at("flesh")
+	var b = a.bowels
+	var cell: Vector2i = b.mouths.keys()[-1]
+	var m: Dictionary = b.mouths[cell]
+	if who == 0:
+		b.tells("snaps", cell, 0)
+	check(await until(func() -> bool: return m.state == "shuts" and not m.shape.disabled, 3), "ONE makes a mouth snap, and the mouth is shut for both")
+	await all_at("shut")
+	if who == 1:
+		b.struck(b.to_global(m.at) + Vector3.UP, 40, Vector3.LEFT, cell)
+	check(await until(func() -> bool: return m.state == "gapes" and m.shape.disabled, 4), "TWO shoots, and the mouth gapes for both")
+	await all_at("gapes")
+	var wall: Vector2i = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "#" and maxi(absi(c.x - b.heart.x), absi(c.y - b.heart.y)) > 2 and a.map.get(c + Vector2i.RIGHT) == ".")[0]
+	for i in 4:
+		a.holes.bullet(a.level.position + a.cell_center(wall.x, wall.y) + Vector3(0.95, 1.1 + 0.6 * who + 0.1 * i, 0), 5.0, Vector3.LEFT)
+		await wait(0.1)
+	await wait(3)
+	var lost: int = a.holes.gone[wall].count(1)
+	check(lost > 12, "both wound one wall (%d blocks)" % lost)
+	check(await until(func() -> bool: return a.holes.gone[wall].count(1) == 0, 30), "and the wound closes for both (%d left)" % a.holes.gone[wall].count(1))
+	await all_at("closed")
+	a.timer = INF
+	b.stabbed(b.to_global(b.middle), 100 + who * 50, Vector3.LEFT)
+	check(await until(func() -> bool: return b.health == b.most - 250, 4), "both hurt the heart (%d of %d)" % [b.health, b.most])
+	a.timer = INF
+	await all_at("hurt")
+	if who == 1: # the friend who doesn't lead
+		b.stabbed(b.to_global(b.middle), b.most, Vector3.LEFT)
+	check(await until(func() -> bool: return b.dead >= 0, 4), "TWO kills the heart, and the heart is dead for both")
+	check(await until(func() -> bool: return b.told and b.mouths.values().all(func(o: Dictionary) -> bool: return o.state == "slack"), 6), "every mouth hangs open for both")
+	await all_at("dead")

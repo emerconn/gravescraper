@@ -892,6 +892,11 @@ func amid4() -> void:
 			a.train.gore.slice(0, 3).map(func(m: Node3D) -> void: m.show())
 			a.train.comes(-1)
 			await wait(0.5)],
+		["the heart is still", range(1, 40).filter(func(k: int) -> bool: return load("res://game/floors.gd").lives(1, k))[0], func() -> void:
+			await until(func() -> bool: return a.level.has_meta("dressed"), 9)
+			a.bowels.tears_out(a.bowels.mouths.keys()[0])
+			a.bowels.tells("dies", Vector2i.MAX, 0)
+			await until(func() -> bool: return a.bowels.told, 9)],
 	])
 
 # The first floor from there on that a worm could have.
@@ -902,7 +907,7 @@ func with_room(n: int) -> int:
 
 # An ordinary floor, from this one on.
 func plain(n: int) -> int:
-	while a_goal(n) or n % 5 == 0 or load("res://game/floors.gd").plan_of(1, n) == "crane" or load("res://game/floors.gd").slabbed(1, n):
+	while a_goal(n) or n % 5 == 0 or load("res://game/floors.gd").plan_of(1, n) in ["crane", "bowels", "rift"] or load("res://game/floors.gd").slabbed(1, n):
 		n += 1
 	return n
 
@@ -1041,6 +1046,7 @@ func whole_game() -> Dictionary:
 		over = [R.above.waiting(), R.above.many], steps = R.above.stepped.duplicate(), night = [a.debt.phase, a.debt.coming.size(), a.debt.climbing.size()],
 		derrick = [a.rig.derrick.is_down(), a.level.get_meta("wrecks", []).size()] if a.rig and a.rig.derrick else [],
 		worm = [a.Worm.Tunnel.mouths(a), a.level.get_meta("wrecks", []).filter(func(w: Array) -> bool: return w[0] == "arch").size(), a.worm.left],
+		bowels = [a.bowels.health, a.bowels.dead >= 0, a.bowels.mouths.values().map(func(m: Dictionary) -> String: return m.state)] if a.bowels else [],
 		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
 		cut = a.shell.lamps.map(func(l: Dictionary) -> bool: return l.get("cut", false)) if a.shell else [],
 		train = [Time.get_unix_time_from_system() - a.train.t, a.train.way, a.train.taken, a.train.gore.filter(func(m: Node3D) -> bool: return m.visible).size()] if a.train and a.train.t < INF else [],

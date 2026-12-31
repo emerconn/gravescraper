@@ -69,7 +69,7 @@ func _init() -> void:
 # The mason hangs the box up, by dice from the tower's seed: on a wall with room before the wall, away from stairs, stands and doors.
 func lays(root: Node3D, plan: Dictionary, wall: String, number: int, taken: Dictionary, inside: Node3D) -> void:
 	root.set_meta("reels", [])
-	if not inside:
+	if not inside or wall == "bowels": # no fire brigade has been there
 		return
 	var rng := Arena.seeded(hash([arena.tower_seed, number, "hose"]))
 	var best := []

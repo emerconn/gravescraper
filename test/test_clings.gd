@@ -278,7 +278,7 @@ func clings(a) -> void:
 				check(alone[0] not in a.shell.covered, "a panel with nothing around comes down after the others")
 			a.shell.open_roof(up + Vector3(10, a.WALL_H, 14), 30.0)
 			await frames(5)
-			var glow: Array = get_nodes_in_group("candles").filter(func(l: Light3D) -> bool: return a.level.is_ancestor_of(l) and l.position.y > 3.3 and not l.is_queued_for_deletion() and not holds(a, l))
+			var glow: Array = get_nodes_in_group("candles").filter(func(l: Light3D) -> bool: return a.level.is_ancestor_of(l) and l.position.y > 3.3 and l.position.y < 5.0 and not l.is_queued_for_deletion() and not holds(a, l)) # higher up glows only a chimney, which stands on the floor
 			check(glow.is_empty(), "no light hangs where the ceiling was (%d)" % glow.size())
 		await frames(5)
 		left = range(mini(a.stains.splat_count, a.stains.SPLATS)).filter(func(i: int) -> bool: return a.stains.marks[i].basis.x.length() > 0.02 and a.stains.cells[i] != Vector2i.MAX and a.map.get(a.stains.cells[i], " ") not in "#c")
@@ -586,7 +586,7 @@ func hangs_well() -> void:
 	check(clubs >= 20 and wrong.is_empty(), "%d nightclubs have mirror balls over open floor, so many each: %s %s" % [clubs, many, wrong.slice(0, 6)])
 
 func balls(a) -> void:
-	await goes_to(a, 311, 6)
+	await goes_to(a, 311, range(6, 40).filter(func(n: int) -> bool: return Floors.theme(311, n).wall == "neon" and Floors.is_inside(311, n))[0])
 	var disco: Node3D = a.shell.disco
 	var all: Array = disco.balls
 	check(not all.is_empty() and all.all(func(b: Dictionary) -> bool: return a.shell.lamps.all(func(l: Dictionary) -> bool: return l.at.distance_to(b.at) > 3)), "%d balls hang in the club, and no lamp close by" % all.size())
@@ -642,7 +642,7 @@ func balls(a) -> void:
 	check(not is_instance_valid(e) or e.health < health, "and hurts the enemy below")
 	check(disco.fallen() == [b.cell] and a.shell.broken()[5] == [b.cell], "a friend who comes later hears of the ball")
 	clear(a)
-	await goes_to(a, 311, 6)
+	await goes_to(a, 311, range(6, 40).filter(func(n: int) -> bool: return Floors.theme(311, n).wall == "neon" and Floors.is_inside(311, n))[0])
 	disco = a.shell.disco
 	b = disco.balls[0]
 	await frames(60)

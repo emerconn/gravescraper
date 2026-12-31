@@ -26,6 +26,7 @@ const HALL := 17 # how many cells the studio's hall is wide, with the wall betwe
 const STAGE := 3.0 # half as wide as the round stage in the hall is, in cells,
 const SEATS := 5.1 # how far from the middle of the stage the rope before the dead audience is,
 const ARC := 1.05 # and how far the seats go round the stage to each side
+const ALIVE := 6 # from this floor on: the first floor under a roof is made of flesh, once in a run (bowels.gd)
 const ROOMY := {inside = 1.55, rig = 1.6, crane = 0.95, railway = 1.5} # walls and shafts take up a lot of the room
 
 # How a theme looks is up to dressing.gd; "wall" and "crate" say which dressing.gd builders to use. Each theme has two separate colours, so the player knows
@@ -44,6 +45,7 @@ const THEMES := [
 	{name = "THE CATACOMBS", shell = "inside", boss = "THE SEXTON", wall = "crypt", crate = "coffin", ground = "38352c", line = "1e1c17", stone = "49463c", lamp = "ffc070", shade = "7a4a28", left = 0.8, air = 2.2, weather = ["mist", "storm"]},
 	{name = "THE GREENHOUSE", shell = "inside", boss = "THE BOTANIST", wall = "hedge", crate = "planter", ground = "4a4436", line = "2c281f", stone = "7a8078", lamp = "d0ff70", shade = "0a7068", air = 1.8, weather = ["clear", "rain"]},
 	{name = "THE STUDIO", shell = "inside", once = true, boss = "THE HOST", wall = "flat", crate = "case", ground = "26262c", line = "15151a", stone = "35343c", lamp = "ffd9a0", shade = "2a2f9c", left = 1.0, air = 1.5, weather = ["clear", "rain"]},
+	{name = "THE BOWELS", shell = "inside", once = true, boss = "THE HEART", wall = "bowels", crate = "organ", ground = "836260", line = "3a2229", stone = "87635f", lamp = "ffd6b4", shade = "6a1450", air = 2.0, weather = ["mist", "storm"]},
 	{name = "THE RIG", shell = "rig", boss = "THE DRILLER", wall = "container", crate = "pallet", ground = "3a4046", line = "1b1f23", stone = "5e5136", lamp = "ffb84a", shade = "0a7890", weather = ["storm", "rain"]},
 	{name = "THE REFINERY", shell = "rig", boss = "THE REFINER", wall = "tank", crate = "vent", ground = "3b362f", line = "191612", stone = "5a5048", lamp = "e8e048", shade = "7a4a18", weather = ["ember", "mist"]},
 	{name = "THE GALLOWS", shell = "rig", boss = "THE HANGMAN", wall = "crypt", crate = "coffin", ground = "33372f", line = "1c1f19", stone = "4c4a40", lamp = "ffe2c0", shade = "4a5a78", left = 0.3, air = 1.3, weather = ["mist", "storm"]},
@@ -62,6 +64,7 @@ const PLANS := {
 	maze = {wide = 1.1, shell = "inside"},
 	nave = {wide = 0.62, shell = "inside"}, # a long hall of columns, with chapels off the hall
 	studio = {wide = 1.1, shell = "inside", once = true}, # a round stage, a dead audience around the stage, and painted scenery (studio.gd)
+	bowels = {wide = 1.1, shell = "inside", once = true}, # chambers without a straight wall, a throat from each to the next, and somewhere a heart
 	gantry = {wide = 1.15, shell = "rig"}, # walkways over the floor, and two shafts in the floor
 	derrick = {wide = 1.1, shell = "rig"}, # one big shaft with a drill in the shaft
 	stacks = {wide = 1.2, shell = "rig"}, # platforms everywhere
@@ -69,7 +72,7 @@ const PLANS := {
 	crane = {wide = 1.1, shell = "open"}, # nothing but a deck that hangs from a crane, and leans
 }
 # What each is called where you choose your next floor.
-const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", studio = "A SHOW", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS", crane = "FROM A CRANE", railway = "THE NIGHT TRAIN"}
+const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", bowels = "THE BOWELS", studio = "A SHOW", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS", crane = "FROM A CRANE", railway = "THE NIGHT TRAIN"}
 # What can be different about the other floor the player could climb to: worse in one way, and worth the trouble in another. from: which floor.
 # arena.gd does all the twists: search for the name in quotes.
 const TWISTS := {
@@ -95,9 +98,11 @@ const WAYS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector
 
 static var made := {} # the last few maps, because each takes a moment
 static var roofed := {} # the same keys: what `covered` says about the maps
+static var hearts := {} # the same keys: the cell of the heart on a floor of flesh (bowels.gd)
 static var drawing := {} # and the map that another thread is working on: [task, the task's answer]. Never two at once, see `ahead`
 static var picked := {} # floor number: {plan, twist}, where you chose the other one
 static var grown: Array[String] = [] # what the leader has nailed to the dead tree (nails.gd): the twists in there are open
+static var living := {} # tower: which floor is made of flesh
 static var courses := {} # tower and block: the shells of the block's floors
 
 static func block_of(floor_number: int) -> int:
@@ -179,6 +184,8 @@ static func usual_theme(tower: int, floor_number: int) -> Dictionary:
 		return themes_of("crane")[0]
 	if on_air(tower, floor_number):
 		return THEMES[THEMES.find_custom(func(t: Dictionary) -> bool: return t.wall == "flat")]
+	if lives(tower, floor_number):
+		return THEMES[THEMES.find_custom(func(t: Dictionary) -> bool: return t.name == "THE BOWELS")]
 	var turn := turn_of(tower, floor_number)
 	if floor_number % Arena.BOSS_EVERY == 0:
 		return other_theme(tower, floor_number, THEMES.filter(func(t: Dictionary) -> bool: return t.shell != "crane" and not t.has("once")))
@@ -271,9 +278,25 @@ static func slab_floor(tower: int) -> int:
 		n += 1
 	return n
 
+# The floor that is made of flesh.
+static func lives(tower: int, floor_number: int) -> bool:
+	if floor_number < ALIVE:
+		return false
+	if tower not in living:
+		var n := ALIVE
+		while n % Arena.BOSS_EVERY == 0 or hoisted(tower, n) or falls(tower, n) or on_air(tower, n) or turn_of(tower, n)[0] != "inside":
+			n += 1
+		living[tower] = n
+	return living[tower] == floor_number
+
+# The cell in which the heart of that floor beats, with walls all round.
+static func heart(tower: int, floor_number: int) -> Vector2i:
+	generate(tower, floor_number)
+	return hearts.get(key_of(tower, floor_number), Vector2i.MAX)
+
 # Some floors everybody has to meet, so there's only one way up to such a floor.
-static func one_way(floor_number: int) -> bool:
-	return floor_number % Arena.BOSS_EVERY == 0 or floor_number == HOIST
+static func one_way(floor_number: int, tower := 0) -> bool:
+	return floor_number % Arena.BOSS_EVERY == 0 or floor_number == HOIST or tower > 0 and lives(tower, floor_number)
 
 # Black Forge is out there while you fight: on the floor before the first boss, and after that boss on every floor (the user, 2026-12-30).
 const PRESSES := 6 # from this floor on
@@ -311,6 +334,8 @@ static func usual_plan(tower: int, floor_number: int) -> String:
 		return "yard"
 	if hoisted(tower, floor_number):
 		return "crane"
+	if lives(tower, floor_number):
+		return "bowels"
 	var turn := turn_of(tower, floor_number)
 	if floor_number == 2: # a corridor full of doors, to begin with
 		return "wards"
@@ -372,11 +397,12 @@ static func make(tower: int, floor_number: int) -> Dictionary:
 static func keep(key: Vector3i, drawn: Array) -> Dictionary:
 	while made.size() > 11:
 		var oldest: Vector3i = made.keys()[0]
-		for all: Dictionary in [made, roofed, Rig.laid]:
+		for all: Dictionary in [made, roofed, hearts, Rig.laid]:
 			all.erase(oldest)
 	made[key] = drawn[0]
 	Rig.laid[key] = drawn[1]
 	roofed[key] = drawn[2]
+	hearts[key] = drawn[3]
 	return drawn[0]
 
 # Works a map out on another thread, so the map is there when the game asks for the map. Not while that thread is still busy with another map, so ask
@@ -407,10 +433,11 @@ static func finish() -> void:
 		keep(key, task[1][0])
 
 # On any thread, so the function may use nothing that changes: which cells there are and the plan come from the caller.
-# Returns the map, what a rig puts on the map, and which cells have a ceiling.
+# Returns the map, what a rig puts on the map, which cells have a ceiling, and where a heart beats.
 static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Array:
 	var rng := Arena.seeded(hash("%d/%d" % [tower, floor_number])) # nearby raw seeds give similar numbers
 	var laid := {}
+	var heart_at := Vector2i.MAX
 	var inside := all.grow(-1)
 	var map := {}
 	for y in range(all.position.y, all.end.y):
@@ -431,11 +458,12 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 		"wards": wards(rng, map, inside)
 		"hall": hall(rng, map, inside)
 		"studio": studio(rng, map, all)
+		"bowels": bowels(rng, map, inside)
 		"gantry", "derrick", "stacks": yard(rng, map, inside)
 	var shafts: Array[Rect2i] = []
 	if PLANS[plan].shell == "rig":
 		shafts = Rig.shafts(rng, map, inside, floor_number, plan)
-	elif plan not in ["islands", "crane", "railway", "studio"] and rng.randf() < 0.4: # the same on both sides
+	elif plan not in ["islands", "crane", "railway", "studio", "bowels"] and rng.randf() < 0.4: # the same on both sides
 		for at: Vector2i in map:
 			var other := Vector2i(all.position.x + all.end.x - 1 - at.x, at.y)
 			if at.x < other.x:
@@ -445,7 +473,7 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 	fill(map, landing(floor_number), ".")
 	fill(map, lane(floor_number), ".")
 	var indoors: bool = PLANS[plan].shell == "inside"
-	if floor_number > 1 and plan not in ["islands", "crane", "railway", "studio"] and PLANS[plan].shell != "rig" and rng.randf() < (0.7 if not indoors else 0.25):
+	if floor_number > 1 and plan not in ["islands", "crane", "railway", "studio", "bowels"] and PLANS[plan].shell != "rig" and rng.randf() < (0.7 if not indoors else 0.25):
 		cut_away(rng, map, inside, floor_number)
 	if floor_number == 1:
 		fill(map, Rect2i(7, Arena.ROWS - 4, 3, 3), ".")
@@ -453,13 +481,15 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 	if indoors:
 		wall_in(rng, map, floor_number)
 	join(map, inside)
+	if plan == "bowels":
+		heart_at = walls_up(rng, map, floor_number)
 	if indoors:
 		hang_doors(rng, map, floor_number)
 	elif PLANS[plan].shell == "rig":
 		laid = Rig.lay(rng, map, inside, floor_number, plan, shafts)
 		join(map, inside)
 	bury(rng, map, floor_number, inside if plan == "crane" else Rect2i(), beyond(floor_number, inside) if plan == "railway" else Rect2i())
-	return [map, laid, roof_of(tower, floor_number, map) if indoors else {}]
+	return [map, laid, roof_of(tower, floor_number, map) if indoors else {}, heart_at]
 
 # Inside, the stairs and the space for the shops are separate rooms, with walls around the rooms and ways out every few metres.
 static func wall_in(rng: RandomNumberGenerator, map: Dictionary, floor_number: int) -> void:
@@ -894,6 +924,62 @@ static func nave(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) ->
 				set_at.call(y, out, "#")
 		elif step % 7 == 6 and rng.randf() < 0.5:
 			set_at.call(y, side - 2, "c")
+
+# Chambers that grew: each cell belongs to the nearest middle, and walls stand where two chambers meet. From most chambers a throat leads to the next.
+static func bowels(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:
+	var middles: Array[Vector2] = []
+	for y in range(inside.position.y, inside.end.y - 2, 7):
+		for x in range(inside.position.x, inside.end.x - 2, 7):
+			middles.append(Vector2(x + rng.randf_range(1.2, 5.8), y + rng.randf_range(1.2, 5.8)))
+	var whose := {}
+	for at in Arena.cells_of(inside):
+		var near := INF
+		for i in middles.size():
+			var far := middles[i].distance_squared_to(at)
+			if far < near:
+				near = far
+				whose[at] = i
+	for at: Vector2i in whose:
+		if [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE].any(func(to: Vector2i) -> bool: return whose.get(at + to, whose[at]) != whose[at]):
+			map[at] = "#"
+	var throats := {} # two chambers: where a way through is one cell long
+	for at: Vector2i in whose:
+		for way: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+			var side := Vector2i(way.y, way.x)
+			if map[at] == "#" and map[at + way] == "." and map[at - way] == "." and map[at + side] == "#" and map[at - side] == "#":
+				throats.get_or_add(Vector2i(whose[at - way], whose[at + way]), []).append(at)
+	for two: Vector2i in throats:
+		var all: Array = throats[two]
+		if rng.randf() < 0.85:
+			map[all[rng.randi() % all.size()]] = "."
+	for middle in middles: # what grew in a chamber: organs, or a column
+		var at := Vector2i(middle.floor())
+		var by := at + WAYS[rng.randi() % 4]
+		var kind := rng.randi() % 5
+		for c: Vector2i in [[at], [at, by], [at, by], [by], []][kind]:
+			if inside.has_point(c):
+				map[c] = "#" if kind == 0 else "c"
+
+# Three by three cells of wall for the heart, far from the stairs, where most of that was wall before. Every other place can still be reached.
+static func walls_up(rng: RandomNumberGenerator, map: Dictionary, floor_number: int) -> Vector2i:
+	var good := []
+	for at: Vector2i in map:
+		var ring := Arena.cells_of(Rect2i(at - Vector2i.ONE, Vector2i(3, 3)))
+		if ring.any(func(c: Vector2i) -> bool: return map.get(c, " ") == " " or kept_clear(c, floor_number)):
+			continue
+		var full := ring.filter(func(c: Vector2i) -> bool: return map[c] == "#").size()
+		good.append([full * 1.5 + minf(Vector2(at - Arena.stairs_of(floor_number).cells.get_center()).length(), 14) * 0.6 + rng.randf() * 2, at])
+	good.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for g: Array in good:
+		var tries := map.duplicate()
+		fill(tries, Rect2i(g[1] - Vector2i.ONE, Vector2i(3, 3)), "#")
+		var reached := {}
+		flood(tries, reached, Arena.STAIRS[0].cells.position)
+		if WAYS.filter(func(way: Vector2i) -> bool: return g[1] + way * 2 in reached).size() < 2 or tries.keys().any(func(c: Vector2i) -> bool: return tries[c] not in "#c " and c not in reached):
+			continue
+		fill(map, Rect2i(g[1] - Vector2i.ONE, Vector2i(3, 3)), "#")
+		return g[1]
+	return Vector2i.MAX
 
 # Where gaps run between platforms, on both sides of the stairs.
 static func strips(rng: RandomNumberGenerator, from: int, to: int, before: int, after: int) -> Array[int]:

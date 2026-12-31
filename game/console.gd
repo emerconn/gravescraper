@@ -56,6 +56,7 @@ topple              the skyscraper beside the tower falls past the floor, once i
 colossus [1 to 4]   a visit of the giant on the horizon: behind the city, in the city, beside the tower, or the hand
 bridge              the floor of this tower where the tower next door falls against the player's floor, right before the fall. Once more: the bridge gives
 freefall            the floor breaks away, and the fight goes on in the air, once in a run
+bowels [heart|die]  the floor of this tower that is made of flesh. heart: in front of the wall with the heart behind. die: the heart dies now
 burn                sets fire to what the player looks at, or to whatever burns near there
 shock [seconds]     what a generator does to every enemy near the generator when the generator starts. With no enemy here, some enemies come for the generator
 rope [edge|wall|crowd|hang]   HANGMAN'S ROPE, already tied: enemies in a chain at the edge, to a wall, a tripwire, or a gallows
@@ -81,7 +82,7 @@ haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a fri
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const HARMLESS := ["help", "tree", "lobby", "arrive", "sound", "fps", "dots", "vsync", "pause", "report", "crash", "try", "wait", "address", "haunt", "see", "boxes"] # a climb with one of the other commands brings no coffin nails (nails.gd)
-const COMMANDS := ["god", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "show", "show", "show", "things", "rodeo", "colossus", "hand", "hose"]
+const COMMANDS := ["god", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "show", "show", "show", "things", "rodeo", "colossus", "hand", "hose", "bowels"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
 const SPOTS := ["door", "tracks", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit", "stage"] # and everything else that `go` finds
@@ -279,6 +280,7 @@ func run(line: String) -> String:
 		"collector": return arena.collector.calls()
 		"school": return do_school()
 		"soul": return arena.soul.calls()
+		"bowels": return do_bowels(arg)
 		"slab": return do_slab(number)
 		"train": return do_train()
 		"topple": return "The skyscraper leans, and falls in some ten seconds" if arena.city.topple.goes() else "The skyscraper has fallen already."
@@ -560,6 +562,24 @@ func faces_room() -> void:
 			turn = by
 	p.rotation.y += turn
 
+func do_bowels(what: String) -> String:
+	if not arena.bowels:
+		var n := 1
+		while not arena.Floors.lives(arena.tower_seed, n):
+			n += 1
+		do_floor(n)
+	var heart: Vector2i = arena.bowels.heart
+	if what == "die":
+		arena.bowels.tells("dies", heart, 0)
+	elif what == "heart":
+		for way: Vector2i in arena.Floors.WAYS:
+			var at := heart + way * 2
+			if arena.map.get(at) in [".", "S"] and arena.path(arena.cell_center(at.x, at.y), arena.stairs_foot()):
+				arena.player.position = arena.cell_center(at.x, at.y) + Vector3(way.x, 0, way.y) * 0.6 + Vector3.UP * (arena.level.position.y + 0.05)
+				arena.player.rotation.y = atan2(way.x, way.y)
+				break
+	return "Floor %d is alive" % arena.wave
+
 func do_bridge() -> String:
 	var n: int = arena.Goals.Bridge.floor_of(arena.tower_seed)
 	if not n:
@@ -648,6 +668,8 @@ func places(what: String) -> Array:
 	var inside := func(at: Vector3, way: Vector3) -> Vector3: return way if way.dot(centre - at) > 0 else -way
 	match what:
 		"door":
+			for m: Dictionary in arena.bowels.mouths.values() if arena.bowels else []:
+				all.append([m.at + up, inside.call(m.at + up, m.along), 4.0])
 			for at: Vector2i in arena.shell.doors if arena.shell else {}:
 				var d: Dictionary = arena.shell.doors[at]
 				if not d.broken:

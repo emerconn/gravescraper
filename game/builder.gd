@@ -42,12 +42,13 @@ func ground_of(floor_number: int) -> Paint:
 			grounds.erase(n)
 		var look := Floors.theme(arena.tower_seed, floor_number)
 		grounds[floor_number] = Paint.ground(Laid.OF[look.name][0], Color(look.ground), Color(look.line), float(arena.rains_on(floor_number)))
+		grounds[floor_number].sets({living = float(look.wall == "bowels")})
 	return grounds[floor_number]
 
 static var rocks := {}
 static func rock_of(look: Dictionary) -> Material:
 	if look.name not in rocks:
-		rocks[look.name] = Paint.wall(Laid.OF[look.name][1], Color(look.stone), Arena.PARAPET_H)
+		rocks[look.name] = Paint.wall(Laid.OF[look.name][1], Color(look.stone), Arena.PARAPET_H, {living = float(look.wall == "bowels")})
 	return rocks[look.name]
 
 # A parapet around the floor, a railing the player can see down through at gaps in the parapet, and a lamp on every corner that sticks out.
@@ -208,6 +209,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 	var litter := {} # and what lies on the floor, for when a piece of the floor goes
 	root.set_meta("litter", litter)
 	var marks := 0
+	var heart := Floors.heart(arena.tower_seed, floor_number) # which is no wall (bowels.gd)
 	for tile in all.get_area() / TILE / TILE * 2 + 99: # patch by patch, because what's out of view isn't drawn
 		var across := ceili(float(all.size.x) / TILE)
 		var corner := all.position + Vector2i(tile % across, tile / across) * TILE
@@ -235,12 +237,14 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					hangs.edges(at, middle, plan, gates)
 				if inside and at in inside.veils and not inside.veils[at].torn:
 					hangs.veil(middle + Vector3.UP * (Shell.DOOR.y - 0.02), inside.veils[at].out, Shell.DOOR.x, Shell.DOOR.y - 0.2, Flutter.VEILS[look.wall][0], inside.veils.keys().find(at))
-				if plan[at] in " PHDOT" or plan[at] == "/" and look.wall == "flat": # there the dead audience sits (studio.gd)
+				if plan[at] in " PHDOT" or plan[at] == "/" and look.wall == "flat" or at == heart: # there the dead audience sits (studio.gd)
 					continue
 				d.on = Vector3i(x, 0 if plan[at] in "#c" else Clings.UNDER, y)
 				var sideways := [Vector2i.LEFT, Vector2i.RIGHT].filter(func(way: Vector2i) -> bool: return plan[at + way] == " ")
 				if plan[at] == "S" and Floors.plan_of(arena.tower_seed, floor_number) in ["crane", "studio"]: # there's no earth up there, and in the studio the enemies come out of trapdoors
 					d.boxes.append_array(Crane.Look.hatch(middle, hash([arena.tower_seed, floor_number, at]) % 4 * PI / 2))
+				elif plan[at] == "S" and look.wall == "bowels":
+					d.boxes.append_array(Dressing.Bowels.sore(middle, hash([arena.tower_seed, floor_number, at]) % 7))
 				elif plan[at] == "S":
 					var solid := func(way: Vector2i) -> bool: return plan[at + way] in "#c" or plan[at - way] in "#c"
 					var g := grave(middle, solid.call(Vector2i.RIGHT), solid.call(Vector2i.DOWN), hash([arena.tower_seed, floor_number, at]))

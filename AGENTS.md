@@ -168,6 +168,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **crane**: `crane` `mast` `winch` `links` `crane_look`
 - **train**: `train` `train_look`
 - **worm**: the worm, tunnels. `worm` `worm_look` `tunnel` `gullet`
+- **bowels**: made of flesh. `bowels` `bowels_look`
 - **slab**: the next floor on chains. `slab` `slab_look`
 - **waydown**: the tower falls. `toll` `collapse` `havoc` `ruins` `wayout`
 
