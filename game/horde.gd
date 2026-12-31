@@ -161,7 +161,7 @@ var ramp: StaticBody3D # the pile on the floor, for everybody who walks there
 var last := -99 # the floor with the last horde
 var awaited := {} # the wall of a horde that waits for the bodies
 var trembles := 0.0
-var roars := 0.0
+var swarm: AudioStreamPlayer3D
 
 func _ready() -> void:
 	name = "horde"
@@ -365,7 +365,7 @@ func begins(where: Dictionary, since := 0.0, left := 1.0) -> void:
 	tell("crest", place.crest)
 	tells()
 	last = arena.wave
-	arena.play("tide_in", place.at + Vector3.DOWN * 8, 0.62, 6)
+	arena.play("swarm_comes", crest() + Vector3.DOWN * 8)
 
 # Whether the next tide is the horde: the last tide of an open floor with nothing else going on.
 func is_due() -> bool:
@@ -391,8 +391,7 @@ func lets_go() -> void:
 		if ramp:
 			ramp.queue_free()
 			ramp = null
-		arena.play("many_throats", crest() + place.out * 3, 0.7, 6)
-		arena.play("wall_cry", crest() + place.out * 2 + Vector3.DOWN * 4, 0.8, 4)
+		arena.play("swarm_break", crest() + place.out * 2)
 		arena.player.rattle(0.8)
 
 func crest() -> Vector3:
@@ -472,7 +471,7 @@ func shot(from: Vector3, to: Vector3, what_: Variant) -> void:
 	if at == Vector3.INF:
 		return
 	arena.spray(at, (-way + Vector3.UP * 0.5).normalized(), 1.7)
-	arena.play("chunk", at, randf_range(0.85, 1.1), -4)
+	arena.play("swarm_hit", at, randf_range(0.85, 1.1))
 
 # The pile is gone, and takes everybody along who was still to come.
 func breaks() -> void:
@@ -488,6 +487,8 @@ func falls(rest: int) -> void:
 
 # The horde is over, or the player is on another floor.
 func ends() -> void:
+	arena.hush(swarm)
+	swarm = null
 	awaited = {}
 	if ramp:
 		ramp.queue_free()
@@ -515,15 +516,11 @@ func _process(delta: float) -> void:
 			trembles = randf_range(0.5, 0.9)
 			var near := 1 - clampf(arena.player.position.distance_to(crest()) / 40, 0, 0.7)
 			arena.player.rattle(0.32 * near * clampf(t / RISES, 0.3, 1))
-			arena.play("many_boots" if randf() < 0.5 else "many_elbows", crest() + place.along * randf_range(-6, 6) + Vector3.DOWN * maxf(LONG * (1 - t / RISES), 1), randf_range(0.6, 0.8), 3)
-		roars -= delta
-		if roars <= 0 and t > RISES * 0.6:
-			roars = randf_range(2.0, 3.2)
-			arena.play("many_throats", crest() + place.along * randf_range(-5, 5), randf_range(0.7, 0.95), 2)
 		if not ramp and t > RISES + SPILLS * 0.4:
 			pave()
 		if t > LONGEST and arena.rush.leads():
 			breaks()
+	swarm = arena.sounds.swarm(self, swarm)
 	pile = move_toward(pile, smoothstep(RISES - 3, RISES + SPILLS, t) * worth, delta * 0.8)
 	tells()
 

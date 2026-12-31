@@ -3730,3 +3730,36 @@ static func cemetery(r: Dictionary) -> void:
 	r.bone_chips = mix([blow(0, 0.095, 1.31, 6900, 354), ring(0, 0.14, 0.63, 827), blow(0.029, 0.09, 0.76, 4530, 284),
 		ticks(0.034, 0.19, 0.6, 1327, 7)]).merged({rate = 22050, drive = 1.85, loud = 0.93})
 	r.skull_chips = take("skull", mix([blow(0, 0.21, 1.32, 4150, 117), ring(0.001, 0.16, 0.88, 381), ticks(0.038, 0.23, 0.65, 1047, 11)]), 0.27)
+
+# Many irregular contacts and cries baked into two layers. No timer per body.
+static func swarm_hands() -> Dictionary:
+	var hits := [{n = [[0, 6.6, 0.39, 1160, 2040, 510, 0.12, 0.07]]}]
+	for i in 168:
+		var at := randf_range(0, 6.36)
+		var gain := randf_range(0.39, 1.46)
+		hits.append(blow(at, randf_range(0.07, 0.22), gain, randf_range(1070, 6020), randf_range(60, 163)))
+		if gain > 1.08:
+			hits.append(ticks(at, 0.18, 0.55, randf_range(493, 1701), 5))
+	return mix(hits).merged({rate = 11025, sustain = true, loud = 0.93, drive = 2.24})
+
+static func swarm_mouths() -> Dictionary:
+	var cries := []
+	for i in 38:
+		var length := randf_range(0.32, 1.58)
+		var start := randf_range(53, 162)
+		cries.append([randf_range(0, 6.59 - length), length, randf_range(0.62, 1.51), start, start * randf_range(0.54, 1.94), randf_range(0.22, 0.47), 0.27, 0.83])
+	return {rate = 11025, sustain = true, broken = true, loud = 0.93, drive = 2.08,
+		v = cries, n = [[0, 6.6, 0.43, 590, 1260, 310, 0.21, 0.09]]}
+
+static func on_the_wall(r: Dictionary) -> void:
+	r.wall_swarm = {rate = 11025, sustain = true, loud = 0.91, drive = 1.94,
+		n = [[0, 6.6, 1.16, 223, 149, 84, 0.06, 0.07], [0, 6.6, 1.53, 118, 192, 47, 0.31, 0.11], [0, 6.6, 0.44, 470, 654, 173, 0.23, 0.07]]}
+	r.wall_claws = swarm_hands()
+	r.wall_howls = swarm_mouths()
+	r.swarm_comes = mix([blow(0, 1.12, 1.57, 2040, 52), sweep(0.08, 1.76, 1.13, 136, 743, 0.5), ticks(0.32, 1.29, 0.42, 326, 25),
+		{v = [[0.15, 1.82, 0.71, 51, 76, 0.57, 0.22, 0.69]]}]).merged({rate = 22050, drive = 1.85, loud = 0.93})
+	r.swarm_hit = take("gore", mix([blow(0, 0.26, 1.58, 4670, 89), ticks(0.009, 0.23, 0.76, 1072, 12), blow(0.079, 0.19, 0.9, 2110, 129),
+		{v = [[0.038, 0.5, 0.98, 189, 65, 0.48, 0.02, 0.27]]}]), 0.28)
+	r.swarm_break = mix([blow(0, 0.67, 1.82, 3850, 53), ticks(0.04, 0.94, 0.88, 966, 31), blow(0.16, 0.54, 1.6, 2790, 71),
+		sweep(0.15, 1.46, 1.31, 1551, 183), {v = [[0.08, 1.68, 1.34, 127, 53, 0.48, 0.13, 0.48]]}, {v = [[0.29, 1.62, 1.28, 235, 81, 0.42, 0.058, 0.52]]},
+		{v = [[0.02, 1.23, 1.31, 82, 182, 0.38, 0.02, 0.43]]}]).merged({rate = 22050, drive = 2.3, loud = 0.93})

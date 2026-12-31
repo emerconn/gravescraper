@@ -20,6 +20,7 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	wall_swarm = 14.0, swarm_comes = 27.0, swarm_hit = 12.0, swarm_break = 15.0,
 	rope_latch = 18.0, rope_scrape = 20.0,
 	transport = 32.0, blade_wash = 14.0, yard_pass = 23.0, line_uncoils = 17.0, line_heaps = 7.0,
 	grave_miss = 5.0, line_wind = 6.0, brick_air = 6.0, pistol_arc = 10.0, soldier_cuff = 11.0,
@@ -213,6 +214,8 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	wall_swarm = -1.0, wall_claws = -1.0, wall_howls = -1.0, swarm_comes = 6.0, swarm_hit = 4.0,
+	swarm_break = 6.0,
 	cord_bell = -12.0, stone_rises = -10.0, stone_seats = -11.0, sod_heaves = -16.0, soil_scatters = -19.0,
 	plot_sinks = -10.0, grave_stir = -17.0, spade_bites = -11.0, spade_flings = -12.0, soil_overhead = -8.0,
 	earth_claw = -14.0, surface_gasp = -9.0, bone_sails = -10.0, skull_sails = -10.0, clod_sails = -11.0,
@@ -517,6 +520,7 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	wall_swarm = 1, swarm_comes = 1, swarm_hit = 3, swarm_break = 1,
 	rope_latch = 2, rope_scrape = 2,
 	transport = 1, blade_wash = 2, yard_pass = 1, line_uncoils = 1, line_heaps = 1,
 	line_grip = 2, rope_taut = 1, earth_out = 1, grave_miss = 2, line_wind = 1,
@@ -1142,6 +1146,7 @@ static func recipes() -> Dictionary:
 	Foley.brute_ride(r)
 	Foley.lift_out(r)
 	Foley.cemetery(r)
+	Foley.on_the_wall(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)
@@ -1406,8 +1411,7 @@ static func render_takes(group: Array) -> void:
 	for pair: Array in group:
 		add.call_deferred(pair[0], perform(pair[1], surface[0], surface[1], false))
 
-static func tower() -> AudioStreamSynchronized:
-	var names := ["shaft_air", "deep_steel", "loaded_concrete"]
+static func together(names: Array) -> AudioStreamSynchronized:
 	for n: String in names:
 		if n not in all:
 			return null

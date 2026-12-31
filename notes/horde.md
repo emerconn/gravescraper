@@ -29,6 +29,8 @@ On open floors from floor 6 on the last tide may be the horde (issue 39). Thousa
 - **`horde` in the console**, twice if the bodies are not made yet. `start_wave` makes the bodies from two floors before `FROM` on (`prepare`).
 - **Pictures without a window:** set `horde.t` and `horde.clock` forward instead of waiting, and show the mass only in the last frames of a picture, or a film takes ten minutes.
 
+One moving source follows the crest. The rumble, hands and throats run together. Leaning over the parapet brings the hands forward. After the break the hands stop first and the voices travel down for `FALLS` seconds. `--fight=swarm,swarm_fall` records three blasts and a fall without blasts.
+
 ## The picture
 
 - **The bodies** (`bake`): a whole body is one mesh, fine, coarse and very coarse, and each corner says which arm or leg the corner belongs to. 4,400 bodies are 2.3 million triangles. The 3,200 far bodies are only drawn while the player's eyes are near the edge (`tells`).

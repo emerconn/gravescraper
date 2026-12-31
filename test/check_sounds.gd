@@ -1511,6 +1511,49 @@ func encounter(a, which: String) -> bool:
 					yard.people[id].looks_at = yard.me
 					yard.people[id].next = 9.0
 				await frames(110)
+		"swarm", "swarm_fall":
+			var h = a.horde
+			h.prepare()
+			while not h.is_ready():
+				await process_frame
+			a.go_to_floor(16)
+			await frames(90)
+			clear(a)
+			a.goal = null
+			a.to_spawn = 14
+			a.rush.tides = 3
+			a.rush.tide = 2
+			a.rush.cheat("horde")
+			assert(h.is_there())
+			if which == "swarm_fall":
+				a.timer = 99.0 # hear the wall without the first arrivals
+			var crest: Vector3 = h.crest()
+			p.position = crest - h.place.out * 6 + Vector3.UP
+			p.velocity = Vector3.ZERO
+			p.rotation.y = atan2(-h.place.out.x, -h.place.out.z)
+			await frames(400)
+			assert(is_instance_valid(h.swarm))
+			var mix: AudioStreamSynchronized = h.swarm.stream
+			for i in [1, 2]:
+				assert(mix.get_sync_stream(0).get_length() == mix.get_sync_stream(i).get_length())
+			p.position = crest - h.place.out * 1.35 + Vector3.UP
+			if which == "swarm_fall":
+				h.swarm.queue_free() # a floor can drop playing sounds before the next update
+			await frames(401)
+			assert(h.ramp and is_instance_valid(h.swarm))
+			for i in 3:
+				h.shot(p.camera.global_position, crest, h.ramp)
+				await frames(21)
+			assert("swarm_hit" in a.heard)
+			if which == "swarm_fall":
+				h.lets_go()
+			else:
+				for i in 3:
+					a.explode(crest + Vector3.DOWN * 1.5 + h.place.out, 4)
+					await frames(33)
+			assert(h.gone >= 0 and "swarm_break" in a.heard)
+			await frames(430)
+			assert(not h.swarm and not has_group("playing_wall_swarm"))
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

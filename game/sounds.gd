@@ -448,6 +448,35 @@ func listen_room(delta: float, bridge: bool) -> void:
 		enclosed = arena.dry * 0.14
 	Sfx.move_room(target, enclosed, delta)
 
+# One moving source for the whole wall. The parapet cuts the high layers until
+# the listener leans over the rim or the first bodies spill onto the floor.
+func swarm(h: Node3D, channel: Variant) -> AudioStreamPlayer3D:
+	if h.gone >= h.FALLS or arena.over:
+		hush(channel)
+		return null
+	var crest: Vector3 = h.crest()
+	var near := smoothstep(0.0, h.RISES, h.t)
+	var drop := smoothstep(0.0, h.FALLS, h.gone)
+	var at: Vector3 = crest + Vector3.DOWN * (9 * (1 - near) + 40 * drop) + h.place.out * 0.74
+	if not is_instance_valid(channel):
+		var layers := Sfx.together(["wall_swarm", "wall_claws", "wall_howls"])
+		if not layers:
+			return null
+		channel = play_on("wall_swarm", at, 1, 0, h, layers)
+		if not channel:
+			return null
+	var mix: AudioStreamSynchronized = channel.stream
+	var edge := 1 - smoothstep(1.2, 8, crest.distance_to(arena.player.position))
+	var over := maxf(edge, smoothstep(h.RISES - 0.8, h.RISES + 1.5, h.t))
+	channel.global_position = at
+	channel.pitch_scale = 0.62 + 0.28 * near - 0.41 * drop
+	channel.volume_db = Sfx.LEVELS.wall_swarm - 4 * (1 - near) - 22 * drop
+	channel.attenuation_filter_cutoff_hz = 850 + 8500 * near * over
+	mix.set_sync_stream_volume(0, -1.0 - 1 * near)
+	mix.set_sync_stream_volume(1, -4.0 - 24 * (1 - near) - 8 * (1 - over) - 38 * smoothstep(0, 1.2, h.gone))
+	mix.set_sync_stream_volume(2, 1.0 + 4 * smoothstep(0, 0.75, h.gone) - 31 * (1 - smoothstep(4, 10.9, h.t)) - 7 * (1 - over))
+	return channel
+
 # Wind, the city, and the sound of being hunted.
 func still_tower() -> void:
 	hush(tension)
@@ -462,7 +491,7 @@ func tower(delta: float) -> void:
 	if not is_instance_valid(tension):
 		if danger < 0.02:
 			return
-		var layers := Sfx.tower()
+		var layers := Sfx.together(["shaft_air", "deep_steel", "loaded_concrete"])
 		if not layers:
 			return
 		tension = play_on("shaft_air", null, 1.0, -60, null, layers)
