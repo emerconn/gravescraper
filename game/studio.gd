@@ -11,7 +11,9 @@ const Live := preload("res://game/live.gd")
 const ROPE := 10.25 # metres from the middle of the stage to the rope,
 const FIRST := 11.35 # and to the first row
 const DEEP := 1.4 # from one row to the next
-const RISE := 0.36 # and how much higher the next row sits
+const STEP := 0.22 # how high the first row sits,
+const RISE := 0.36 # and how much higher the next row
+const WALL := 18.2 # metres from the middle of the stage to behind the last row, inside the wall there
 const ROWS := 3
 const FINE := 2 # rows of dead whose faces the player sees from close by: finer bodies
 const APART := 0.82 # from one seat to the next
@@ -102,7 +104,7 @@ var follow: SpotLight3D # the light that never leaves the player
 var star := Vector3.ZERO # where the cameras and the dead look: the player's head, a little late
 var clock := 0.0
 var placed := false
-var live: Live # the show, or null on a floor in the dark
+var live: Live # the show
 
 func spot(angle: float, far: float, high := 0.0) -> Vector3:
 	return middle + way.rotated(Vector3.UP, angle) * far + Vector3.UP * high
@@ -111,6 +113,11 @@ func spot(angle: float, far: float, high := 0.0) -> Vector3:
 func turn_at(angle: float) -> float:
 	var out := way.rotated(Vector3.UP, angle)
 	return atan2(out.x, out.z)
+
+# How high the steps are at a place in the world.
+func step_at(at: Vector3) -> float:
+	var row := floori((((to_local(at) - middle) * Vector3(1, 0, 1)).length() - FIRST) / DEEP + 0.5)
+	return STEP + RISE * mini(row, ROWS - 1) if row >= 0 else 0.0
 
 func setup(from: Node3D, number: int, b: Arena.Mason.Site) -> void:
 	arena = from
@@ -134,10 +141,10 @@ func setup(from: Node3D, number: int, b: Arena.Mason.Site) -> void:
 	builds_screen(spot(0, ROPE + 1.6, 3.26), turn_at(0) + PI)
 	for side: float in [-1.0, 1.0]:
 		builds_sign(side * 0.52)
-	if b.how.has("dark"):
-		return
-	builds_lights()
+	if not b.how.has("dark"):
+		builds_lights()
 	live = Live.new()
+	live.dark = b.how.has("dark")
 	live.studio = self
 	live.arena = arena
 	add_child(live)
@@ -162,17 +169,19 @@ func builds_seats(d: Dressing, b: Arena.Mason.Site) -> void:
 	var solid := []
 	for row in ROWS:
 		var far := FIRST + DEEP * row
-		var high := 0.22 + RISE * row
+		var high := STEP + RISE * row
 		var parts := 12
 		var each := 2 * Floors.ARC / parts
 		for k in parts:
 			var a := -Floors.ARC + (k + 0.5) * each
-			var size := Vector3(2 * (far + DEEP / 2) * tan(each / 2) + 0.03, high, DEEP)
+			var deep := DEEP if row < ROWS - 1 else WALL - far + DEEP / 2 # the last step goes on to the wall: a thrown player fell behind the seats, and never came out
+			var at := spot(a, far + (deep - DEEP) / 2, high / 2)
+			var size := Vector3(2 * (far + deep - DEEP / 2) * tan(each / 2) + 0.03, high, deep)
 			if absf(spot(a, far).z - middle.z) > 14.4:
 				continue
-			d.add(size, spot(a, far, high / 2), d.paint(["1d1c22", "24232a"][(row + k) % 2]), Vector3(0, turn_at(a), 0))
+			d.add(size, at, d.paint(["1d1c22", "24232a"][(row + k) % 2] if row < ROWS - 1 else "1d1c22"), Vector3(0, turn_at(a), 0))
 			d.add(Vector3(size.x, 0.03, 0.05), spot(a, far - DEEP / 2 - 0.01, high - 0.03), d.paint("8a6420", 0.8), Vector3(0, turn_at(a), 0))
-			solid.append([spot(a, far, high / 2), size, turn_at(a)])
+			solid.append([at, size, turn_at(a)])
 		var most := Floors.ARC - 0.1
 		var many := int(2 * most * far / APART)
 		for k in many:
@@ -399,7 +408,7 @@ func _process(delta: float) -> void:
 		if range(Horde.KINDS.size() * 2).all(func(k: int) -> bool: return Horde.made.get([k % 3, 1 + k / 3]) != null):
 			fills_seats()
 		return
-	if not live or not arena.player.is_inside_tree():
+	if not arena.player.is_inside_tree():
 		return
 	clock += delta
 	for s in seats: # a spectator who has been shot falls forward
@@ -408,13 +417,15 @@ func _process(delta: float) -> void:
 			crowd[s.kind].multimesh.set_instance_custom_data(s.i, Color(seats.find(s) + 1, smoothstep(0, 1, s.gone), float(s.head), 0))
 	var eyes: Vector3 = arena.player.camera.global_position
 	var near := eyes.distance_to(global_transform * middle) < 34 and absf(eyes.y - global_position.y) < 5
-	follow.visible = near and live.on
+	if follow:
+		follow.visible = near and live.on
 	if not near:
 		return
 	star = star.lerp(eyes + Vector3.DOWN * 0.25, 1 - exp(-delta * 5))
-	for c in cameras:
+	for c in cameras if follow else []: # no camera has power in the dark
 		aims(c, delta)
-	follow.look_at(star + Vector3.DOWN * 0.5)
+	if follow:
+		follow.look_at(star + Vector3.DOWN * 0.5)
 	for s in screens:
 		s.needle.rotation.z = lerpf(s.needle.rotation.z, NEEDLE * (1 - 2 * live.mood) + 0.03 * sin(clock * 21) * live.claps, 1 - exp(-delta * 6))
 	skin.set_shader_parameter("now", clock)

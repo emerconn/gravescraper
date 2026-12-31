@@ -21,7 +21,8 @@ Issue 84, idea 26, picked by the user on 2026-12-30, who wants a separate level 
 - **Which floor** (`on_air` in `floors.gd`): the second floor under a roof from floor 6 on, so floor 11 to 14, and then every seventh. Never with a job, a slab, a crane or the floor that breaks away.
 - **The map** (`studio` in `floors.gd`): the stairs on one side, the hall on the other side (`hall_of`, `stage_of`). The seats are cells with `/`: floor, but no way, no grave and no litter there. Behind the seats stand walls, never windows, or enemies would climb in among the audience.
 - **`once`** in `THEMES` and `PLANS`: theme and plan never come in turns or as the other way up.
-- **The rope is a wall only for players and enemies who walk** (`FENCE`). An enemy who is thrown over is eaten (`eats`), and a player who gets there is thrown back onto the stage (`guards`). Without that, both would be stuck behind the invisible wall.
+- **The rope is a wall only for players and enemies who walk** (`FENCE`), so nobody who lands in the seats gets out alone. An enemy who is thrown over is eaten (`eats`), and the audience throws the player out (`throws_out`), also on a floor in the dark.
+- **That throw always ends in the lane before the rope** (`lane`): a free cell there, and as fast as the way needs. After two throws in a row the hands put the player down in the lane for good. A player who can't stand is carried there (`carries`). At first the throw was the same from everywhere, and a player who fell behind the last row leapt there for ever (2026-12-31). So the last step goes on to the wall now (`WALL`), and nothing may leave a pit behind the seats.
 - **No earth:** enemies come out of the trapdoors of the crane's floor (`hatch`), also in the middle of the stage.
 
 ## The dead audience

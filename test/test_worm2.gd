@@ -86,7 +86,9 @@ func adds_up() -> void:
 		say(a.worm.gullet == null or a.worm.gullet.over, "the player is dead")
 		return
 	say(a.worm.mood == "" and a.worm.gullet == null and not p.holds.has("gullet"), "the worm is through (mood '%s', gullet %s)" % [a.worm.mood, a.worm.gullet])
-	say(p.collision_mask == p.MEETS and absf(p.position.y - a.level.position.y) < 1.5, "the player stands on the floor (%s, holds %s, mask %d)" % [p.position - a.level.position, p.holds.now(), p.collision_mask])
+	var high: float = p.position.y - a.level.position.y
+	var walkway: bool = a.rig != null and a.rig.holds(p.position) and absf(absf(high) - a.Rig.HIGH) < 0.5 # through a grave onto the floor below, and that floor may be a rig
+	say(p.collision_mask == p.MEETS and (absf(high) < 1.5 or walkway), "the player stands on the floor or on a walkway (floor %d, %s, holds %s, mask %d)" % [a.wave, p.position - a.level.position, p.holds.now(), p.collision_mask])
 	say(a.map.get(a.cell_of(p.position), " ") not in ["#", " "] or a.worm.Tunnel.mouths(a).any(func(m: Vector3) -> bool: return m.distance_to((p.position - a.level.position) * Vector3(1, 0, 1)) < 3.5), "and in no wall ('%s')" % a.map.get(a.cell_of(p.position), " "))
 	say(a.alive == a.get_tree().get_node_count_in_group("enemies"), "%d alive, and as many enemies (%d)" % [a.alive, a.get_tree().get_node_count_in_group("enemies")])
 	if a.next or a.goal or a.wave % 5 == 0: # a floor with a job or a boss ends in another way

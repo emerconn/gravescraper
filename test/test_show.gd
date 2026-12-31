@@ -41,7 +41,9 @@ func show() -> void:
 	await style(a, p, s, live, ground)
 	await presents(a, p, s, live)
 	await target(a, p, s, live)
+	await seats(a, p, s, live)
 	await ends(a, p, s, live)
+	await in_the_dark(a, p, n)
 	a.free()
 
 # Which floors, over many towers.
@@ -209,3 +211,55 @@ func ends(a, p, s, live) -> void:
 	check(a.next != null and live.over >= 0 and live.clapping > 0, "the floor ends like any floor, and the audience claps")
 	await frames(60 * 9)
 	check(not live.on and s.screens[0].says.text == "OFF AIR" and not s.follow.visible, "then the show is off the air")
+
+# Wherever in the seats the player ends up, and however: soon the player stands on the floor before the rope, and stays there.
+func comes_out(a, p, s, secs := 4.0) -> bool:
+	for k in int(secs * 60):
+		await physics_frame
+		if not s.live.is_seat(p.global_position, -0.5) and p.is_on_floor() and not p.flight.how and s.live.carried == Vector3.INF:
+			break
+	await frames(40)
+	return not s.live.is_seat(p.global_position, -0.5) and absf(p.global_position.y - a.floor_y(a.wave)) < 1.3 and p.collision_mask == p.MEETS and not p.flight.how and a.map.get(a.cell_of(p.global_position), " ") in ".SHc"
+
+func seats(a, p, s, live) -> void:
+	var stuck := []
+	var most := 0
+	for angle: float in [-1.0, -0.5, 0.0, 0.45, 0.98]:
+		for far: float in [10.4, 11.5, 14.2, 17.2]:
+			await frames(200) # the audience forgets the throw before
+			p.position = s.to_global(s.spot(angle, far, s.step_at(s.to_global(s.spot(angle, far))) + 0.1))
+			p.velocity = Vector3.ZERO
+			await frames(3)
+			var out: bool = await comes_out(a, p, s)
+			most = maxi(most, live.thrown)
+			if not out:
+				stuck.append([angle, far, p.position - s.to_global(s.middle), p.flight.how, live.thrown])
+	check(stuck.is_empty() and most <= 2, "from every place in the seats the audience throws the player to the floor before the rope, with %d throws at most %s" % [most, stuck])
+	# On the back, as after a KABOOM
+	await frames(200)
+	p.position = s.to_global(s.spot(0.3, 14.2, 1.1))
+	p.velocity = Vector3.ZERO
+	p.fall.knock_down(Vector3.RIGHT)
+	await frames(4)
+	var lay: bool = p.fall.helpless()
+	check(lay and await comes_out(a, p, s, 9.0), "a player who lies in the seats is carried to the floor before the rope (%s)" % [p.position - s.to_global(s.middle)])
+	# Held over the seats by a friend's gravity gun, and let go
+	await frames(300)
+	p.flight.lifted(-1, s.to_global(s.spot(-0.2, 13.0, 2.0)))
+	p.position = s.to_global(s.spot(-0.2, 13.0, 1.6))
+	await frames(40)
+	p.flight.dropped()
+	check(await comes_out(a, p, s, 6.0), "a player dropped by a friend over the seats comes back, too (%s)" % [p.position - s.to_global(s.middle)])
+
+# Back on this floor with the lamps out: no show, but nobody gets stuck behind the rope either.
+func in_the_dark(a, p, n: int) -> void:
+	a.go_back(n)
+	await frames(240)
+	var s = a.studio
+	check(a.is_dark() and s != null and s.live.dark and s.crowd.size() == 6 and not s.live.on, "in the dark the dead still sit there, without a show")
+	if not s:
+		return
+	p.position = s.to_global(s.spot(0.4, 14.0, 1.1))
+	p.velocity = Vector3.ZERO
+	await frames(3)
+	check(await comes_out(a, p, s) and not s.live.on, "and throw the player out all the same (%s)" % [p.position - s.to_global(s.middle)])

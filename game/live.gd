@@ -33,11 +33,13 @@ const CALM := 0.35 # where the needle stands at first
 const TIRES := 0.02 # a second, while enemies are there
 const GIFT := 24.0 # style until the audience throws something, and a little more each time
 const DULL := 20.0 # seconds without a kill until the audience boos
+const FLIES := 0.7 # seconds that a player who is thrown out of the seats is in the air
 const AT_ONCE := 0.35 # seconds between the first and the last enemy who die at once
 const GUNS := ["smg", "sawed_off", "revolver", "rifle", "nail_gun", "crossbow", "minigun"] # that a spectator has under the seat
 
 var arena: Node3D
 var studio: Node3D
+var dark := false # the player has come back to this floor: no show, but the seats are still no place for the player
 var on := false # on air
 var ran := false # the show has begun
 var over := -1.0 # seconds since the show ended
@@ -59,13 +61,18 @@ var head_at := -9 # the step in which the player took a head
 var dull := 0.0
 var insulted := 0
 var palms := 0.0
+var thrown := 0 # how often the audience has just thrown the player out,
+var away := 9.0 # and seconds since the player was in the seats
+var carried := Vector3.INF # where the hands carry a player who can't stand
 var tossed := {} # what the audience has thrown: number, and the thing
 
 func _physics_process(delta: float) -> void:
-	if arena.studio != studio or arena.over or not studio.crowd:
+	if arena.studio != studio or arena.over:
 		return
 	t += delta
 	guards(delta)
+	if dark or not studio.crowd:
+		return
 	if not ran:
 		if t > 2.0 and (in_hall(arena.player.global_position) or t > 45):
 			starts()
@@ -236,7 +243,7 @@ func near_by() -> Vector3:
 	var to: Vector3 = (studio.to_global(studio.spot(0, 9)) - p.global_position) * Vector3(1, 0, 1)
 	for k in 14:
 		var at: Vector3 = p.global_position + to.normalized().rotated(Vector3.UP, (k + 1) / 2 * 0.45 * (1 if k % 2 else -1)) * (3.2 - 0.1 * k)
-		if arena.map.get(arena.cell_of(at), " ") in ".SH" and not is_seat(at):
+		if arena.map.get(arena.cell_of(at), " ") in ".SH" and not is_seat(at, -0.7):
 			return Vector3(at.x, studio.global_position.y, at.z)
 	return Vector3(p.global_position.x, studio.global_position.y, p.global_position.z)
 
@@ -277,20 +284,31 @@ func in_hall(at: Vector3) -> bool:
 	return off.dot(studio.way) > -10 and off.length() < 19 and absf(off.y) < 5
 
 # Whether a place is behind the rope.
-func is_seat(at: Vector3, deep := 0.4) -> bool:
+func is_seat(at: Vector3, deep := 0.1) -> bool:
 	var off: Vector3 = (studio.to_local(at) - studio.middle) * Vector3(1, 0, 1)
 	return off.length() > studio.ROPE + deep and off.length() < 19 and off.angle_to(studio.way) < Floors.ARC
 
-# An enemy who lands among the audience is eaten. The player is thrown out again.
+# A free cell in the lane between the stage and the rope, as near as possible to a place in the seats.
+func lane(at: Vector3) -> Vector3:
+	var middle: Vector3 = studio.to_global(studio.middle)
+	var out := ((at - middle) * Vector3(1, 0, 1)).normalized()
+	for k in 26:
+		var there := middle + out.rotated(Vector3.UP, (k + 1) / 2 * 0.15 * (1 if k % 2 else -1)) * 8.6
+		if arena.map.get(arena.cell_of(there), " ") in ".SH" and not arena.grid.is_point_solid(arena.cell_of(there)) and not is_seat(there, -0.9):
+			return there
+	return middle
+
+# An enemy who lands among the audience is eaten. The player is thrown out again: nobody who walks gets over the rope, so a player would be stuck in the seats.
 func guards(delta: float) -> void:
 	var p = arena.player
-	if is_seat(p.global_position) and absf(p.global_position.y - studio.global_position.y) < 5 and not p.suit and p.flight.how == "":
-		var back: Vector3 = (studio.to_global(studio.middle) - p.global_position) * Vector3(1, 0, 1)
-		if p.flight.begins("leaps"): # many cold hands, and nothing thrown feels the wall over the rope
-			p.velocity = back.normalized() * (4.5 + back.length() * 0.35) + Vector3.UP * 4.5
-			arena.play("push_back")
-			p.rattle(0.9)
-			says("OFF THE SEATS")
+	var here: bool = is_seat(p.global_position) and absf(p.global_position.y - studio.global_position.y) < 5
+	away = 0.0 if here else away + delta
+	if away > 3:
+		thrown = 0
+	if carried != Vector3.INF:
+		carries(delta)
+	elif here and not p.suit and not p.flight.how and not p.last.how and not p.edge.how:
+		throws_out()
 	if Engine.get_physics_frames() % 6:
 		return
 	for e: Node3D in get_tree().get_nodes_in_group("enemies"):
@@ -301,6 +319,38 @@ func guards(delta: float) -> void:
 		e.set_meta("crowd", e.get_meta("crowd", 0.0) + delta * 6)
 		if e.get_meta("crowd") > 0.35 and arena.is_ours(e):
 			eats(e, at)
+
+# Many cold hands, and nothing thrown feels the wall over the rope. The throw is as fast as the way needs. A player who still lands in the seats is thrown once more, and then
+# the hands put the player down in the lane, or that could go on for ever.
+func throws_out() -> void:
+	var p = arena.player
+	var from: Vector3 = p.global_position
+	var to := lane(from)
+	thrown += 1
+	arena.play("push_back")
+	says("OFF THE SEATS")
+	if thrown > 2:
+		p.global_position = to + Vector3.UP * 0.05
+		p.velocity = Vector3.ZERO
+		thrown = 0
+	elif p.flight.begins("leaps"):
+		p.velocity = (to - from) * Vector3(1, 0, 1) / FLIES + Vector3.UP * (p.flight.GRAVITY * FLIES / 2 - (from.y - to.y) / FLIES)
+		p.rattle(0.9)
+	else: # something stronger has the player: on the back after a KABOOM, or with no health left until a friend comes
+		carried = to
+		p.collision_mask &= ~Arena.FENCE
+
+# Over the heads and down into the lane.
+func carries(delta: float) -> void:
+	var p = arena.player
+	var flat: Vector3 = (p.global_position * Vector3(1, 0, 1)).move_toward(carried * Vector3(1, 0, 1), delta * 4)
+	if p.flight.how or p.last.how or p.suit or flat.distance_to(carried * Vector3(1, 0, 1)) < 0.1:
+		carried = Vector3.INF
+		if not p.flight.how and not p.last.how:
+			p.collision_mask = p.MEETS
+		return
+	p.global_position = Vector3(flat.x, studio.global_position.y + studio.step_at(flat) + 0.05, flat.z)
+	p.velocity = Vector3.ZERO
 
 func eats(e: Node3D, at: Vector3) -> void:
 	for k in 4:

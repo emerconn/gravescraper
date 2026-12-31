@@ -776,6 +776,9 @@ func anywhere(a, p) -> void:
 				wrong.append("floor %d: never left" % n)
 			var from: Vector3 = p.position
 			var went := await flown(p, 7.5)
+			if a.studio: # where the dead audience throws a player out of the seats (live.gd)
+				await frames(4)
+				await flown(p, 4.0)
 			await frames(6)
 			for t in 40: # you may skid off a crate
 				if p.edge.how or p.is_on_floor():
