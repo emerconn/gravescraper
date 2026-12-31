@@ -38,6 +38,7 @@ func _init(player: CharacterBody3D, friend: Node3D, number: int) -> void:
 		done = true
 		return
 	me.edge.helping = self
+	arena.hud.did("wrist")
 	out = ((from_friend() - who.global_position) * FLAT).normalized()
 	var e: Dictionary = me.edge.find(who.global_position + Vector3.UP * 0.02, out, 1.2)
 	if e:

@@ -17,6 +17,7 @@ func _init(from: Arena) -> void:
 	arena = from
 
 func break_crate(at: Vector2i, way: Vector3) -> void:
+	arena.hud.broke()
 	frees(at, way)
 	var middle := arena.cell_center(at.x, at.y)
 	var crates: Dictionary = arena.level.get_meta("crates", {}) # {} if the floor isn't dressed yet

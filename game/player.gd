@@ -353,7 +353,7 @@ func _physics_process(delta: float) -> void:
 		speed *= (1 - aim * 0.4) * (0.85 if climb > 0.5 else 1.0)
 		if move and Engine.get_physics_frames() % 4 == 0:
 			edge.sways(basis * Vector3(move.x, 0, move.y))
-		arena.hud.did("walk")
+			arena.hud.did("walk")
 	var flies := velocity
 	var flat := walk(basis * Vector3(move.x, 0, move.y) * speed, delta)
 	if dodging > 0:

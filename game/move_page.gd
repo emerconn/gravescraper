@@ -7,6 +7,7 @@ const Lessons := preload("res://game/lessons.gd")
 const DONE := Color("c4362a")
 const NEXT := KEY_ENTER # the lesson after the one that is done
 
+var ready_at := 0 # when the last command of the lesson was done, in ms
 var learnt_at := -1.0 # seconds since the player has done what the lesson wants, or -1
 
 func _process(delta: float) -> void:
@@ -14,7 +15,9 @@ func _process(delta: float) -> void:
 		learnt_at = -1.0
 	elif learnt_at >= 0:
 		learnt_at += delta
-	elif Lessons.done(arena.hud):
+	elif arena.hud.console.todo or not arena.loaded: # the commands of the lesson still run, and nothing of that is the player's doing
+		ready_at = Time.get_ticks_msec()
+	elif Lessons.done(arena.hud, ready_at):
 		learnt_at = 0.0
 		arena.play("blessing")
 

@@ -365,7 +365,7 @@ func film() -> void:
 		puller.process_priority = 200
 		add_child(puller)
 	OS.low_processor_usage_mode_sleep_usec = 1 # or the engine waits after each frame while nobody can see the window
-	var tries: bool = ${existsSync(join(work, 'game/trials.gd')) ? 'Trials.now >= 0' : 'false'} # the commands of a thing to try set everything up
+	var tries: bool = ${!existsSync(join(work, 'game/trials.gd')) ? 'false' : readFileSync(join(work, 'game/trials.gd'), 'utf8').includes('func goes()') ? 'Trials.goes()' : 'Trials.now >= 0'} # the commands of a thing to try set everything up
 	player.god = not tries and not need_mouse
 	hud.version.hide() # or no two versions would take the same picture
 	while not loaded:

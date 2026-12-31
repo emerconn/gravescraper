@@ -296,6 +296,11 @@ func did(what: String) -> void:
 	if learnt(what) == 0:
 		learn.call(what)
 
+# A door, a pane or a crate has broken. The player did that if the player has just shot or struck.
+func broke() -> void:
+	if arena.player.cooldown > -0.4 or arena.player.swing > 0:
+		did("breaks")
+
 # A tag tells you about something the first few times, and then you know.
 func learnt(what: String) -> int:
 	return known.get(what, 0)

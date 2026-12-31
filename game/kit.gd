@@ -354,6 +354,7 @@ func throw_cord(delta: float) -> void:
 		me.neck.speed += Vector3(0.7, -0.5, 0.3)
 		me.rattle(0.22)
 		cord[0].pull(cord[1])
+		arena.hud.did("cord")
 	if t >= TUG.again and Input.is_action_pressed("use") and cord[0].shares[cord[1]] < 1: # and again
 		t = TUG.has - 0.02
 		happened.clear()
@@ -387,6 +388,7 @@ func turns_wheel(delta: float) -> void:
 			me.neck.speed += Vector3(0.2, 0, 0.35)
 			me.rattle(0.12)
 			cord[0].pull(cord[1])
+			arena.hud.did("valve")
 
 # The generator has caught, and the whole current goes through the player's hand as well. The current doesn't hurt the player, but the player can't hold on.
 func thrown_off(goal: Node3D, i: int) -> void:

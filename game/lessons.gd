@@ -15,7 +15,7 @@ const ALL := [
 	["BASICS", "Lean round a corner", "[Q] Lean left, E: right", "Look round a corner while the rest of you stays behind the wall.", ["lean"], "god;floor 2;calm;wait 1;go wall", 861501, false],
 	["BASICS", "Dodge", "[C] Dodge", "One long stride the way you walk. Nothing hits you meanwhile.", ["dodge"], "god;floor 1;calm", 0, false],
 	["BASICS", "Dodge in the last moment", "[C] Dodge just before the blow", "Wait until the arm comes down. The enemy falls past you, and lies before your boots.", ["sidestep"], "god;floor 1;calm;spawn walker 3", 0, false],
-	["BASICS", "Doors", "[WASD] Walk into the door", "Your glove pushes the door open. Run, and your shoulder breaks through.", ["door"], "god;floor 2;calm;wait 1;go door", 861501, false],
+	["BASICS", "Doors", "[WASD] Walk into the door", "Your glove pushes the door open. Run, and your shoulder breaks through.", ["door"], "god;floor 2;calm;wait 1;go door", 0, false],
 	["THE GUN", "Shoot", "[CLICK] Shoot", "Heads count most. Legs come off, too.", ["shoot"], "god;ammo;floor 1;calm;spawn walker 3", 0, false],
 	["THE GUN", "Aim", "[RIGHT] Aim", "Slower on your feet, and straight where you look.", ["aim"], "god;ammo;floor 1;calm;spawn walker 3", 0, false],
 	["THE GUN", "Reload", "[R] Reload", "Not with an enemy at your throat.", ["reload"], "god;ammo;floor 1;calm", 0, false],
@@ -30,12 +30,12 @@ const ALL := [
 	["THE LEFT HAND", "Throw things", "[F] Take a thing, V: throw", "Chairs, sinks, skulls, bells. Heavy things take both hands. A friend can catch.", ["threw"], "god;ammo;floor 2;calm;wait 1;go middle;things;spawn walker 6", 861501, false],
 	["THE LEFT HAND", "The axe", "[F] Pull the axe out, V: chop", "Some of the dead still carry an axe in the skull.", ["cuts"], "god;floor 2;calm;wait 1;go middle;drop axe;spawn walker 5", 0, false],
 	["THE LEFT HAND", "Away with that", "[V] Keep V down to put things away", "What your left hand holds goes into your belt, or on the floor.", ["stowed", "dropped club"], "god;floor 2;calm;wait 1;go middle;drop axe", 0, false],
-	["THE LEFT HAND", "Off my face", "[F] Rip the parasite off, fast", "Then watch for the right moment.", ["leech"], "ammo;floor 4;calm;spawn host 3", 0, true],
-	["THE LEFT HAND", "A bigger arm", "[F] Put on the arm of a brute", "Shove your hand in, and hit with V.", ["put on"], "god;floor 6;calm;wait 1;go middle;arm brute;spawn walker 6", 0, true],
-	["THE LEFT HAND", "The slam", "[V] Keep V down with the big arm", "Jump, and slam the floor.", ["pounds"], "god;floor 6;calm;wait 1;go middle;arm brute;spawn walker 9", 0, true],
-	["THE LEFT HAND", "The staff", "[F] Take the staff, V: raise", "The dead can work for you.", ["raised"], "god;floor 8;calm;wait 1;go middle;arm necromancer;spawn walker 5", 0, true],
-	["THE LEFT HAND", "The doll", "[V] Keep V down, and shake the mouse", "What happens to the doll happens to the enemy whose face the doll wears.", ["doll_shaken", "doll_torn"], "god;ammo;floor 8;calm;wait 1;go middle;doll;spawn walker 6", 0, true],
-	["THE LEFT HAND", "A ride", "[F] Climb onto the back of a brute", "Pull the ears to steer. Jump off in time.", ["ride"], "god;floor 6;calm;wait 1;saddle", 0, true],
+	["THE LEFT HAND", "Off my face", "[F] Rip the parasite off, fast", "Then watch for the right moment.", ["leech"], "ammo;floor 2;calm;wait 1;go middle;spawn host 3", 0, true],
+	["THE LEFT HAND", "A bigger arm", "[F] Put on the arm of a brute", "Shove your hand in, and hit with V.", ["put on"], "god;floor 2;calm;wait 1;go middle;arm brute;spawn walker 6", 0, true],
+	["THE LEFT HAND", "The slam", "[V] Keep V down with the big arm", "Jump, and slam the floor.", ["pounds"], "god;floor 2;calm;wait 1;go middle;arm brute;spawn walker 9", 0, true],
+	["THE LEFT HAND", "The staff", "[F] Take the staff, V: raise", "The dead can work for you.", ["raised"], "god;floor 2;calm;wait 1;go middle;arm necromancer;spawn walker 5", 0, true],
+	["THE LEFT HAND", "The doll", "[V] Keep V down, and shake the mouse", "What happens to the doll happens to the enemy whose face the doll wears.", ["doll_shaken", "doll_torn"], "god;ammo;floor 2;calm;wait 1;go middle;doll;spawn walker 6", 0, true],
+	["THE LEFT HAND", "A ride", "[F] Climb onto the back of a brute", "Pull the ears to steer. Jump off in time.", ["ride"], "god;floor 2;calm;wait 1;go middle;saddle", 0, true],
 	["THE EDGE", "Push enemies over", "[V] Shove the enemy over the edge", "The edge is the best gun you have.", ["shove", "tip"], "god;floor 1;calm;spawn walker 4;go edge", 0, false],
 	["THE EDGE", "Look down", "[WASD] Walk on into the edge", "Lean out over the parapet. Some of the dead hold on down there.", ["lookover"], "god;floor 1;calm;go edge", 0, false],
 	["THE EDGE", "Hang by one hand", "[SPACE] Over the edge", "Your left hand holds you. The gun still shoots.", ["vault", "edge"], "god;floor 1;calm;go edge", 0, false],
@@ -43,19 +43,19 @@ const ALL := [
 	["THE EDGE", "Mind your hand", "[A / D] Move your hand along the edge", "Boots come down on the hand that holds you.", ["boot"], "god;ammo;floor 1;calm;spawn walker 5;wait 3;edge", 0, false],
 	["THE EDGE", "Pull enemies down", "[F] Take an ankle, and pull", "While you hang, everybody up there has ankles.", ["ankle", "arm"], "god;floor 1;calm;spawn walker 5;wait 3;edge", 0, false],
 	["THE EDGE", "Back up", "[SPACE] Pull yourself up", "With a crowd up there, press once more and swing over all heads.", ["climb", "swung"], "god;floor 1;calm;edge", 0, false],
-	["THE EDGE", "Brake", "[WASD] W: brake at the wall while you fall", "The wall takes your gloves, and gives your life back.", ["brake"], "god;floor 6;calm;edge;fall", 0, true],
-	["THE EDGE", "In through a window", "[WASD] W: brake beside a window", "And you are back in the tower, some floors down.", ["window"], "god;floor 6;calm;edge;fall", 0, true],
-	["THE EDGE", "Not today", "[V] Kick, F: hold on, CLICK: shoot", "The dead drag you to the edge when you lie there. Get free before the edge.", ["freed"], "floor 3;calm;spawn walker 3;wait 3;die", 0, true],
+	["THE EDGE", "Brake", "[WASD] W: brake at the wall while you fall", "The wall takes your gloves, and gives your life back.", ["brake"], "god;floor 10;calm;edge;fall", 0, true],
+	["THE EDGE", "In through a window", "[WASD] W: brake beside a window", "And you are back in the tower, some floors down.", ["window"], "god;floor 10;calm;edge;fall", 0, true],
+	["THE EDGE", "Not today", "[V] Kick, F: hold on, CLICK: shoot", "The dead drag you to the edge when you lie there. Get free before the edge.", ["freed"], "floor 10;calm;wait 1;go middle;spawn walker 3;wait 4;die", 0, true],
 	["THE FLOOR", "Get well", "[WASD] Walk over the medkit", "One on every floor, for the moment when the heart turns black.", ["medkit"], "god;floor 1;calm;health -70;go medkit", 0, false],
 	["THE FLOOR", "Up the stairs", "[WASD] Walk up the stairs", "Nobody left, and the next floor comes down with stairs.", ["stairs"], "god;floor 1;clear;wait 5;go stairs", 0, false],
 	["THE FLOOR", "Ring the bell", "[V] Hit the bell, or shoot the bell", "Everybody comes at once. Live, and there is one coffin more.", ["bell"], "god;ammo;give rifle;floor 2;wait 1;bell", 0, false],
-	["THE FLOOR", "Break things", "[CLICK] Shoot crates, doors, glass and walls", "Everything breaks. So does your cover.", ["breaks"], "god;ammo;give rifle;floor 2;calm;wait 1;go door", 861501, false],
+	["THE FLOOR", "Break things", "[CLICK] Shoot crates, doors, glass and walls", "Everything breaks. So does your cover.", ["breaks"], "god;ammo;give rifle;floor 2;calm;wait 1;go door", 0, false],
 	["THE FLOOR", "Start a machine", "[F] Keep F down", "Some floors want something else than dead enemies. The arrow says where.", ["cord"], "god;floor 4;calm;wait 1;go generator", 0, false],
 	["THE FLOOR", "Turn a valve", "[F] Keep F down at the wheel", "Oil in the eyes is part of the job.", ["valve"], "god;floor 3;calm;go valve", 5, true],
-	["THE FLOOR", "Stop what crawls away", "[V] Stamp on the limb", "Arms and legs that nobody stops do not simply stop.", ["stamp"], "god;floor 3;calm;go grave;spawn walker 8", 0, true],
+	["THE FLOOR", "Stop what crawls away", "[V] Stamp on the limb", "Arms and legs that nobody stops do not simply stop.", ["stamp"], "god;floor 13;calm;wait 1;go grave;spawn walker 8", 0, true],
 	["THE FLOOR", "The warhead", "[F] Roll the warhead", "Then run. Behind a wall is good. Far away is better.", ["warhead"], "god;ammo;floor 2;calm;wait 1;go middle;drop nuke;spawn walker 9", 0, true],
 	["THE FLOOR", "Ride a body", "[SPACE] Run, and jump onto a dead enemy", "Lean with A and D, brake with S. Blood is quick, and so are stairs.", ["sled"], "god;ammo;give rifle;floor 2;calm;wait 1;sled", 861501, true],
-	["THE FLOOR", "Hold on", "[F] Hold on to the post", "The floor hangs on four chains. Chains break.", ["rail"], "god;ammo;floor 7;calm;wait 14;go post;tip 20", 0, true],
+	["THE FLOOR", "Hold on", "[CLICK] Shoot a chain, and get to a post", "The floor hangs on four chains. Chains break. At a post your hand takes hold.", ["rail"], "god;ammo;give rifle;floor 7;calm;wait 14;go middle", 0, true],
 	["BETWEEN THE FLOORS", "Open a coffin", "[F] Open the coffin", "One upgrade after each floor, for nothing. Upgrades like company: take what fits.", ["coffin"], "god;floor 1;clear;wait 5;go coffin", 0, false],
 	["BETWEEN THE FLOORS", "Buy ammunition", "[F] Buy", "Money lies in dead enemies. Heads pay best.", ["ammo"], "god;money 9000;floor 1;clear;wait 5;go ammo", 0, false],
 	["BETWEEN THE FLOORS", "Buy a gun", "[F] Buy the gun", "You carry two. The third takes the place of the gun in your hand.", ["rack"], "god;money 9000;floor 1;clear;wait 5;go gun", 0, false],
@@ -68,8 +68,8 @@ const ALL := [
 	["BETWEEN THE FLOORS", "Your pockets", "[3] Use what is in the first pocket", "Two pockets, on 3 and 4. New things come the higher you get.", ["pocket"], "god;give drone;floor 2;calm;wait 1;go middle;spawn walker 6", 0, false],
 	["STRANGE THINGS", "A coffin with legs", "[F] Climb in", "Every lever does something you will like.", ["suit"], "god;floor 5;calm;wait 1;go middle;ride empty", 0, true],
 	["STRANGE THINGS", "Hands off", "[RIGHT] Grab, CLICK: throw", "Also straight down, to kick yourself up.", ["fling"], "god;ammo;give grav;floor 2;calm;wait 1;go middle;spawn walker 6", 0, true],
-	["STRANGE THINGS", "Two ends", "[CLICK] Tap: the other end, hold: pull", "Tie an enemy to an enemy, and kick one over the edge.", ["roped"], "god;ammo;give hangman;floor 4;calm;wait 1;go middle;spawn walker 5", 0, true],
-	["STRANGE THINGS", "The last hook", "[F] When the claw glints", "One chance, on the way down.", ["hook"], "god;floor 6;calm;give hook;edge;fall", 0, true],
+	["STRANGE THINGS", "Two ends", "[CLICK] Tap: the other end, hold: pull", "Tie an enemy to an enemy, and kick one over the edge.", ["roped"], "god;ammo;give hangman;floor 13;calm;wait 1;go middle;spawn walker 5", 0, true],
+	["STRANGE THINGS", "The last hook", "[F] When the claw glints", "One chance, on the way down.", ["hook"], "god;floor 10;calm;give hook;edge;fall", 0, true],
 	["STRANGE THINGS", "A tunnel", "[WASD] Walk in", "Up or down. The one who dug the tunnel may be home.", ["tunnel"], "god;ammo;worm floor;worm", 0, true],
 	["TOGETHER", "Talk", "[B] Keep B down and talk", "Switch VOICES on, on the page SOUND. Your friend hears you from where you stand.", ["talked"], "friend", 0, false],
 	["TOGETHER", "Get a friend up", "[WASD] Stand beside your friend", "Stay there until your friend stands.", ["helped"], "friend", 0, false],
@@ -86,9 +86,9 @@ static func tower(i: int) -> int:
 static func knows(hud: CanvasLayer, i: int) -> bool:
 	return ALL[i][NAMES].any(func(what: String) -> bool: return hud.learnt(what) > 0)
 
-# Whether the player has done what the lesson wants, in this game.
-static func done(hud: CanvasLayer) -> bool:
-	return ALL[now][NAMES].any(func(what: String) -> bool: return what in hud.did_at)
+# Whether the player has done what the lesson wants, since the lesson stands ready (in ms).
+static func done(hud: CanvasLayer, ready := 0) -> bool:
+	return ALL[now][NAMES].any(func(what: String) -> bool: return hud.did_at.get(what, -1) > ready)
 
 static func groups() -> Array[String]:
 	var found: Array[String] = []

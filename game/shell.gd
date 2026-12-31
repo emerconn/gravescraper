@@ -287,6 +287,7 @@ func break_pane(i: int, way: Vector3, told := true) -> void:
 	if p.broken:
 		return
 	p.broken = true
+	arena.hud.broke()
 	if arena.coop and told and not arena.quiet:
 		arena.coop.net.tell("shell", [number, "pane", Vector2i(i, 0), way])
 	arena.only_here(smash_pane.bind(p, way))
@@ -722,6 +723,7 @@ func break_door(at: Vector2i, way: Vector3, told := true) -> void:
 			arena.only_here(tears_off.bind(d, way))
 		return
 	d.broken = true
+	arena.hud.broke()
 	if arena.coop and told and not arena.quiet:
 		arena.coop.net.tell("shell", [number, "door", at, way])
 	arena.only_here(burst_door.bind(d, way))

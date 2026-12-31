@@ -28,15 +28,17 @@ func _initialize() -> void:
 func lines() -> void:
 	var titles := {}
 	var bad := []
-	var scripts := ""
+	var noticed := ""
 	for file in DirAccess.get_files_at("res://game"):
 		if file.ends_with(".gd") and file != "lessons.gd":
-			scripts += FileAccess.get_file_as_string("res://game/" + file)
+			for line in FileAccess.get_file_as_string("res://game/" + file).split("\n"):
+				if "did(" in line or "learn.call(" in line:
+					noticed += line + "\n"
 	for l: Array in Lessons.ALL:
 		if l.size() != 8 or l[Lessons.TITLE] in titles or not l[Lessons.TAG].begins_with("[") or l[Lessons.KNOW].length() > 200 or not l[Lessons.NAMES]:
 			bad.append(l[Lessons.TITLE])
 		for what: String in l[Lessons.NAMES]: # somewhere the game has to notice the move
-			if not '"%s"' % what in scripts:
+			if not '"%s"' % what in noticed and not RegEx.create_from_string("# .*\\b%s\\b" % what).search(noticed): # a comment names what a table gives
 				bad.append("%s: nobody notices %s" % [l[Lessons.TITLE], what])
 		titles[l[Lessons.TITLE]] = true
 	check(bad.is_empty(), "every lesson has a title of the lesson's own, a key, words, and a move that the game notices %s" % [bad])
