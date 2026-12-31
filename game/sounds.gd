@@ -474,7 +474,50 @@ func brush(body: Node3D, at: Vector3) -> void:
 	var through: Variant = shell.parts(cell, was, here)
 	if through is Vector3 and Time.get_ticks_msec() - body.get_meta("cloth_when", -1000) > 360:
 		body.set_meta("cloth_when", Time.get_ticks_msec())
+		shell.veils[cell].slaps = 2
+		shell.veils[cell].pushed = Time.get_ticks_msec()
 		play("linen_brush" if shell.look.wall in ["arch", "crypt", "neon"] else "vinyl_brush", shell.to_global(through))
+
+# Listen for the loose ends returning across the doorway, once per swing.
+func cloth_return(d, shell: Node3D, delta: float) -> void:
+	var veil: Dictionary = shell.veils[d.cell]
+	if veil.get("slaps", 0) == 0 or delta <= 0 or arena.over:
+		return
+	var now := Time.get_ticks_msec()
+	if now - veil.pushed > 3450:
+		veil.slaps = 0
+		return
+	if now - veil.pushed < 245:
+		return
+	var step := Arena.Flutter.Drapes.POINTS
+	for i in range(step - 1, d.at.size(), step):
+		var before: float = (d.shown[i] - d.middle).dot(d.out)
+		var after: float = (d.at[i] - d.middle).dot(d.out)
+		if before * after > 0 or absf(after - before) < 0.53 * delta:
+			continue
+		var cloth: bool = shell.look.wall in ["arch", "crypt", "neon"]
+		play("linen_return" if cloth else "vinyl_return", shell.to_global(d.at[i]), randf_range(0.86, 1.16), -4 if veil.slaps == 2 else -10)
+		veil.slaps -= 1
+		veil.pushed = now
+		return
+
+func cloth_kick(d, shell: Node3D, at: Vector3) -> void:
+	var veil: Dictionary = shell.veils[d.cell]
+	if veil.torn or arena.over or Time.get_ticks_msec() - arena.heard.get("strip_kick", -500) < 86:
+		return
+	play("strip_kick", shell.to_global(at), 0.91 if shell.look.wall in ["arch", "crypt", "neon"] else 1.27)
+
+# The middle of the player's rope lags behind the helicopter in a turn.
+func turn_under_load(flight: Node3D, bow: Array, pull: float, at: Vector3) -> void:
+	var offset: Vector2 = bow[0]
+	var tension := offset.length() + 0.025 * pull
+	var pulling := offset.dot(bow[2]) > 0
+	var rising: bool = flight.get_meta("hemp_rising", false)
+	flight.set_meta("hemp_rising", pulling)
+	if not rising or pulling or tension < 0.39 or Time.get_ticks_msec() - arena.heard.get("hemp_turn", -2000) < 1120:
+		return
+	var force := smoothstep(0.38, 1.1, tension)
+	play("hemp_turn", at, 1.09 - 0.34 * force, force * 6 - 3)
 
 # Use the same flight time as the falling links and strips. A peg alone
 # has no length of chain to rattle. The landing goes away with the floor.

@@ -20,6 +20,7 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	linen_return = 7.0, vinyl_return = 7.0, strip_kick = 8.0, hemp_turn = 6.0,
 	water_stone = 5.0, water_grate = 7.0, water_board = 6.0, runoff = 6.0, rain_returns = 13.0,
 	clot_patter = 6.0, clot_drips = 6.0, loose_links = 6.0, wind_rag = 6.0, wind_tape = 6.0,
 	air_draw = 8.0, lamp_stutter = 8.0, night_lungs = 9.0,
@@ -223,6 +224,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	linen_return = 2.0, vinyl_return = 3.0, strip_kick = 4.0, hemp_turn = 0.0,
 	water_stone = -8.0, water_grate = -3.0, water_board = -7.0, water_receiver = -10.0, runoff = -4.0,
 	rain_returns = 1.0,
 	clot_patter = -3.0, clot_drips = -6.0, loose_links = -3.0, wind_rag = -4.0, wind_tape = -4.0,
@@ -539,6 +541,7 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	linen_return = 2, vinyl_return = 2, strip_kick = 2, hemp_turn = 1,
 	water_stone = 3, water_grate = 3, water_board = 3, water_receiver = 2, runoff = 2,
 	rain_returns = 1,
 	clot_patter = 2, clot_drips = 2, loose_links = 2, wind_rag = 2, wind_tape = 2,
@@ -1181,6 +1184,7 @@ static func recipes() -> Dictionary:
 	Foley.red_weather(r)
 	Foley.power_and_wind(r)
 	Foley.water_drops(r)
+	Foley.swings_back(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

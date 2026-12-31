@@ -1377,7 +1377,7 @@ func encounter(a, which: String) -> bool:
 		"airlift":
 			a.hud.console.run("arrive")
 			await frames(ceili((a.Arrival.LETTERS + a.Arrival.GONE) * 60) + 12)
-			for cue in ["transport", "line_grip", "line_wind", "grave_miss", "brick_air", "pistol_palm", "soldier_cuff", "first_slide"]:
+			for cue in ["transport", "line_grip", "line_wind", "hemp_turn", "grave_miss", "brick_air", "pistol_palm", "soldier_cuff", "first_slide"]:
 				assert(cue in a.heard, cue)
 			assert(not get_first_node_in_group("playing_transport") and not get_first_node_in_group("playing_line_wind"))
 		"skyline":
@@ -1663,7 +1663,12 @@ func encounter(a, which: String) -> bool:
 				await frames(44)
 				Input.action_release("forward")
 				assert(cue in a.heard)
-				await frames(51)
+				await frames(158)
+				assert(cue.replace("brush", "return") in a.heard)
+				var point := middle + Vector3.UP * 1.5
+				a.pierce(point - out, point + out)
+				assert("strip_kick" in a.heard)
+				await frames(38)
 				s.tears_veil(cell, out)
 				await frames(135)
 				assert("fabric_lands" in a.heard)

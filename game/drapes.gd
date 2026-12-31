@@ -113,6 +113,7 @@ func step(delta: float) -> void:
 			d.awake -= delta
 		if d.awake > 0:
 			swings(d, near, delta)
+			arena.sounds.cloth_return(d, of, delta)
 
 func swings(d: Door, near: Array, delta: float) -> void:
 	d.shown = d.at.duplicate()
@@ -171,6 +172,7 @@ func kicks(cell: Vector2i, at: Vector3, way: Vector3) -> void:
 		if d.cell != cell:
 			continue
 		d.awake = LINGERS
+		arena.sounds.cloth_kick(d, of, at)
 		for k in d.at.size():
 			var off := (d.at[k] - at).length()
 			if off < 0.5:

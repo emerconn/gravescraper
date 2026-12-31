@@ -970,6 +970,8 @@ func sounds() -> void:
 	arena.sounds.engine(self, "transport", 0.94 + 0.1 * flying, gain - (3.0 if carried else 0.0))
 	if carried:
 		arena.sounds.engine(self, "line_wind", 0.73 + 0.47 * flying, -19 + 21 * flying, eyes)
+		if order and mine() < bows.size():
+			arena.sounds.turn_under_load(self, bows[mine()][0], lean.length(), eyes)
 	elif has_node("motor_line_wind"):
 		arena.hush(get_node("motor_line_wind"))
 	if stage == "":

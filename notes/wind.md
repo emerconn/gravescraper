@@ -60,3 +60,5 @@ There is one wind for rain, rags, chains and mist, and one fog for near and far 
 Only a nearby body crossing a veil makes a rustle. `parts` also tests sight lines, so keep playback in the loop over moving bodies. Falling links and cloth sound on the same timer as the visible landing.
 
 `gusts` checks the nearest hanging chain, tape and rag using the nails left in `on`. Check a single nail per patch cell at intervals. The Apache draws air in from the first pull at 0.45 s.
+
+After a body crosses a doorway, up to two quieter slaps follow the loose ends back past the middle. Shots flap the cloth at the hit. `--fight=hinges,plastic` checks both materials.

@@ -75,3 +75,5 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 - `airlift` records the rotor from the title through departure. Count `LETTERS` before `GONE` when waiting for silence.
 
 - The transport has a second rotor beat. `line_wind` follows flight speed under the helicopter and stops on release or skip. Listen for two grips, a jerk out of the soil, two missed grabs, the walls on alternate sides, the pistol and salute.
+
+`hemp_turn` follows the load in the middle of the player’s rope. Check the turn and a skip with `--fight=airlift,airlift_skip`.
