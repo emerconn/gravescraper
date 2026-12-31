@@ -32,6 +32,7 @@ Every fifth floor (`BOSS_EVERY`) has a boss with three phases: the ram, the hurl
 ## The rules here
 
 - **What hangs over a gap in the parapet** goes with the parapet, also on a floor that is built again with the gap (`bare` in `wreck.gd`): `mason.gd` hangs cloth and chains up after the gap is made, and then takes down what would hang in the air.
+- **No floor is cleared while the boss lives** (`boss_fights` in `arena.gd`): once the count was one too low, and FLOOR CLEARED came in the middle of the fight with the Climber (2026-12-31). `recount` now mends a count that is too low as well.
 - **Ask `e.boss`**, never `kind == "boss"` (only the ram), for anything all bosses share.
 - **The floor gets dark first** where a blow will come down: under the Climber's hand (`show_shade`), a boulder, and whatever the wheel is about to do (`darken`). Keep to that.
 - **Nothing in a `deed` may hurt the boss, pay anybody or tell the other machines** (see "With friends").
@@ -84,6 +85,7 @@ Every fifth floor (`BOSS_EVERY`) has a boss with three phases: the ram, the hurl
 
 ## What bosses do to the floor
 
+- **A torn parapet** (`gap` in `wreck.gd`; the user, 2026-12-31: "all i see is the broke parapet above me"): the broken ends go down to the foot of the wall, and between the ends only small rubble lies on the floor. Stones over nothing stood in the face of a player who hung there. The player hangs beside the ends (`past_stubs` in `edge.gd`).
 - **Holes** (`hole` in `wreck.gd`) are real: the cell is gone from `map`, the grid and the floor, and there's a fence around the hole. `can_tear` keeps holes away from people, shops, graves, the stairs and other holes, so nobody is ever cut off.
 - **Blood rains when a boss dies** (`redrain.gd`, issue #39): a fountain out of the boss, and then for some ten seconds all of the blood comes down on the whole floor, on the player's eyes and clothes too. The drops are streaks around the player's eyes, like the city's rain. Under a ceiling there's no rain.
 - **Rain on the floor**: each drop is painted into the floor's picture (`paint` in `pools.gd`), but not written down, or the drops would push out the blood of the fight.

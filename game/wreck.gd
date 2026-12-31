@@ -206,20 +206,29 @@ static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
 		var teeth := []
 		var from := Vector3(shape.position.x, 0, shape.position.z)
 		var n := int((ends[2] - ends[1]) / 0.28)
-		for k in n: # and of the piece
-			var u := (k + 0.5) / n
-			if wide > 4 and absf(u * 2 - 1) < 0.75: # wide enough to look down through
-				continue
-			var high := maxf(0.62 * absf(u * 2 - 1) - 0.12, 0.02) + randf() * 0.12
-			var spot := from
-			spot[axis] += lerpf(ends[1], ends[2], u)
-			spot.y = high / 2
-			var lump := Vector3(0.3, high, 0.3)
-			lump[2 - axis] = Arena.PARAPET_W * randf_range(0.7, 0.98)
-			teeth.append([Transform3D(Basis(Vector3.UP, randf_range(-0.1, 0.1)), spot), lump, Arena.matte((stone * randf_range(0.6, 1.0)).clamp())])
-		Arena.batch(arena.level, teeth)
 		var out := Vector3.ZERO
 		out[2 - axis] = signf(shape.position[2 - axis] - arena.city.middle[2 - axis])
+		for k in n: # and of the piece: the broken ends of the wall, down to the foot of the wall, and between the ends small rubble on the floor. Stones over nothing hung before
+			# the face of a player at the edge (the user)
+			var u := (k + 0.5) / n
+			var aside := absf(u * 2 - 1)
+			if wide > 4 and aside < 0.75: # wide enough to look down through
+				continue
+			var ends_here := aside > 0.6
+			var high := maxf(0.75 * (aside - 0.6) / 0.4, 0.04) + randf() * 0.12 if ends_here else randf_range(0.05, 0.2)
+			var spot := from
+			spot[axis] += lerpf(ends[1], ends[2], u)
+			var lump := Vector3(0.3, high, 0.3)
+			if ends_here:
+				lump.y += Arena.SLAB_H
+				lump[2 - axis] = Arena.PARAPET_W * randf_range(0.7, 0.98)
+				arena.level.set_meta("stubs", arena.level.get_meta("stubs", []) + [spot])
+			else:
+				spot -= out * (Arena.PARAPET_W / 2 + randf_range(0.15, 0.4))
+				lump = Vector3(randf_range(0.12, 0.3), high, randf_range(0.12, 0.3))
+			spot.y = high - lump.y / 2
+			teeth.append([Transform3D(Basis(Vector3.UP, randf_range(-0.1, 0.1) if ends_here else randf() * TAU), spot), lump, Arena.matte((stone * randf_range(0.6, 1.0)).clamp())])
+		Arena.batch(arena.level, teeth)
 		for u in range(floori(ends[1] * 2), ceili(ends[2] * 2) + 1) if flies else []: # the window over that piece stood on the piece
 			var spot := shape.position
 			spot[axis] += clampf(u / 2.0, ends[1] + 0.1, ends[2] - 0.1)

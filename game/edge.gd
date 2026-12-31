@@ -40,7 +40,8 @@ const COSTS := {stamp = 0.15, claw = 0.03, blow = 0.1, fist = 0.2, acid = 0.02, 
 const RESTS := 1.6 # seconds until the next zombie comes, once the player has shot a zombie down
 const STEADY := 2.0 # and in which nobody throws you over again after you've climbed up
 const FELL := 40 # health a fall costs the player, until falling is a part of the run
-const POST := 0.8 # metres you keep from a lamp on the parapet
+const POST := 0.8 # metres you keep from a lamp on the parapet,
+const BESIDE_STUB := 0.62 # and from the broken end of a parapet
 # Up again with a zombie waiting there: the player kicks off the wall, swings out over the street and comes up over the stone boots first. far:
 # metres within which the zombie waits. winds: seconds, angle: how far out. over: seconds until the player is above the zombies, lifts: metres above the roof.
 # up: metres a second from there, and in: how far onto the roof you go, the furthest that has a floor.
@@ -214,6 +215,7 @@ func look_at_edge(at: Vector3, out: Vector3) -> Dictionary:
 		var c := Vector2i(floori((at.x - out.x * 0.3) / Arena.CELL), floori((at.z - out.z * 0.3) / Arena.CELL))
 		if not stands(c, 0) or arena.map.get(c + Vector2i(roundi(out.x), roundi(out.z)), " ") != " ":
 			return {}
+	at += out.cross(Vector3.UP) * past_stubs(at, out)
 	var stone: Dictionary = arena.ray(at + out * 0.45 + Vector3.UP * 2.6, at + out * 0.45 + Vector3.DOWN * 0.3, Arena.WORLD)
 	var tall := clampf(stone.position.y - at.y, 0, 9) if stone else 0.0
 	var wide := Arena.PARAPET_W if stone else 0.0
@@ -238,8 +240,20 @@ func look_at_edge(at: Vector3, out: Vector3) -> Dictionary:
 			return {}
 	return {foot = at, high = tall, deep = wide, pane = pane}
 
+# How far aside a player has to hang, so the broken end of a wall (`gap` in wreck.gd) isn't in the player's face.
+func past_stubs(at: Vector3, out: Vector3) -> float:
+	var aside := 0.0
+	for s: Vector3 in arena.level.get_meta("stubs", []):
+		var off: Vector3 = arena.level.to_global(s) - at
+		var by := off.dot(out.cross(Vector3.UP)) - aside
+		if absf(off.dot(out)) < 1.0 and absf(by) < BESIDE_STUB:
+			aside -= (BESIDE_STUB - absf(by)) * (signf(by) if by else 1.0)
+	return aside
+
 # Whether the stone is there, further along, and nothing in the way.
 func holds_at(at: float) -> bool:
+	if high <= 0 and floor_no == 0 and absf(past_stubs(foot + along * at, off)) > 0.05:
+		return false
 	var c := cell_at(at)
 	if not goes_on(c, floor_no) or arena.map.get(c + side, " ") != " " or floor_no and stands(c + side, floor_no) or arena.rig and is_way_on(c, side, floor_no):
 		return false
