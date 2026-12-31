@@ -8,7 +8,7 @@
 	"preview_urls": false,
 	"observability": {"logs": {"enabled": true, "invocation_logs": true}, "issues": {"enabled": true}}, // the user wants the logs and the list of errors (2026-12-29). What is only set in the dashboard goes off with the next upload. Each line of the logs has the address that a game came from, and Cloudflare keeps the lines for some days
 	"send_metrics": false,
-	"durable_objects": {"bindings": [{"name": "ROOMS", "class_name": "Room"}]},
-	"migrations": [{"tag": "v1", "new_sqlite_classes": ["Room"]}], // the only kind the free plan has. Nothing is ever stored
+	"durable_objects": {"bindings": [{"name": "ROOMS", "class_name": "Room"}, {"name": "PURSE", "class_name": "Purse"}]},
+	"migrations": [{"tag": "v1", "new_sqlite_classes": ["Room"]}, {"tag": "v2", "new_sqlite_classes": ["Purse"]}], // the only kind the free plan has. Rooms store nothing, and the purse one small note for all sign-ins of the relay
 	"ratelimits": [{"name": "PACE", "namespace_id": "68274", "simple": {"limit": 30, "period": 60}}] // lines from one address in a minute
 }
