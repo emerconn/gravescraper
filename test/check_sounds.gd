@@ -51,7 +51,7 @@ func _initialize() -> void:
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
 			a.tower_seed = 11
-		if scenes[i] in ["feeding", "hydrant", "wrist", "borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["leather", "feeding", "hydrant", "wrist", "borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] in ["blocks", "burrow", "breach"]:
 			for tower_seed in range(1, 200): # same long way round as the holes suite
@@ -2785,6 +2785,27 @@ func encounter(a, which: String) -> bool:
 				await frames(71)
 			await frames(57)
 			for cue in ["gun_hoarse", "gun_glutton", "gun_ravenous", "stomach_spray", "pocket_bite", "meat_gulp"]:
+				assert(cue in a.heard, cue + str(a.heard.keys()))
+		"leather":
+			const Sails := preload("res://game/wings.gd")
+			a.wave = 1
+			stand_at(a, p, Vector3(18, 0, 18))
+			await frames(10)
+			p.wings.takes(Sails.lies(a, Transform3D(p.basis, p.position - p.basis.z * 1.5 + Vector3.UP * 0.5), Vector3.ZERO, 0, 1.0))
+			await frames(int(Sails.DONS * 60) + 8)
+			for wait in [14, 39, 43, 41, 37, 33]:
+				Input.action_press("jump")
+				await frames(2)
+				Input.action_release("jump")
+				await frames(wait)
+				if wait == 43:
+					p.wings.life = 0.46
+					p.wings.hit()
+			var gliding = p.wings.air
+			p.wings.tears_off()
+			await frames(99)
+			assert(not is_instance_valid(gliding))
+			for cue in ["sails_open", "sail_beat", "torn_flap", "sail_hole", "sails_shut", "sail_joint"]:
 				assert(cue in a.heard, cue + str(a.heard.keys()))
 		"acoustics":
 			a.go_to_floor(2)

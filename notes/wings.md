@@ -25,3 +25,5 @@ Idea 18 of issue 84, only the wings (the user: "do 18 but only for the gargoyle 
 - **Rot** (`ROTS`, `life`): time, seconds in the air, beats and blows. No bar: the player sees the holes (`torn`), sinks faster (`strength`), and in the end both wings tear off, in the air too.
 - **What the player sees:** folded wings are behind the back. Open wings reach forward beside the view (`ahead` in `poses`), much further than for friends, or the player would never see the wings.
 - **Friends** get one byte with the hands (`byte`): holes, open or folded, and how far into a beat.
+
+`leather` follows the wings from the floor through a beat, a puncture and the break. Each stage of rot adds faster, louder flaps. The ground answers only within five metres. Friends hear the opening, beats, folding and loss.

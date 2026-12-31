@@ -32,6 +32,7 @@ var from := Transform3D.IDENTITY
 var spread := 0.0 # 0 folded, 1 open
 var t := 0.0 # seconds in the air
 var air: Node
+var flap := 0.0
 
 # --- What the wings look like ---
 
@@ -176,7 +177,7 @@ func takes(b: Lying) -> void:
 	arena.game.add_child(look)
 	look.global_transform = from
 	b.queue_free()
-	arena.play("limb_pull", null, 0.8)
+	arena.play("sail_lift")
 	if arena.coop and b.who: # one for everybody
 		arena.coop.net.tell("wings", [b.who])
 
@@ -197,8 +198,8 @@ func hands_back() -> void:
 func bites() -> void:
 	hands_back()
 	arena.hud.learn.call("wings")
-	arena.play("shaft_stick", null, 0.7, 2)
-	arena.play("pain", null, 0.85)
+	arena.play("sail_ribs")
+	arena.play("sail_gasp")
 	me.health = maxi(me.health - 6, 5)
 	me.rattle(0.7)
 	me.neck.speed += Vector3(3, randf_range(-1, 1), 1)
@@ -231,8 +232,9 @@ func loses() -> void:
 func tears_off() -> void:
 	folds()
 	life = 0.0
-	arena.play("rip", null, 0.75, 3)
-	arena.play_for_all("stone_wing", me.position + Vector3.UP, 0.7)
+	arena.play("sail_joint", me.camera.global_position - me.basis.x * 0.68)
+	me.soon(0.14, func() -> void: arena.play("sail_joint", me.camera.global_position + me.basis.x * 0.68, 0.82))
+	arena.play_for_all("sail_away", me.position + Vector3.UP)
 	if is_instance_valid(look):
 		for h: Array in look.halves:
 			for k: int in [1, 3]:
@@ -247,6 +249,7 @@ func tears_off() -> void:
 func hit() -> void:
 	if worn() and donning < 0:
 		life -= ROTS.blow
+		arena.play("sail_hole", null, randf_range(0.92, 1.16))
 		if is_instance_valid(look):
 			var bits = arena.burst(look.global_position + Vector3.UP * 0.2, Color("5c1a18"), 14, 0.07)
 			bits.shine = 0
@@ -277,8 +280,9 @@ func opens() -> void:
 	t = 0.0
 	beat = 9.0
 	arena.hud.learn.call("glided")
-	arena.play_for_all("wings_fold", me.position + Vector3.UP, 0.6)
-	air = arena.sounds.play_on("fall_wind", me.position, 0.8, -8, me)
+	arena.play_for_all("sails_open", me.position + Vector3.UP)
+	flap = 0.28
+	air = arena.sounds.play_on("sail_air", me.position + Vector3.UP, 1.0, 0, me)
 	beats()
 
 # A heavy beat, and the whole body goes along.
@@ -294,9 +298,10 @@ func beats() -> void:
 	me.arms.speed += Vector3(0, 1.8, 0)
 	me.neck.speed += Vector3(-1.4, 0, randf_range(-0.6, 0.6))
 	me.rattle(0.18)
-	arena.play_for_all("stone_wing", me.position + Vector3.UP, randf_range(1.05, 1.2), 2)
+	arena.play_for_all("sail_beat", me.position + Vector3.UP, randf_range(0.91, 1.06))
 	var ground: Dictionary = arena.ray(me.position, me.position + Vector3.DOWN * 5, Arena.SOLID)
 	if ground: # the wind of the beat on the floor
+		arena.play("beat_dust", ground.position)
 		var dust = arena.burst(ground.position + Vector3.UP * 0.1, Color("6a6054"), 26, 0.12)
 		dust.shine = 0
 		dust.spread = 85
@@ -320,7 +325,7 @@ func folds() -> void:
 	open = false
 	arena.hush(air)
 	air = null
-	arena.play_for_all("wings_fold", me.position + Vector3.UP, 0.75)
+	arena.play_for_all("sails_shut", me.position + Vector3.UP)
 
 # With every step.
 func step(delta: float) -> void:
@@ -350,6 +355,10 @@ func step(delta: float) -> void:
 		folds()
 	if open:
 		t += delta
+		var holes := torn_of(life)
+		if holes > 0 and t >= flap:
+			arena.play("torn_flap", null, randf_range(0.84, 1.21), -8 + 3 * holes)
+			flap = t + randf_range(0.64, 1.14) / holes
 		arena.spray(look.global_position, Vector3.DOWN, 0.4) if life < 0.3 and randf() < delta * 2 and is_instance_valid(look) else null
 
 # For flight.gd, in place of a fall. wants: where the keys push the player.
