@@ -43,6 +43,9 @@ class Chain:
 	var mesh: MultiMeshInstance3D
 	var shackle: Node3D # or null, if the chain broke in the fight
 
+var rang := Vector3.ZERO
+var strike := Vector3.ZERO
+var hardest := 0.0
 var arena: Node3D
 var chains: Array[Chain] = []
 var at := PackedVector3Array() # the points of all chains
@@ -210,6 +213,7 @@ func hit(from: Vector3, to: Vector3, hard: float) -> bool:
 				best = i
 	if best < 0:
 		return false
+	rang = at[best]
 	pushes(at[best], 1.1, from.direction_to(to) * hard)
 	return true
 
@@ -236,6 +240,7 @@ func pushes(where: Vector3, reach: float, by: Vector3) -> void:
 # down: which way everything falls, and how hard, with the wind. lost: the share of the speed that is gone after a second. carried: how fast the hook is carried along.
 # block: how the hook is turned. from: where the point 0 of all this is in the world.
 func step(down: Vector3, lost: float, carried := Vector3.ZERO, block := Basis.IDENTITY, from := Vector3.ZERO) -> void:
+	hardest = 0.0
 	if asleep:
 		return
 	steps += 1
@@ -317,6 +322,9 @@ func lies(to: Vector3, old: Vector3, pull: float, people: PackedVector3Array) ->
 	var on := ground + LIES + stands(to)
 	if to.y >= on:
 		return to
+	if old.y > on and old.y - to.y > maxf(2.6 * STEP, hardest):
+		hardest = old.y - to.y
+		strike = Vector3(to.x, on, to.z)
 	if old.y > on - 0.3:
 		return Vector3(to.x, on, to.z)
 	if pull > 0: # up the side of a crate, the faster the harder the pull, and not all at once
@@ -433,3 +441,10 @@ func show_at(f: float) -> void:
 			a = b
 		if c.shackle:
 			c.shackle.transform = Transform3D(Basis(x, x.cross(way), -way), a)
+
+# A whole loop hitting the deck earns one clatter, from the fastest link.
+func clank(from: Vector3) -> void:
+	if hardest <= 0 or arena.over or Time.get_ticks_msec() - arena.heard.get("link_pile", -500) < 139:
+		return
+	var force := smoothstep(2.6, 13, hardest / STEP)
+	arena.play("link_pile", strike + from, 1.19 - force * 0.43, force * 10 - 6)

@@ -707,7 +707,7 @@ func strain(k: int, share: float, at: Vector3) -> void:
 	if not c.yours:
 		arena.play("hull_hit", at, randf_range(0.9, 1.2))
 		return
-	arena.play("ding", at, 0.8 + c.left * 0.5)
+	arena.play("link_strike", at, 0.86 + c.left * 0.35 - 0.22 * share, lerpf(-5, 3, smoothstep(0, 0.5, share)))
 	if c.state != "holds" or mood != "hangs" or is_home(): # on the way out no hit counts, or the corner dropped the moment the floor was there (the user)
 		return
 	if arena.coop and not arena.quiet:
@@ -1502,6 +1502,7 @@ func swings() -> void:
 	if arena.lean.speed.length() > 0.05: # the floor pulls the chains along
 		links.alone = minf(links.alone, 1.0)
 	links.step(down * Links.FALL, 0.5, Vector3.ZERO, Basis.IDENTITY, floor_at)
+	links.clank(floor_at)
 	if links.still > Links.RESTS:
 		links.sleeps(down)
 
@@ -1511,4 +1512,4 @@ func rattles(to: Vector3, damage: float) -> void:
 		return
 	var floor_at: Vector3 = get_parent().position
 	if links.hit(arena.player.camera.global_position - floor_at, to - floor_at, clampf(damage / 12.0, 3, 12)):
-		arena.play("ding", to, randf_range(0.7, 1.0), -4)
+		arena.play("loose_ping", links.rang + floor_at, randf_range(0.82, 1.13))

@@ -1898,6 +1898,31 @@ func encounter(a, which: String) -> bool:
 			await frames(60 * 16)
 			assert(d.gone and "beam_fold" in a.heard and "leg_shear" in a.heard)
 			assert("rig_road" in a.heard and not get_first_node_in_group("playing_mast_down"))
+		"take_chains":
+			await hang(a)
+			var c = a.crane
+			var mine: Dictionary = c.chains.filter(func(x): return x.yours)[0]
+			stand_at(a, p, c.middle + a.level.position + Vector3(8, 0, 7))
+			p.god = true
+			c.strain(c.chains.find(mine), 0.2, mine.at + a.level.position + Vector3.UP)
+			assert("link_strike" in a.heard)
+			await frames(60)
+			mine.state = "gone"
+			c.breaks_off(mine)
+			await frames(60 * 5)
+			var link: Vector3 = c.links.at[-4] + a.level.position
+			c.rattles(link + p.camera.global_position.direction_to(link) * 2, 100)
+			assert("loose_ping" in a.heard)
+			await frames(60)
+			a.alive = 0
+			a.timer = 0
+			a.floor_cleared()
+			await frames(60 * 10)
+			assert("release_pin" in a.heard and "link_pile" in a.heard)
+			await frames(60 * 24)
+			for cue in ["link_cascade", "yard_drum", "swing_start", "hook_brake"]:
+				assert(cue in a.heard, cue)
+			assert(not get_first_node_in_group("playing_yard_drum"))
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

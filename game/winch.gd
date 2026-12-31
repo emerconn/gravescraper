@@ -201,6 +201,8 @@ func step() -> void:
 	links.alone = 0.0 # nothing gets tired up here
 	links.solids.assign([next, links.deck] if cleared else [])
 	links.step(Vector3.DOWN * FALL + wind, loss, carried, block)
+	if not silent:
+		links.clank(Vector3.ZERO)
 	for c in links.chains if not cleared else []:
 		var end := links.foot(c)
 		if c.free and links.at[end].y < ground + 0.3 and links.speed[end].length() > 1.2:
@@ -223,7 +225,7 @@ func calm() -> bool:
 func rests() -> void:
 	still = true
 	links.sleeps(Vector3.DOWN)
-	arena.hush(get_node_or_null("motor_winch"))
+	arena.hush(get_node_or_null("motor_yard_drum"))
 	show_at(1.0)
 	set_physics_process(false)
 	set_process(false)
@@ -236,7 +238,7 @@ func winds() -> void:
 		long = minf(long + hauls * STEP, top + DOWN)
 		motor(0.25, -3.0)
 		if long == top + DOWN:
-			arena.hush(get_node_or_null("motor_winch"))
+			arena.hush(get_node_or_null("motor_yard_drum"))
 	if t < WINDS or long <= top or turning > lasts():
 		return
 	var left := long - top
@@ -247,8 +249,7 @@ func winds() -> void:
 	motor(0.55 + hauls / HAULS[1] * 0.45, 0.0)
 	if turning < 0 and left < EASES:
 		turning = 0.0
-		sound("winch_horn", 0.8)
-		sound("girder", 0.7, 6)
+		sound("swing_start", 0.93)
 
 func lasts() -> float:
 	return 4.4 + 3.8 * absf(mast.turn)
@@ -266,9 +267,8 @@ func turns() -> void:
 	if long == Mast.SHORT + Mast.BLOCK and u < 1:
 		motor(0.35 + 0.3 * sin(u * PI), -3.0)
 	if before < lasts() and turning >= lasts():
-		arena.hush(get_node_or_null("motor_winch"))
-		sound("brake_seats", 0.7, 4)
-		sound("strain", 0.7, 2)
+		arena.hush(get_node_or_null("motor_yard_drum"))
+		sound("hook_brake", 0.85)
 
 # The lamp hangs between the chains, and no chain hangs in the lamp.
 func keeps_off_lamp() -> void:
@@ -308,8 +308,8 @@ func bursts_open(c: Links.Chain) -> void:
 	if is_instance_valid(floor_of):
 		floor_of.lets_go_of(c.k)
 	var foot := links.at[links.foot(c)]
-	sound("shackle_burst", rng.randf_range(0.8, 0.95), 0, foot)
-	sound("chain_out", rng.randf_range(0.6, 0.8), 2, foot)
+	sound("release_pin", rng.randf_range(0.8, 0.95), 0, foot)
+	sound("link_cascade", rng.randf_range(0.6, 0.8), 2, foot)
 	if silent:
 		return
 	arena.player.rattle(clampf(1.3 - arena.player.position.distance_to(foot) / 30, 0.3, 1.0))
@@ -337,7 +337,7 @@ func drags(c: Links.Chain, at: Vector3, v: Vector3) -> void:
 	if silent:
 		return
 	if now % 26 == 0:
-		sound("scrape", 0.7, 0, at)
+		sound("link_drag", 0.68 + minf(v.length(), 9) * 0.063, 0, at)
 	if now % 3 == 0:
 		arena.only_here(func() -> void:
 			var sparks = arena.burst(at, Color("ffb050"), 9, 0.045)
@@ -349,7 +349,7 @@ func drags(c: Links.Chain, at: Vector3, v: Vector3) -> void:
 
 func motor(hard: float, louder: float) -> void:
 	if not silent and not arena.over:
-		arena.sounds.engine(self, "winch", lerpf(0.55, 1.08, hard), louder, arena.player.position + Vector3.UP * 14)
+		arena.sounds.engine(self, "yard_drum", lerpf(0.44, 1.18, hard), louder, arena.player.position + Vector3.UP * 14)
 
 # at: where, or up there at the arm.
 func sound(what: String, pitch := 1.0, louder := 0.0, at: Vector3 = Vector3.INF) -> void:
