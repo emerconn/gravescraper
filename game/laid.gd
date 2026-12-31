@@ -11,7 +11,7 @@ const KEEP := 4 # floors' pictures, for this floor, the next and the floor the p
 const KINDS := ["flags", "poured", "setts", "mats", "carpet", "tiles", "firebrick", "marble", "dancefloor", "earth", "clay", "plates", "asphalt", "boards", "ashlar", "brick", "planks", "rock", "worn", "steel", "timber", "leaves", "plaster", "tiled", "boiler", "gunmetal"]
 const OF := { # theme: what's on the theme's floor, and what the walls around the floor are made of
 	"THE GRAVEYARD": ["flags", "ashlar"], "THE SCAFFOLD": ["poured", "rock"], "THE GARDENS": ["setts", "ashlar"], "THE HOIST": ["mats", "rock"], "THE OFFICES": ["carpet", "rock"],
-	"THE MORGUE": ["tiles", "ashlar"], "THE BOILERS": ["firebrick", "brick"], "THE CATHEDRAL": ["marble", "ashlar"], "THE NIGHTCLUB": ["dancefloor", "rock"], "THE CATACOMBS": ["earth", "ashlar"],
+	"THE MORGUE": ["tiles", "ashlar"], "THE BOILERS": ["firebrick", "brick"], "THE CATHEDRAL": ["marble", "ashlar"], "THE NIGHTCLUB": ["dancefloor", "rock"], "THE STUDIO": ["poured", "rock"], "THE CATACOMBS": ["earth", "ashlar"],
 	"THE GREENHOUSE": ["clay", "brick"], "THE RIG": ["plates", "rock"], "THE REFINERY": ["asphalt", "brick"], "THE GALLOWS": ["boards", "ashlar"],
 }
 

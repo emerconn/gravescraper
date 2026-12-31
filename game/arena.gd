@@ -95,6 +95,7 @@ const Digger := preload("res://game/digger.gd")
 const Ropes := preload("res://game/ropes.gd")
 const Diary := preload("res://game/diary.gd")
 const Bets := preload("res://game/bets.gd")
+const Studio := preload("res://game/studio.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -270,6 +271,7 @@ var flock := Flock.new() # every crow
 var debt := Debt.new() # the enemies the player threw off, who climb back up
 var stage := Stage.new(self) # which part of a fight comes next
 var worm := Worm.new() # which eats through the floors (worm.gd)
+var studio: Studio # the TV studio with the dead audience, or null
 var bets := Bets.new() # what the player has wagered on this floor
 var collector := Collector.new() # who comes when a player stays too long (collector.gd)
 var digger: Digger # the gravedigger, while the gravedigger teaches
@@ -426,6 +428,8 @@ func hits_wall(shot: Dictionary, damage: float, dir: Vector3, chain := false, wa
 
 # What the player aims or strikes has met something that wears down: a chain of the crane, a lock of the slab, a gas pipe on the bridge.
 func wears_down(what: Object, at: Vector3, damage: float) -> void:
+	if studio and studio.live and not quiet:
+		studio.live.shot(at)
 	if slab:
 		slab.shot(what, at, damage)
 	if crane:
@@ -435,6 +439,8 @@ func wears_down(what: Object, at: Vector3, damage: float) -> void:
 
 # The same for an explosion or a blow of so much of an explosion.
 func shakes(at: Vector3, reach: float, share := 1.0) -> void:
+	if studio and studio.live:
+		studio.live.blasted(at, reach)
 	if slab:
 		slab.shock(at, reach, share)
 	if crane:
@@ -1274,6 +1280,7 @@ func settle_in(floor_number: int) -> void:
 	goal = level.get_node_or_null("goal")
 	train = level.get_node_or_null("train")
 	relic = level.get_node_or_null("was_goal")
+	studio = level.get_node_or_null("studio")
 	vigil = null
 	crane = level.get_node_or_null("crane")
 	lean.reset()
@@ -1716,6 +1723,8 @@ func enemy_died(e: Enemy) -> void:
 			play("knell", null, 0.73 if e.boss else 1.0)
 		player.smith.killed(e)
 		bets.died(e)
+		if studio and studio.live:
+			studio.live.died(e)
 		Epitaph.kills(self, e)
 	var bodies := get_tree().get_nodes_in_group("bodies")
 	if bodies.size() > (BODIES if not crane or not crane.keeps() else BODIES * 3 / 2) and bodies[0].parts and not city.kaboom.sweeping(): # bodies with parts are still flying

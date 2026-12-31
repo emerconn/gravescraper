@@ -183,6 +183,9 @@ func post_by(at: Vector3, out: Vector3) -> float:
 # Everything that makes a floor look like the floor's theme, a little each frame so the game never stops for the dressing.
 func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, taken: Dictionary, inside: Shell, b: Mason.Site) -> void:
 	var d := Dressing.new(look, hash([arena.tower_seed, floor_number, "dressing"]))
+	if Floors.plan_of(arena.tower_seed, floor_number) == "studio":
+		var at := Floors.stage_of(Floors.area(arena.tower_seed, floor_number))
+		d.stage = Vector3(at[0].x, 0, at[0].y) * Arena.CELL
 	if inside:
 		d.saints = inside.saints
 		if inside.disco:
@@ -232,11 +235,11 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					hangs.edges(at, middle, plan, gates)
 				if inside and at in inside.veils and not inside.veils[at].torn:
 					hangs.veil(middle + Vector3.UP * (Shell.DOOR.y - 0.02), inside.veils[at].out, Shell.DOOR.x, Shell.DOOR.y - 0.2, Flutter.VEILS[look.wall][0], inside.veils.keys().find(at))
-				if plan[at] in " PHDOT":
+				if plan[at] in " PHDOT" or plan[at] == "/" and look.wall == "flat": # there the dead audience sits (studio.gd)
 					continue
 				d.on = Vector3i(x, 0 if plan[at] in "#c" else Clings.UNDER, y)
 				var sideways := [Vector2i.LEFT, Vector2i.RIGHT].filter(func(way: Vector2i) -> bool: return plan[at + way] == " ")
-				if plan[at] == "S" and Floors.plan_of(arena.tower_seed, floor_number) == "crane": # there's no earth up there
+				if plan[at] == "S" and Floors.plan_of(arena.tower_seed, floor_number) in ["crane", "studio"]: # there's no earth up there, and in the studio the enemies come out of trapdoors
 					d.boxes.append_array(Crane.Look.hatch(middle, hash([arena.tower_seed, floor_number, at]) % 4 * PI / 2))
 				elif plan[at] == "S":
 					var solid := func(way: Vector2i) -> bool: return plan[at + way] in "#c" or plan[at - way] in "#c"

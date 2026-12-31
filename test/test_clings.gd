@@ -565,12 +565,12 @@ func stands(a) -> void:
 
 # --- Mirror balls ---
 
-# Every nightclub of 45 towers has one to three balls, over open floor and under a ceiling.
+# Every nightclub of 70 towers has one to three balls, over open floor and under a ceiling.
 func hangs_well() -> void:
 	var clubs := 0
 	var many := {}
 	var wrong := []
-	for tower in range(1, 46):
+	for tower in range(1, 71):
 		for n in range(2, 13):
 			if Floors.theme(tower, n).wall != "neon" or not Floors.is_inside(tower, n):
 				continue

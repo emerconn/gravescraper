@@ -27,7 +27,7 @@ func goals() -> void:
 			var derrick: bool = a.Floors.usual_plan(tower * 31, n) in a.Rig.DERRICKS
 			if derrick != (kind == "blowout"):
 				wrong.append([tower * 31, n, kind])
-			could += int(n > 5 and n % 5 and not a.Floors.hoisted(tower * 31, n) and not derrick)
+			could += int(n > 5 and n % 5 and not a.Floors.hoisted(tower * 31, n) and not a.Floors.on_air(tower * 31, n) and not derrick)
 			if kind:
 				share += int(n > 5 and not derrick and kind != "bridge")
 				in_a_row += int(n > 5 and not derrick and kind != "bridge" and a.Goals.of(tower * 31, n - 1) != "")

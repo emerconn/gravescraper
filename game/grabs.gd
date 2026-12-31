@@ -36,6 +36,7 @@ const ALL := {
 	arm = {near = 2.1, ahead = 0.65, early = 0.25}, # a brute's arm that the player shot off, to put on (graft.gd)
 	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # an enemy's (throat.gd), and how near if there's a shut door between the player and the enemy, because the enemy can't come any nearer
 	prize = {near = 2.1, ahead = 0.75}, # what stuck in a boss (prize.gd). After the throat, or the player would swap the best gun when the player only wanted the enemy off
+	tossed = {near = 2.1, ahead = 0.6}, # a gun that a dead spectator has thrown (live.gd)
 	club = {near = 2.0, ahead = 0.3}, # or an ordinary arm, to beat enemies with (club.gd)
 	warhead = {near = 1.9, ahead = 0.75}, # that lies there (warhead.gd)
 }
@@ -165,6 +166,19 @@ func more_prize(target: Node3D) -> Array[String]: return target.about()
 func take_prize(target: Node3D) -> void:
 	if not me.loadout.owned(target.weapon):
 		arena.carriers.wants(target)
+
+func find_tossed() -> Variant:
+	if not arena.studio or not arena.studio.live:
+		return null
+	return closest(arena.studio.live.tossed.values().filter(func(g: Variant) -> bool: return is_instance_valid(g) and g.lies and g.gun), ALL.tossed.near, ALL.tossed.ahead)
+
+func says_tossed(g: Node3D) -> String: return "[F] Take the %s" % g.gun.stats.name
+func more_tossed(_g: Node3D) -> Array[String]:
+	var lines: Array[String] = []
+	if me.guns.size() >= me.loadout.SLOTS and not me.loadout.owned(_g.gun.id):
+		lines.append("your %s stays here" % me.weapon().stats.name)
+	return lines
+func take_tossed(g: Node3D) -> void: g.taken()
 
 func find_warhead() -> Variant:
 	return closest(arena.get_tree().get_nodes_in_group("warheads").filter(func(w: Node3D) -> bool: return w.mood == "lies" and absf(w.position.y - me.position.y) < 1.5), ALL.warhead.near, ALL.warhead.ahead)

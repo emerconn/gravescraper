@@ -145,7 +145,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **rope**: enemies tied together. `ropes` `rope` `ballast` `lifeline`
 - **attachments**: `fits` `sets` `extras` `torch` `bench` `rack` `smith` `ice` `lob`
 - **shops**: money, coffins. `shop` `yard` `perks` `soda` `target` `gunrack`
-- **bets**: the gravestone that bets. `bets`
+- **bets**: `bets`
 - **tree**: what lasts between runs. `nails` `yew` `knacks`
 - **pockets**: drones, Judgement, Apache. `kit` `quad` `dart` `pit` `judge` `gunship` `flare`
 - **mech**: `mech` `mech_look` `vise` `pane` `overboard`
@@ -156,6 +156,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **inside**: ceilings, windows, doors. `shell` `threshold`
 - **rig**: walkways. `rig` `vents` `derrick`
 - **holes**: walls that break. `holes` `breaks` `clings` `burrow`
+- **studio**: `studio` `live`
 - **blaze**: `blaze`
 - **memory**: floors that come back. `memory` `vigil`
 - **lean**: `lean`

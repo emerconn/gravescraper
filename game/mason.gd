@@ -399,6 +399,10 @@ class Site extends Node:
 			await wants.setup(arena, number, plan, taken, self)
 			if how.has("dark") or note and not arena.player.last.unfinished(number):
 				wants.is_over(how.has("dark"))
+		if Floors.plan_of(tower, number) == "studio" and not falls:
+			var show := Arena.Studio.new()
+			root.add_child(show)
+			await show.setup(arena, number, self)
 		if note:
 			arena.memory.break_again(self, inside)
 		built = true

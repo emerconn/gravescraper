@@ -33,6 +33,7 @@ doll                the summoner's doll in front of you, and some enemies to giv
 raise               three friendly zombies, as with the necromancer's staff
 kill                kills every zombie
 bet [name, won or lost]   a bet with the dead, on this floor from now on. Won or lost: how the bet you have ends
+show [roar, boo, or a present]   the TV studio. There: the audience roars, boos, or throws a gun, hands, an arm, an axe, ammo or a bone
 calm                nobody comes on this floor unless you send for enemies (again to turn off)
 thrown [how many]   so many of the enemies you threw off climb back up
 see                 every enemy, through walls, and what the floor still waits for (again to turn off)
@@ -74,10 +75,10 @@ haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a fri
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const HARMLESS := ["help", "tree", "lobby", "arrive", "sound", "fps", "dots", "vsync", "pause", "report", "crash", "try", "wait", "address", "haunt", "see", "boxes"] # a climb with one of the other commands brings no coffin nails (nails.gd)
-const COMMANDS := ["god", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll"]
+const COMMANDS := ["god", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "show", "show", "show"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
-const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit"] # and everything else that `go` finds
+const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit", "stage"] # and everything else that `go` finds
 
 var arena: Node3D
 var out := Label.new()
@@ -158,6 +159,7 @@ func names(command: String) -> Array:
 	match command:
 		"give": return Guns.ALL.keys() + Shop.Kit.ALL.keys() + Guns.FITS.keys()
 		"bet": return arena.Bets.ALL.keys() + ["won", "lost"]
+		"show": return ["roar", "boo"] + arena.Studio.Live.Tossed.KINDS.keys()
 		"perk": return ["all"] + Shop.PERKS.keys()
 		"tree": return ["all", "bare", "real"] + arena.Nails.ALL.keys()
 		"box": return arena.Player.Reach.DARES
@@ -287,6 +289,7 @@ func run(line: String) -> String:
 		"kill": return do_kill()
 		"calm": return do_calm()
 		"bet": return do_bet(arg)
+		"show": return do_show(arg)
 		"fps": return do_fps(arg)
 		"dots": return do_dots()
 		"vsync": return do_vsync(arg)
@@ -624,6 +627,9 @@ func places(what: String) -> Array:
 				if not pane.broken:
 					all.append([ground.call(pane.at), -pane.out, 3.4, 2.0])
 		"stairs": all.append([arena.by_stairs(0, 0) + up, (arena.by_stairs(0, 1) - arena.by_stairs(0, 0)), 9.0])
+		"stage":
+			if arena.studio:
+				all.append([ground.call(arena.studio.to_global(arena.studio.spot(0, 9.0))), -arena.studio.way, 5.0])
 		"target":
 			for t: Node in arena.level.get_children():
 				if t.name.begins_with("target"):
@@ -884,6 +890,24 @@ func do_bet(arg: String) -> String:
 	arena.cash = maxi(arena.cash, arena.Bets.stake(arena))
 	arena.bets.begins(id, arena.wave)
 	return "%s: %s" % [arena.Bets.ALL[id].name, arena.Bets.words(id, arena.bets.on.need)]
+
+func do_show(arg: String) -> String:
+	if not arena.studio or not arena.studio.live:
+		var n: int = range(arena.Floors.LIVE, 40).filter(func(k: int) -> bool: return arena.Floors.on_air(arena.tower_seed, k))[0]
+		return do_floor(n) + ": LIVE ON AIR"
+	var live: Node = arena.studio.live
+	var found := names("show").filter(func(k: String) -> bool: return arg and k.begins_with(arg))
+	var id: String = found[0] if found else ""
+	match id:
+		"": return "The audience can " + ", ".join(names("show"))
+		"roar":
+			live.gains("many", 40.0, 5, 0, true)
+			live.cheering = 4.0
+		"boo":
+			live.mood = 0.05
+			live.dull = 99.0
+		_: live.throws(id, live.near_by(), "sawed_off" if id == "gun" else "")
+	return "The audience: " + id
 
 func do_calm() -> String:
 	var calm: bool = arena.timer < 1e6

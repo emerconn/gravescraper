@@ -439,6 +439,8 @@ func bullets(s: Dictionary) -> void:
 # What a deadly headshot sets off. e is still standing, and dies right after this.
 func took_head(e) -> void:
 	arena.bets.did("heads")
+	if arena.studio and arena.studio.live:
+		arena.studio.live.head_at = Engine.get_physics_frames()
 	trophies = mini(trophies + 1, TROPHIES) if "trophies" in me.perks else 0
 	if "chill" in me.perks:
 		arena.burst(e.middle(), Color("a8f0ff"), 40, 0.09)

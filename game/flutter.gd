@@ -247,11 +247,12 @@ const HANGS := {
 	tile = [["sheet", ["9ab0a8", "aabeb6", "88a098"]], ["rags", ["a8aea6", "8e968e"]]],
 	tank = [["chains", []], ["rags", ["94805e", "766448"]], ["chains", []]],
 	arch = [["banner", ["4a2468", "5a3078"]], ["chains", []]],
+	flat = [["rags", ["8a8a94", "6c6a78", "a89c84"]], ["chains", []]],
 	neon = [["rags", ["c45ab8", "7a56d8", "3aa8c0"]], ["banner", ["4a1c5c", "3a1448"]], ["chains", []]], # streamers from the last night. Tape hangs only on building sites (the user, about the club)
 }
 const VEILS := { # by the walls of a theme: what hangs in a doorway instead of a door, and the colour of the lantern behind
 	crypt = [["b9ab88", "a99a76", "c6ba9a"], "ffb469"], arch = [["b9ab88", "a99a76", "c6ba9a"], "ffb469"], office = [["b4c0c2", "a6b4b8", "c2ccca"], "e8f2ff"],
-	tile = [["b8c8be", "a8bab0", "c6d2c8"], "dff5e4"], container = [["b0bcbc", "9fadae", "c0c8c4"], "ffd9a0"], tank = [["b8a884", "a69672", "c4b694"], "ff9a48"], neon = [["b88ab4", "9a86c0", "8ab4bc"], "ff6ad8"]}
+	tile = [["b8c8be", "a8bab0", "c6d2c8"], "dff5e4"], container = [["b0bcbc", "9fadae", "c0c8c4"], "ffd9a0"], tank = [["b8a884", "a69672", "c4b694"], "ff9a48"], flat = [["9a96a4", "86828f", "aea9b6"], "ffd9a0"], neon = [["b88ab4", "9a86c0", "8ab4bc"], "ff6ad8"]}
 const TAPE := ["d8a818", "17171a"]
 const SHROUD := ["8a7c60", "6c604a", "9c8e70"]
 

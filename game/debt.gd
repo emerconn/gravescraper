@@ -95,6 +95,8 @@ func me() -> int:
 # A zombie has fallen past the edge, alive or not. Returns whether the zombie should go on falling, because a player may be looking.
 func over(e: Node3D) -> bool:
 	arena.bets.went_over(e)
+	if arena.studio and arena.studio.live:
+		arena.studio.live.went_over(e)
 	var wall_there := has_wall(maxi(arena.wave, 1)) # or the zombie falls into the street like all other zombies
 	var watched: bool = wall_there and arena.player.ledge.out_there() or homes.values().any(func(h: Dictionary) -> bool: return absf((e.position - h.at).dot(h.along) - h.s) < 5 and absf((e.position - h.at).dot(h.out)) < 5)
 	if e.pieces.size() >= e.own and not e.boss and not e.giant and e.kind not in ["leech", "crow", "gargoyle", "floater"]:

@@ -10,7 +10,7 @@ const Wreck := preload("res://game/wreck.gd")
 const Shade := preload("res://game/shade.gd")
 const FUEL := { # what burns: [the lowest row of blocks that burns, seconds of fuel, how high the flames begin, how tall the flames are]
 	coffin = [2, 17.0, 1.1, 2.1], pallet = [0, 15.0, 1.1, 2.0], planter = [3, 9.0, 0.9, 1.6], desk = [0, 17.0, 0.9, 2.0], gurney = [3, 10.0, 0.9, 1.5],
-	pew = [0, 16.0, 1.0, 2.1], slot = [1, 14.0, 1.1, 1.8], hedge = [2, 15.0, 3.6, 2.4],
+	pew = [0, 16.0, 1.0, 2.1], slot = [1, 14.0, 1.1, 1.8], case = [1, 11.0, 1.0, 1.6], hedge = [2, 15.0, 3.6, 2.4],
 	carpet = [0, 8.0, 0.02, 0.9], boards = [0, 12.0, 0.02, 1.1], rubble = [0, 7.0, 0.05, 1.3]} # rubble: what has fallen apart burns on for some seconds
 const MOST := 24 # cells on fire at the same time
 const EVER := 70 # and on one floor, all told

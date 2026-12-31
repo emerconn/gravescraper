@@ -11,7 +11,7 @@ const SWEEPS := 7.0 # seconds until the mist is back after a blast
 const OVER := 5.0 # metres that the mist goes on past the edge of the floor
 # What the air is like: how thick everywhere, how high the mist on the floor is, and how thick the mist. By how the floor is built, and inside by the walls.
 const AIRS := {open = [0.0, 0.8, 0.16], crane = [0.0, 0.3, 0.02], rig = [0.005, 0.6, 0.1],
-	office = [0.008, 0.4, 0.02], tile = [0.010, 0.8, 0.12], tank = [0.026, 0.5, 0.05], arch = [0.019, 0.6, 0.05], neon = [0.017, 0.6, 0.12], crypt = [0.022, 0.9, 0.13], hedge = [0.018, 0.8, 0.08]}
+	office = [0.008, 0.4, 0.02], tile = [0.010, 0.8, 0.12], tank = [0.026, 0.5, 0.05], arch = [0.019, 0.6, 0.05], flat = [0.02, 0.4, 0.04], neon = [0.017, 0.6, 0.12], crypt = [0.022, 0.9, 0.13], hedge = [0.018, 0.8, 0.08]}
 const LOOK := """
 shader_type fog;
 uniform vec4 bodies[28]; // where, and how wide the mist gives way: 0 for nobody

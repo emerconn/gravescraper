@@ -21,6 +21,11 @@ const HOIST := 7 # the first floor that hangs from a crane, in every run (crane.
 const HOISTS := 0.45 # and how many of the open floors above the second boss do
 const SLAB := 8 # the first floor on which the next floor hangs over the player on chains (slab.gd), in half of all towers
 const SLABS := 0.45 # and how many of the open floors above the second boss do
+const LIVE := 6 # the second floor under a roof from this floor on is a TV studio (on_air)
+const HALL := 17 # how many cells the studio's hall is wide, with the wall between the hall and the rest
+const STAGE := 3.0 # half as wide as the round stage in the hall is, in cells,
+const SEATS := 5.1 # how far from the middle of the stage the rope before the dead audience is,
+const ARC := 1.05 # and how far the seats go round the stage to each side
 const ROOMY := {inside = 1.55, rig = 1.6, crane = 0.95, railway = 1.5} # walls and shafts take up a lot of the room
 
 # How a theme looks is up to dressing.gd; "wall" and "crate" say which dressing.gd builders to use. Each theme has two separate colours, so the player knows
@@ -38,6 +43,7 @@ const THEMES := [
 	{name = "THE NIGHTCLUB", shell = "inside", boss = "THE BOUNCER", wall = "neon", crate = "slot", ground = "1f1a2b", line = "4a2a6a", stone = "2f2a3c", lamp = "ff4ad0", shade = "3a20e8", left = 1.15, air = 1.4, weather = ["storm", "rain"]},
 	{name = "THE CATACOMBS", shell = "inside", boss = "THE SEXTON", wall = "crypt", crate = "coffin", ground = "38352c", line = "1e1c17", stone = "49463c", lamp = "ffc070", shade = "7a4a28", left = 0.8, air = 2.2, weather = ["mist", "storm"]},
 	{name = "THE GREENHOUSE", shell = "inside", boss = "THE BOTANIST", wall = "hedge", crate = "planter", ground = "4a4436", line = "2c281f", stone = "7a8078", lamp = "d0ff70", shade = "0a7068", air = 1.8, weather = ["clear", "rain"]},
+	{name = "THE STUDIO", shell = "inside", once = true, boss = "THE HOST", wall = "flat", crate = "case", ground = "26262c", line = "15151a", stone = "35343c", lamp = "ffd9a0", shade = "2a2f9c", left = 1.0, air = 1.5, weather = ["clear", "rain"]},
 	{name = "THE RIG", shell = "rig", boss = "THE DRILLER", wall = "container", crate = "pallet", ground = "3a4046", line = "1b1f23", stone = "5e5136", lamp = "ffb84a", shade = "0a7890", weather = ["storm", "rain"]},
 	{name = "THE REFINERY", shell = "rig", boss = "THE REFINER", wall = "tank", crate = "vent", ground = "3b362f", line = "191612", stone = "5a5048", lamp = "e8e048", shade = "7a4a18", weather = ["ember", "mist"]},
 	{name = "THE GALLOWS", shell = "rig", boss = "THE HANGMAN", wall = "crypt", crate = "coffin", ground = "33372f", line = "1c1f19", stone = "4c4a40", lamp = "ffe2c0", shade = "4a5a78", left = 0.3, air = 1.3, weather = ["mist", "storm"]},
@@ -55,6 +61,7 @@ const PLANS := {
 	aisles = {wide = 0.7, shell = "inside"}, # long rows to look down
 	maze = {wide = 1.1, shell = "inside"},
 	nave = {wide = 0.62, shell = "inside"}, # a long hall of columns, with chapels off the hall
+	studio = {wide = 1.1, shell = "inside", once = true}, # a round stage, a dead audience around the stage, and painted scenery (studio.gd)
 	gantry = {wide = 1.15, shell = "rig"}, # walkways over the floor, and two shafts in the floor
 	derrick = {wide = 1.1, shell = "rig"}, # one big shaft with a drill in the shaft
 	stacks = {wide = 1.2, shell = "rig"}, # platforms everywhere
@@ -62,7 +69,7 @@ const PLANS := {
 	crane = {wide = 1.1, shell = "open"}, # nothing but a deck that hangs from a crane, and leans
 }
 # What each is called where you choose your next floor.
-const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS", crane = "FROM A CRANE", railway = "THE NIGHT TRAIN"}
+const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", studio = "A SHOW", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS", crane = "FROM A CRANE", railway = "THE NIGHT TRAIN"}
 # What can be different about the other floor the player could climb to: worse in one way, and worth the trouble in another. from: which floor.
 # arena.gd does all the twists: search for the name in quotes.
 const TWISTS := {
@@ -145,7 +152,24 @@ static func is_inside(tower: int, floor_number: int) -> bool:
 	return shell(tower, floor_number) == "inside"
 
 static func themes_of(what: String) -> Array:
-	return THEMES.filter(func(t: Dictionary) -> bool: return t.shell == what)
+	return THEMES.filter(func(t: Dictionary) -> bool: return t.shell == what and not t.has("once"))
+
+# The floor with the TV studio, LIVE ON AIR: the second floor under a roof from floor LIVE on, and then every seventh.
+static func on_air(tower: int, floor_number: int) -> bool:
+	if floor_number <= LIVE or turn_of(tower, floor_number)[0] != "inside" or hoisted(tower, floor_number):
+		return false
+	return range(LIVE, floor_number).filter(func(n: int) -> bool: return turn_of(tower, n)[0] == "inside").size() % 7 == 1
+
+# The hall of the studio, from the wall with the gates on, on the side of the floor that the stairs are not on. all: the floor's area.
+static func hall_of(all: Rect2i) -> Rect2i:
+	var inside := all.grow(-1)
+	return Rect2i(Vector2i(Arena.COLS if all.position.x == 0 else inside.position.x, inside.position.y), Vector2i(HALL - 1, inside.size.y))
+
+# The middle of the stage in cells, and which way the seats are: 1 or -1 along x.
+static func stage_of(all: Rect2i) -> Array:
+	var room := hall_of(all)
+	var way := 1 if all.position.x == 0 else -1
+	return [Vector2(room.position.x + 6.0 if way > 0 else room.end.x - 6.0, room.position.y + room.size.y / 2.0), way]
 
 # What the theme is if the player hasn't chosen another floor.
 static func usual_theme(tower: int, floor_number: int) -> Dictionary:
@@ -153,9 +177,11 @@ static func usual_theme(tower: int, floor_number: int) -> Dictionary:
 		return THEMES[0]
 	if hoisted(tower, floor_number):
 		return themes_of("crane")[0]
+	if on_air(tower, floor_number):
+		return THEMES[THEMES.find_custom(func(t: Dictionary) -> bool: return t.wall == "flat")]
 	var turn := turn_of(tower, floor_number)
 	if floor_number % Arena.BOSS_EVERY == 0:
-		return other_theme(tower, floor_number, THEMES.filter(func(t: Dictionary) -> bool: return t.shell != "crane"))
+		return other_theme(tower, floor_number, THEMES.filter(func(t: Dictionary) -> bool: return t.shell != "crane" and not t.has("once")))
 	return take_turns(themes_of(turn[0]), turn[1], "%d themes %s" % [tower, turn[0]])
 
 # A theme that neither neighbouring floor has.
@@ -190,7 +216,7 @@ static func other_way(tower: int, floor_number: int) -> Dictionary:
 	var taken_plans := [plan_of(tower, floor_number), plan_of(tower, floor_number + 1), "arena"]
 	if was:
 		picked[floor_number] = was
-	var plans := PLANS.keys().filter(func(k: String) -> bool: return k not in taken_plans and (k != "crane" or floor_number > HOIST and usual_plan(tower, floor_number - 1) != "crane"))
+	var plans := PLANS.keys().filter(func(k: String) -> bool: return k not in taken_plans and not PLANS[k].has("once") and (k != "crane" or floor_number > HOIST and usual_plan(tower, floor_number - 1) != "crane"))
 	if rng.randf() < 0.75: # something else altogether
 		plans = plans.filter(func(k: String) -> bool: return PLANS[k].shell != turn_of(tower, floor_number)[0])
 	var twists := TWISTS.keys().filter(func(k: String) -> bool: return TWISTS[k].from <= floor_number and (not TWISTS[k].has("grown") or k in grown))
@@ -222,7 +248,7 @@ static func falling_floor(tower: int) -> int:
 	var first := FALLS + absi(hash("%d falls" % tower)) % 4
 	var under_roof := 0
 	for n in range(first, FALLS + 10):
-		if n % Arena.BOSS_EVERY in [0, Arena.BOSS_EVERY - 1] or hoisted(tower, n) or hoisted(tower, n + 1): # nor beside a crane that waits for the next floor
+		if n % Arena.BOSS_EVERY in [0, Arena.BOSS_EVERY - 1] or hoisted(tower, n) or hoisted(tower, n + 1) or on_air(tower, n): # nor beside a crane that waits for the next floor
 			continue
 		var what: String = turn_of(tower, n)[0]
 		if what == "open":
@@ -288,8 +314,10 @@ static func usual_plan(tower: int, floor_number: int) -> String:
 	var turn := turn_of(tower, floor_number)
 	if floor_number == 2: # a corridor full of doors, to begin with
 		return "wards"
+	if on_air(tower, floor_number):
+		return "studio"
 	var not_here := ["arena", "crane"] + (["railway"] if floor_number < 2 * Arena.BOSS_EVERY or falls(tower, floor_number) else []) # floor 8 or 9 has the bridge
-	return take_turns(PLANS.keys().filter(func(k: String) -> bool: return k not in not_here and PLANS[k].shell == turn[0]), turn[1], "%d plans %s" % [tower, turn[0]])
+	return take_turns(PLANS.keys().filter(func(k: String) -> bool: return k not in not_here and not PLANS[k].has("once") and PLANS[k].shell == turn[0]), turn[1], "%d plans %s" % [tower, turn[0]])
 
 static func weather(tower: int, floor_number: int) -> String:
 	if floor_number < 3:
@@ -310,6 +338,8 @@ static func area(tower: int, floor_number: int) -> Rect2i:
 	size = (size + Vector2i(2, 2)).max(least)
 	if PLANS[plan].shell == "rig": # beside the stairs there has to be a shaft
 		size.x = maxi(size.x, least.x + 9)
+	if plan == "studio": # the stairs on one side, and the hall on the other side
+		size = Vector2i(least.x + HALL, maxi(least.y, 18))
 	var from := Vector2i.ZERO
 	for i in 2:
 		var ends := [maxi(least[i] - size[i], least[i] / 2 - REACH), mini(0, least[i] / 2 + REACH - size[i])]
@@ -318,6 +348,8 @@ static func area(tower: int, floor_number: int) -> Rect2i:
 			from[i] = ends[rng.randi() % 2 if i == 0 else 1 - floor_number % 2]
 		elif plan == "railway" and i == 1:
 			from[i] = ends[1 - floor_number % 2]
+		elif plan == "studio" and i == 0:
+			from[i] = [least.x - size.x, 0][rng.randi() % 2]
 		elif plan == "crane": # the same on every side of the hook
 			from[i] = (least[i] - size[i]) / 2
 	return Rect2i(from, size)
@@ -398,11 +430,12 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 		"railway": railway(rng, map, inside, floor_number)
 		"wards": wards(rng, map, inside)
 		"hall": hall(rng, map, inside)
+		"studio": studio(rng, map, all)
 		"gantry", "derrick", "stacks": yard(rng, map, inside)
 	var shafts: Array[Rect2i] = []
 	if PLANS[plan].shell == "rig":
 		shafts = Rig.shafts(rng, map, inside, floor_number, plan)
-	elif plan not in ["islands", "crane", "railway"] and rng.randf() < 0.4: # the same on both sides
+	elif plan not in ["islands", "crane", "railway", "studio"] and rng.randf() < 0.4: # the same on both sides
 		for at: Vector2i in map:
 			var other := Vector2i(all.position.x + all.end.x - 1 - at.x, at.y)
 			if at.x < other.x:
@@ -412,7 +445,7 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 	fill(map, landing(floor_number), ".")
 	fill(map, lane(floor_number), ".")
 	var indoors: bool = PLANS[plan].shell == "inside"
-	if floor_number > 1 and plan not in ["islands", "crane", "railway"] and PLANS[plan].shell != "rig" and rng.randf() < (0.7 if not indoors else 0.25):
+	if floor_number > 1 and plan not in ["islands", "crane", "railway", "studio"] and PLANS[plan].shell != "rig" and rng.randf() < (0.7 if not indoors else 0.25):
 		cut_away(rng, map, inside, floor_number)
 	if floor_number == 1:
 		fill(map, Rect2i(7, Arena.ROWS - 4, 3, 3), ".")
@@ -698,6 +731,34 @@ static func hall(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) ->
 			var at := middle.position
 			at[way] += i + 1
 			at[1 - way] += middle.size[1 - way] / 2
+			map[at] = "c"
+
+# A round stage in a hall, the seats of the dead audience in a wide arc behind a rope, painted scenery on both sides of the stage, and flight cases by the stairs.
+static func studio(rng: RandomNumberGenerator, map: Dictionary, all: Rect2i) -> void:
+	var inside := all.grow(-1)
+	var room := hall_of(all)
+	var middle: Vector2 = stage_of(all)[0]
+	var way: int = stage_of(all)[1]
+	var gates := room.position.x if way > 0 else room.end.x - 1 # the wall between the hall and the rest
+	for y in range(room.position.y, room.end.y):
+		map[Vector2i(gates, y)] = "." if absf(y + 0.5 - middle.y) < 1.6 or absf(absf(y + 0.5 - middle.y) - 6.0) < 1.1 else "#"
+	for at: Vector2i in map:
+		if room.has_point(at) and at.x != gates:
+			var off := Vector2(at) + Vector2(0.5, 0.5) - middle
+			if absf(Vector2(off.x * way, off.y).angle()) < ARC and off.length() >= SEATS: # nobody walks here, and no window lets an enemy in here
+				map[at] = "/" if inside.grow(-1).has_point(at) else "#"
+	for side: int in [-1, 1]: # a set for each side: a painted wall with a corner, and what was sat on
+		var from := Vector2i(floori(middle.x) - way * rng.randi_range(2, 3), floori(middle.y) + side * 5)
+		for k in 4:
+			map[from + Vector2i(way * k, 0)] = "#"
+		map[from + Vector2i(0, side)] = "#"
+		map[from + Vector2i(way * rng.randi_range(1, 2), -side)] = "c"
+	var rest := Rect2i(1 if way > 0 else 0, inside.position.y, Arena.COLS - 2, inside.size.y)
+	for k in 9:
+		var at := rest.position + Vector2i(rng.randi_range(0, rest.size.x - 3), rng.randi_range(0, rest.size.y - 2))
+		if k < 4:
+			fill(map, Rect2i(at, Vector2i(3, 1) if rng.randf() < 0.5 else Vector2i(1, 2)), "#")
+		else:
 			map[at] = "c"
 
 static func rooms(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:

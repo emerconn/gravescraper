@@ -1080,3 +1080,42 @@ func comes_for_both(which: String) -> void:
 	FileAccess.open(notes + "/%d.way %s" % [who, which], FileAccess.WRITE).store_string(str([a.worm.from, a.worm.to, a.worm.over, a.worm.meal]))
 	await all_at("the way of the %s worm" % which)
 	check(FileAccess.get_file_as_string(notes + "/0.way " + which) == FileAccess.get_file_as_string(notes + "/1.way " + which), "the same way, and the same walls to eat")
+
+# LIVE ON AIR: one audience for both players. What ONE does moves the needle for TWO as well, and a gun from the seats is there once.
+func studio() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.timer = INF
+	a.player.god = true
+	a.Horde.prepare()
+	var n: int = range(6, 40).filter(func(k: int) -> bool: return a.Floors.on_air(a.tower_seed, k))[0]
+	if who == 0:
+		a.go_to_floor(n)
+	check(await until(func() -> bool: return a.wave == n and a.studio != null and a.studio.live != null and a.studio.crowd.size() > 0, 20), "both are in the studio")
+	a.timer = INF
+	var s = a.studio
+	a.player.position = s.to_global(s.middle) + Vector3(who * 2.0, 0.1, 0)
+	check(await until(func() -> bool: return s.live.on, 12), "the show begins for both")
+	await all_at("on air")
+	var pot: float = s.live.pot
+	if who == 0:
+		s.live.judges(["over", "head"])
+	check(await until(func() -> bool: return s.live.pot > pot + 5, 5) and s.screens[0].says.text == "OUT OF THE WINDOW", "ONE throws an enemy out, and both see the verdict (%s)" % s.screens[0].says.text)
+	await all_at("verdict")
+	if who == 0:
+		var head: Vector3 = s.to_global(s.seats[3].at) + Vector3.UP * 1.32
+		var eye: Vector3 = a.player.camera.global_position
+		s.live.shot(eye + (head - eye) * 1.4)
+		s.live.throws("gun", s.to_global(s.middle) + Vector3(0, 0, 3), "sawed_off")
+	check(await until(func() -> bool: return s.seats.filter(func(x: Dictionary) -> bool: return x.gone >= 0).size() == 1, 5), "ONE shoots a spectator, and the spectator falls forward for both")
+	var gun := func() -> Array: return s.live.tossed.values().filter(func(x: Variant) -> bool: return is_instance_valid(x) and x.what == "gun" and x.lies)
+	check(await until(func() -> bool: return gun.call().size() == 1, 8), "one gun lies there for both")
+	await all_at("gun")
+	if who == 1:
+		gun.call()[0].taken()
+		check(not a.player.loadout.owned("sawed_off").is_empty(), "TWO takes the gun")
+	check(await until(func() -> bool: return gun.call().size() == 0, 5), "and the gun is gone for both")
+	FileAccess.open(notes + "/%d.mood" % who, FileAccess.WRITE).store_string("%f" % s.live.mood)
+	await all_at("the end")
+	var other := float(FileAccess.get_file_as_string(notes + "/%d.mood" % (1 - who)))
+	check(absf(other - s.live.mood) < 0.08, "and the needle stands at the same place for both (%.2f and %.2f)" % [s.live.mood, other])

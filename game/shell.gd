@@ -579,7 +579,7 @@ static func leaf_of(of: Dictionary) -> ArrayMesh:
 static func leaf_parts(of: Dictionary) -> Array:
 	var w := DOOR.x / 2
 	var paints: Array = {"crypt": ["745c34", "50422a", "1c1a18"], "office": ["8a8f98", "6a4a30", "c8ccd0"], "tile": ["7fa39a", "c8d4ce", "4a5452"], "tank": ["6a523a", "4a4032", "c08a2a"], "arch": ["6c4e2a", "493721", "a88642"],
-		"neon": ["2a1a3a", "120c1a", "ff4ad0"], "hedge": ["dfe4da", "a8b0a4", "4a5a4a"], "container": ["a8641c", "4a4a48", "2a2a28"]}[of.wall]
+		"neon": ["2a1a3a", "120c1a", "ff4ad0"], "flat": ["2c2d34", "50525c", "8a8e96"], "hedge": ["dfe4da", "a8b0a4", "4a5a4a"], "container": ["a8641c", "4a4a48", "2a2a28"]}[of.wall]
 	var parts := [[Vector3(w, DOOR.y, 0.09), Vector3(w / 2, DOOR.y / 2, 0), paints[0]]]
 	for z: float in [-0.055, 0.055]:
 		match of.wall:

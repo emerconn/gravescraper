@@ -8,6 +8,7 @@ const H := 4.0 # walls
 
 var grates: Array[Vector3] = [] # glowing grates, which are more than decoration (vents.gd)
 var boxes := [] # what has been added: [where, size, material] of each, for Arena.batch
+var stage := Vector3.INF # the middle of the studio's stage: painted scenery turns the painted side there
 var bare := {} # cells whose ceiling has to stay free, for a mirror ball (disco.gd)
 var rng := RandomNumberGenerator.new()
 var look: Dictionary
@@ -22,7 +23,7 @@ var edge := 0.022 # how much of each box's edges is worn. 0 for many that make u
 
 # what: what the box is made of (laid.gd), if the colour doesn't make that plain.
 func paint(color: String, shine := 0.0, what := stuff) -> Material:
-	if not what and shine and look.get("wall") in ["neon", "tile"]: # lacquer and chrome don't rust
+	if not what and shine and look.get("wall") in ["neon", "tile", "flat"]: # lacquer and chrome don't rust
 		what = "gunmetal"
 	var key := [color, shine, what, look.is_empty(), edge]
 	if key not in made:
@@ -177,6 +178,17 @@ func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
 				var color: String = ["ff2ad0", "2ae8ff", "8a4aff"][(cell.x / 3 + cell.y / 3) % 3 if cell.x + cell.y >= 0 else 0]
 				add(Vector3(1.9, 0.05, 0.06) if cell.y % 2 else Vector3(0.06, 0.05, 1.9), under + Vector3(0, -0.04, 0), lit(color, 2.2))
 				shines(under + Vector3.DOWN * 0.5, color, 1.6, 5.0)
+		"flat": # all black, with pipes for the lamps, and a dark lamp here and there
+			add(Vector3(2, 0.25, 2), up, paint("121216", 0.0, "worn"))
+			if open and cell.y % 3 == 0:
+				add(Vector3(2, 0.07, 0.07), under + Vector3(0, -0.16, 0), paint("3a3c42", 0.8))
+				add(Vector3(0.04, 0.2, 0.04), under + Vector3(0.7, -0.07, 0), paint("2a2b30", 0.8))
+				if rng.randf() < 0.35:
+					var x := some(-0.6, 0.4)
+					add(Vector3(0.05, 0.16, 0.05), under + Vector3(x, -0.24, 0), paint("2a2b30", 0.8))
+					add(Vector3(0.24, 0.24, 0.34), under + Vector3(x, -0.4, 0.05), paint("17171b", 0.6), Vector3(some(0.3, 0.8), some(-0.6, 0.6), 0))
+			if open and rng.randf() < 0.12:
+				dangles(under + Vector3(some(-0.7, 0.7), 0, some(-0.7, 0.7)), 0.035, some(0.3, 0.9), paint("0c0c0f"), 0.25)
 		"crypt": # stones that will come down one day, and roots
 			plate.call("34312a")
 			if open:
@@ -490,6 +502,60 @@ func wall_neon(at: Vector3, sides: Array) -> void:
 				add(flat(0.06, H - 0.6, 0.05, turned), face + Vector3.UP * H / 2 + aside(0.8, turned), lit("2ae8ff", 2.6))
 	faces(at, sides, each)
 
+# Scenery: one side is painted canvas, and the next side only the raw wood behind the canvas. Between the sets hangs black cloth.
+func wall_flat(at: Vector3, sides: Array) -> void:
+	add(Vector3(1.9, H, 1.9), at + Vector3.UP * H / 2, paint("17171b"))
+	var scene := absi(floori(at.x / 8) + floori(at.z / 8)) % 3 # the same picture along a whole set
+	var each := func(way: Vector3, face: Vector3, turned: bool) -> void:
+		var cloth := hash(Vector2i(floori(at.x / 6), floori(at.z / 6))) % 4 == 0 # a whole wall is painted, raw or hung with cloth, never cell by cell
+		match 2 if cloth else int((stage - face).dot(way) < 0):
+			0: painted_set(face, way, turned, scene)
+			1: # the back: boards, a frame, a brace, and a sandbag that holds the whole thing up
+				for k in 4:
+					add(flat(0.46, H - 0.5, 0.03, turned), face - way * 0.03 + Vector3.UP * (H - 0.5) / 2 + aside(-0.72 + k * 0.48, turned), paint(["8a6a42", "7d5f3a", "947348"][(k + rng.randi() % 2) % 3]))
+				for x: float in [-0.93, 0.0, 0.93]:
+					add(flat(0.08, H - 0.45, 0.06, turned), face + Vector3.UP * (H - 0.45) / 2 + aside(x, turned), paint("a88654"))
+				for y: float in [0.1, 1.8, 3.5]:
+					add(flat(1.9, 0.09, 0.05, turned), face + way * 0.005 + Vector3.UP * y, paint("a88654"))
+				add(flat(0.07, 2.4, 0.05, turned), face + way * 0.03 + Vector3.UP * 0.95 + aside(0.46, turned), paint("9a7a4a"), Vector3(0.52, 0, 0) if turned else Vector3(0, 0, 0.52))
+				add(flat(0.5, 0.2, 0.2, turned), face + way * 0.1 + Vector3.UP * 0.1 + aside(some(-0.5, 0.5), turned), paint("3a3a34"))
+			_: # black cloth in folds, and here and there a socket
+				for k in 7:
+					add(flat(0.25, H - 0.16, 0.05 + 0.03 * (k % 2), turned), face + Vector3.UP * (H / 2) + aside(-0.84 + k * 0.28, turned), paint(["1b1b21", "141418"][k % 2]))
+				if rng.randf() < 0.35:
+					var socket := aside(some(-0.5, 0.5), turned)
+					add(flat(0.3, 0.42, 0.12, turned), face + way * 0.05 + Vector3.UP * 1.3 + socket, paint("6a6d74", 0.6))
+					add(flat(0.05, 0.05, 0.05, turned), face + way * 0.11 + Vector3.UP * 1.42 + socket, lit("ff3a2a", 2.5))
+	faces(at, sides, each)
+
+# What is painted on the canvas: a morning over hills, a street with one lit window, or the sea. All flat, and all a lie.
+func painted_set(face: Vector3, way: Vector3, turned: bool, scene: int) -> void:
+	var band := func(low: float, high: float, color: String, out := 0.0) -> void: add(flat(1.98, high - low, 0.03, turned), face - way * (0.02 - out) + Vector3.UP * (low + high) / 2, coated(color))
+	match scene:
+		0:
+			for k in 5:
+				band.call(1.2 + k * 0.56, 1.76 + k * 0.56, ["f2c79a", "eab48e", "c99aa0", "9a92b4", "7d8cb8"][k])
+			band.call(0.0, 1.0, "5a7a4a", 0.004)
+			for k in 4:
+				add(flat(0.5, some(0.3, 0.7), 0.03, turned), face - way * 0.012 + Vector3.UP * 1.1 + aside(-0.72 + k * 0.48, turned), coated(["6c8c56", "4e6e46"][k % 2]))
+			if rng.randf() < 0.4:
+				add(flat(0.6, 0.6, 0.03, turned), face - way * 0.006 + Vector3.UP * 2.3 + aside(some(-0.5, 0.5), turned), coated("ffe9a8"))
+		1:
+			band.call(0.0, H, "7a4436")
+			for row in 9: # the joints between the painted bricks
+				band.call(0.36 + row * 0.42, 0.4 + row * 0.42, "5c332a", 0.004)
+			add(flat(0.9, 1.2, 0.03, turned), face - way * 0.004 + Vector3.UP * 2.1, coated("d8cfb8"))
+			add(flat(0.74, 1.04, 0.03, turned), face + way * 0.002 + Vector3.UP * 2.1, coated(["ffd878", "2c3446"][rng.randi() % 2]))
+			for side: Vector3 in [aside(1, turned), Vector3.UP]:
+				add(flat(0.05, 1.04, 0.03, turned) if side.y == 0 else flat(0.74, 0.05, 0.03, turned), face + way * 0.008 + Vector3.UP * 2.1, coated("d8cfb8"))
+		_:
+			for k in 6:
+				band.call(k * 0.67, k * 0.67 + 0.67, ["2a5a78", "347090", "4a8ca4", "f0b078", "e88a6a", "a86a8a"][k])
+			for k in 3:
+				add(flat(some(0.4, 0.8), 0.05, 0.03, turned), face - way * 0.008 + Vector3.UP * some(0.3, 1.8) + aside(some(-0.5, 0.5), turned), coated("cfe4e6"))
+	for x: float in [-0.97, 0.97]: # and the canvas has come off the frame at the edge
+		add(flat(0.05, H, 0.05, turned), face + Vector3.UP * H / 2 + aside(x, turned), paint("8a6a42"))
+
 # --- Crates: 2 m wide, 1.2 m high ---
 
 func crate_coffin(at: Vector3) -> void:
@@ -578,6 +644,23 @@ func crate_pew(at: Vector3) -> void:
 	for k in 3:
 		add(Vector3(0.2, 0.06, 0.28), at + Vector3(some(-0.7, 0.7), 0.58, [-0.6, 0.4][k % 2]), paint(["6a1a1a", "1a2a4a"][k % 2]), Vector3(0, some(-1, 1), 0))
 
+# Flight cases, black with edges of steel, and what went on the road in there.
+func crate_case(at: Vector3) -> void:
+	for x: float in [-0.5, 0.5]:
+		var high := 1.12 if x < 0 else some(0.7, 1.1)
+		var mid := at + Vector3(x, 0.08 + high / 2, 0)
+		add(Vector3(0.9, high, 1.86), mid, paint(["1c1d22", "23242b"][int(x > 0)], 0.3))
+		for side: float in [-1, 1]:
+			for y: float in [-1, 1]:
+				add(Vector3(0.05, 0.05, 1.9), mid + Vector3(side * 0.44, y * (high / 2 - 0.02), 0), paint("a4a8ae", 0.9))
+				add(Vector3(0.94, 0.05, 0.05), mid + Vector3(0, y * (high / 2 - 0.02), side * 0.92), paint("a4a8ae", 0.9))
+			add(Vector3(0.94, 0.03, 0.03), mid + Vector3(0, high * 0.22, side * 0.93), paint("8a8e94", 0.9))
+			for k: float in [-0.25, 0.25]:
+				add(Vector3(0.12, 0.16, 0.04), mid + Vector3(k, high * 0.22, side * 0.94), paint("c4c8cc", 0.9))
+			add(Vector3(0.4, 0.09, 0.02), mid + Vector3(some(-0.12, 0.12), -high * 0.12, side * 0.935), paint(["d8b83a", "c8403a", "d8d4c4"][rng.randi() % 3]), Vector3(0, 0, some(-0.08, 0.08)))
+			for k: float in [-0.7, 0.7]:
+				add(Vector3(0.1, 0.09, 0.1), at + Vector3(x + side * 0.32, 0.045, k), paint("0e0e10"))
+
 func crate_slot(at: Vector3) -> void:
 	add(Vector3(2, 0.4, 2), at + Vector3.UP * 0.2, paint("2a2036"))
 	for x: float in [-0.5, 0.5]:
@@ -632,6 +715,17 @@ func clutter(at: Vector3) -> void:
 				add(Vector3(1.2, 0.012, 1.2), at + Vector3.UP * 0.02, lit("ff7a18", 0.9))
 				grates.append(at)
 				shines(at + Vector3.UP * 0.5, "ff6a10", 3.0, 4.6)
+		"flat": # a cross of tape that says where to stand, cables, or the cards that said what to say
+			match rng.randi() % 3:
+				0:
+					for a: float in [0.78, -0.78]:
+						add(Vector3(0.5, 0.012, 0.06), spot + Vector3.UP * (0.012 + a * 0.002), paint("e0dccc"), Vector3(0, a, 0))
+				1:
+					for k in 9:
+						add(Vector3(0.05, 0.035, 0.44), spot + Vector3(cos(k * 0.8) * (0.3 + k * 0.03), 0.02 + k * 0.004, sin(k * 0.8) * (0.3 + k * 0.03)), paint("0d0d10"), Vector3(0, -k * 0.8, 0))
+				2:
+					for k in 4:
+						add(Vector3(0.42, 0.012, 0.3), spot + Vector3(some(-0.5, 0.5), 0.012 + k * 0.004, some(-0.5, 0.5)), paint("d8d2be"), Vector3(0, some(0, 3), 0))
 		"arch":
 			add(Vector3(1.5, 0.014, 2.0), at + Vector3.UP * 0.01, paint("3a1650"))
 			for x: float in [-0.68, 0.68]:
@@ -691,6 +785,13 @@ func landmark(at: Vector3) -> void:
 				add(Vector3(0.06, 0.24, 0.06), at + Vector3(-0.4 + k * 0.2, 1.65, 0), paint("d8cfb4"))
 				add(Vector3(0.035, 0.08, 0.035), at + Vector3(-0.4 + k * 0.2, 1.82, 0), lit("ffb040", 3.2))
 			shines(at + Vector3.UP * 2.1, "ffa038", 2.0, 5.0)
+		"flat": # a lamp on a tripod that nobody has turned off
+			for k in 3:
+				add(Vector3(0.05, 1.5, 0.05), at + Vector3(cos(TAU * k / 3) * 0.3, 0.7, sin(TAU * k / 3) * 0.3), paint("2a2b30", 0.8), Vector3(sin(TAU * k / 3) * -0.42, 0, cos(TAU * k / 3) * 0.42))
+			add(Vector3(0.06, 1.2, 0.06), at + Vector3.UP * 1.9, paint("3a3c42", 0.8))
+			add(Vector3(0.5, 0.42, 0.36), at + Vector3.UP * 2.6, paint("17171b", 0.5))
+			add(Vector3(0.4, 0.32, 0.4), at + Vector3.UP * 2.6, lit("fff0d0", 3.2))
+			shines(at + Vector3.UP * 2.6, "ffe8c0", 2.4, 7.0)
 		"neon": # a palm made of tubes
 			add(Vector3(0.09, 2.72, 0.09), at + Vector3.UP * 1.36, lit("ffd02a", 2.4), Vector3(0, 0, 0.08))
 			shines(at + Vector3.UP * 2.0, "2affa0", 2.0, 5.0)
