@@ -128,6 +128,16 @@ func iron_coffin() -> void:
 	clear(a)
 	a.alive = 50
 	stand_at(a, p, Vector3(18, 0, 24))
+	var blows := ["hammer_blow", "hammer_drive", "hammer_crush"]
+	var deadline := Time.get_ticks_msec() + 90000
+	while (a.Sfx.all.is_empty() or a.Sfx.pending > 0) and Time.get_ticks_msec() < deadline:
+		await process_frame
+		OS.delay_msec(10)
+	var previous := -INF
+	for cue: String in blows:
+		check(a.Sfx.all.get(cue, []).size() == 3 and cue in a.sounds.Mixer.BLOWS, "three takes on the blows bus for " + cue)
+		check(a.Sfx.LEVELS[cue] > previous, "each heavier punch carries more weight")
+		previous = a.Sfx.LEVELS[cue]
 	await frames(40)
 	var press := func(key: String, n := 2) -> void:
 		Input.action_press(key)
@@ -303,9 +313,12 @@ func iron_coffin() -> void:
 	clear(a)
 	a.alive = 50
 	p.camera.rotation.x = 0
+	m.hits_home(false)
+	check("piston" in a.heard and blows.all(func(cue: String) -> bool: return cue not in a.heard), "a miss has piston travel and no body impact")
 	var one = weak.call(ahead.call(2.4))
 	Input.action_press("aim")
 	await frames(26)
+	check("hammer_blow" in a.heard and "hammer_drive" not in a.heard and "hammer_crush" not in a.heard, "the claw hits a walker before lifting")
 	check(m.gripped == one and one.held > 0, "right click, and the claw has hold of a zombie")
 	await frames(14)
 	var chest: Vector3 = one.parts[0].position
@@ -394,6 +407,7 @@ func iron_coffin() -> void:
 	# A brute stays standing, and loses what the claw has
 	for hurt in [false, true]:
 		clear(a)
+		a.heard.erase("hammer_drive")
 		a.alive = 50
 		await frames(20)
 		one = dummy(a, ahead.call(2.8), "brute")
@@ -415,6 +429,7 @@ func iron_coffin() -> void:
 				break
 		Input.action_release("aim")
 		await frames(3)
+		check("hammer_drive" in a.heard and "hammer_crush" not in a.heard, "a brute takes a heavier punch")
 		if hurt:
 			check(steps > 60 and stood and (not is_instance_valid(one) or one.health <= 0), "a badly hurt brute loses the head to the claw")
 		else:
@@ -427,6 +442,7 @@ func iron_coffin() -> void:
 	await frames(40)
 	await press.call("aim", 30)
 	check(m.gripped == null and big.health < had, "a boss only gets punched")
+	check("hammer_crush" in a.heard, "a boss takes the heaviest punch")
 	# Jets, and a ram through a crate
 	clear(a)
 	a.alive = 50

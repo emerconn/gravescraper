@@ -51,7 +51,7 @@ func _initialize() -> void:
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
 			a.tower_seed = 11
-		if scenes[i] in ["dentures", "leather", "feeding", "hydrant", "wrist", "borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["dentures", "leather", "feeding", "hydrant", "wrist", "borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "iron_fist", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] in ["blocks", "burrow", "breach"]:
 			for tower_seed in range(1, 200): # same long way round as the holes suite
@@ -3874,7 +3874,7 @@ func encounter(a, which: String) -> bool:
 			await create_timer(5.2 if pit else 7.5).timeout
 			assert(get_node_count_in_group("playing_" + loop) == 0)
 			assert(("pit_burst" if pit else "extinct") in a.heard)
-		"mech", "spinup", "pane", "vise", "ram_brute":
+		"mech", "spinup", "pane", "iron_fist", "vise", "ram_brute":
 			p.kit.add("mech")
 			p.kit.begin(0)
 			await create_timer(3.6).timeout
@@ -3889,6 +3889,29 @@ func encounter(a, which: String) -> bool:
 				p.rotation.y = 0
 				p.camera.rotation.x = 0
 				await frames(15)
+			if which == "iron_fist":
+				var strikes := {miss = "", walker = "hammer_blow", brute = "hammer_drive", crowd = "hammer_drive", boss = "hammer_crush"}
+				for kind: String in strikes:
+					clear(a)
+					a.alive = 50
+					var ahead := Vector3(18, 0, 23.6)
+					if kind == "crowd":
+						dummy(a, ahead)
+						dummy(a, ahead + Vector3(1.2, 0, -0.35), "brute")
+					elif kind != "miss":
+						dummy(a, ahead, kind)
+					await frames(4)
+					for cue in ["piston", "hammer_blow", "hammer_drive", "hammer_crush"]:
+						a.heard.erase(cue)
+					Input.action_press("aim")
+					await frames(2)
+					Input.action_release("aim")
+					await frames(14)
+					assert("piston" in a.heard, kind)
+					for cue in ["hammer_blow", "hammer_drive", "hammer_crush"]:
+						assert((cue in a.heard) == (cue == strikes[kind]), kind + " " + cue)
+					await frames(72)
+				return true
 			if which == "spinup":
 				await frames(54) # let both feet settle
 				assert(not get_first_node_in_group("playing_barrel_drive"))

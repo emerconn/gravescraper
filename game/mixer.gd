@@ -128,7 +128,7 @@ static func group(sound: String) -> String:
 	return group_of[sound]
 
 # Keep the original sends. The quiet guns and blows have no tower echoes.
-const BLOWS := ["nuke", "fist_stop", "fist_go", "fist_floor", "bare_bone", "stone_knock", "hammer_blow",
+const BLOWS := ["nuke", "fist_stop", "fist_go", "fist_floor", "bare_bone", "stone_knock", "hammer_blow", "hammer_drive", "hammer_crush",
 	"pistol_whip", "buttstroke", "punt", "club_bone", "club_stone", "club_split", "jaw_club", "harvest",
 	"slam", "fists", "pound", "ram", "plough", "crater", "body_wall", "wall_crash", "brute_flat", "slab_slam"]
 const WARNINGS := ["worm_bore", "arm_wind", "ground_charge", "lunge", "rasp", "bellow", "defiance", "windup_teeth", "crow_warn", "heap_warn", "brute_reach", "bull_snort"]

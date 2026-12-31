@@ -69,6 +69,7 @@ How the game should sound, and how to listen, is in [SOUND.md](../SOUND.md). Bel
 - `--fight=zip_fire,zip_wait` checks an early tap, the missed window, a second glint and the shot through to the upward pull.
 - `--fight=iron_tip,iron_drop,iron_escape` checks the last loose bolt after the street impact and the separate door kick and release on escape.
 - `--fight=spinup,mech` taps the trigger below firing speed, resumes during the coast, holds until the vent and automatic restart, then checks leaving the suit and ejection.
+- `--fight=iron_fist,vise` compares a missed punch, a walker, a brute, both together and a boss before the claw closes on a walker and a brute.
 - `--fight=ammo_cross,ammo_half,ammo_floor,ammo_full` checks left and right passes, walls, a stopped round, the soldier and the dropped belts. Compare `--fight=roof,ammo_roof` for a fight with belts going off to the left, right and behind at 13, 22 and 37 seconds.
 - `--fight=shock` records a generator catching seven zombies, through the release.
 - `--fight=bomb_boot,blade_bomb,blade_load` plays the dropped warhead. The suite `carry` checks both sound calls and both distances.

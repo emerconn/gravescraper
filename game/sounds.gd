@@ -402,6 +402,24 @@ func cartridge(from: Vector3, to: Vector3, stone: bool, heavy: bool, pitch: floa
 	if stone:
 		play("belt_strike", to, pitch)
 
+# One blow for the whole swing. The claw may already have taken the first enemy
+# out of the list. The Wheel and Climber have ordinary scale but boss weight.
+func iron_punch(first: Enemy, struck: Array) -> void:
+	var target := first
+	for k in mini(struck.size(), 5):
+		var e: Enemy = struck[k][1]
+		if (e.boss and not target.boss) or (e.boss == target.boss and e.size > target.size):
+			target = e
+	var at := target.position + Vector3.UP * minf(2.1, target.size * 1.1)
+	var weight := 1.0 if target.boss else clampf((target.size - 1.0) * 1.6, 0.0, 1.0)
+	var pitch := 1.0 - weight * 0.075
+	if weight >= 0.8:
+		play_for_all("hammer_crush", at, pitch)
+	elif weight >= 0.2:
+		play_for_all("hammer_drive", at, pitch)
+	else:
+		play_for_all("hammer_blow", at, pitch)
+
 # Give each shooter's bursts a limit of the shooter's own. Two friends with the same
 # gun can fire on the same frame and each friend still hears the friend's own shots.
 func outside_shot(report: String, at: Vector3, pitch: float, gain: float, who: int) -> void:

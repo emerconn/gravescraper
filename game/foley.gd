@@ -1092,6 +1092,29 @@ static func barrels(rate: int) -> PackedFloat32Array:
 		out[i] = tanh(pressure * (roller + knock + teeth + drive) + (air - low) * (0.82 + 0.55 * sin(cam)))
 	return out
 
+# Steel knuckles meet flesh first. The heavier the body, the longer the ram
+# bears down before the stop hits and the plates kick back against the cab.
+static func iron_knuckles(weight: float) -> Array:
+	var blows := []
+	for i in 3:
+		var stop := 0.047 + 0.032 * weight + 0.004 * i
+		var pitch := 1.0 - 0.035 * i
+		var hit := take("hammer", mix([
+			steel(0, 1.34, 1186 * pitch), blow(0.002, 0.068, 1.6, 5110, 164), ring(0.002, 0.276, 1.69, 369 * pitch),
+			blow(0.006, 0.16, 1.79, 1220, 78), ticks(0.009, 0.06, 0.91, 1840, 6), sweep(0.015, 0.132, 0.77, 2480, 362, 0.12),
+			ticks(0.018, 0.092, 0.66, 1051, 5), blow(0.026, 0.124, 0.86, 3905, 84),
+			{t = [[0.005, 0.296 + 0.18 * weight, 1.59 + 0.39 * weight, 161, 57 - 14 * weight, 0.001, 12 - 4 * weight],
+				[0.009, 0.184 + 0.154 * weight, 1.12, 366, 119, 0.002, 18 - 6 * weight]]},
+			blow(stop, 0.18 + 0.2 * weight, 1.08 + 0.58 * weight, 780, 71 - 22 * weight), steel(stop, 1.31, 562 * pitch),
+			ring(stop, 0.26 + 0.23 * weight, 1.46, 204 - 22 * weight), sweep(stop + 0.017, 0.155 + 0.098 * weight, 0.61, 5482, 960, 0.08),
+			ring(stop + 0.019, 0.21 + 0.16 * weight, 0.49 + 0.46 * weight, 432 * pitch),
+			blow(stop + 0.087, 0.16 + 0.16 * weight, 0.32 + 0.54 * weight, 1340, 76),
+			steel(stop + 0.088, 0.79 + 0.26 * weight, 784 * pitch), steel(stop + 0.122, 0.66 + 0.11 * weight, 1154 * pitch),
+			ticks(stop + 0.127, 0.073 + 0.12 * weight, 0.29 + 0.25 * weight, 680, 5)]), 0.56, i)
+		hit.body.drive = 2.68
+		blows.append(hit)
+	return blows
+
 static func armor(r: Dictionary) -> void:
 	r.flywheel = {machine = [12, 66, 203, 0.66]}
 	r.barrel_catch = take("lock", mix([blow(0, 0.061, 1.24, 6820, 114),
@@ -1145,8 +1168,9 @@ static func armor(r: Dictionary) -> void:
 	r.cock_fist = take("rack", mix([blow(0, 0.06, 0.84, 3760, 127), ticks(0.006, 0.127, 0.58, 729, 8),
 		ring(0.017, 0.22, 0.57, 399)]))
 	r.piston = take("swing", mix([blow(0, 0.103, 0.9, 2330, 85), sweep(0.004, 0.166, 1.03, 941, 6010, 0.49)]), 0.63)
-	r.hammer_blow = take("collision", mix([blow(0, 0.171, 1.28, 3110, 51), ring(0, 0.29, 0.61, 241),
-		ticks(0.027, 0.191, 0.71, 1360, 8)]))
+	r.hammer_blow = iron_knuckles(0.0)
+	r.hammer_drive = iron_knuckles(0.5)
+	r.hammer_crush = iron_knuckles(1.0)
 	r.claw_lock = take("grasp", mix([blow(0, 0.088, 1.04, 3100, 117), ring(0.005, 0.18, 0.57, 722),
 		ticks(0, 0.07, 0.63, 1440, 5)]))
 	r.squeeze = take("strain", mix([{t = [[0, 0.31, 0.47, 215, 399, 0.12, 5]]}, ticks(0.016, 0.27, 0.78, 810, 14),

@@ -79,6 +79,8 @@ The player throws a flare, the iron coffin comes down from the sky, and the play
 
 ## Sound
 
+- A right click drives the piston even on a miss. The heaviest enemy struck, including a capture, sets the sound of the whole punch. Friends hear the same blow at the body.
+
 - The right gun carries one motor. `spin` drives the pitch all the way down after release or overheating. Keep a turning motor on a second squeeze. Leaving or ejection cuts the motor, even while the barrels still turn. Friends hear the catch, shots and brake.
 
 - `--fight=ram_brute,vise,pane` records the iron coffin. The clang goes to friends, the cabin rattle stays with the driver. The grind runs only while the coffin presses against a brute. The brute's weight still hits the floor on the actual collision (`topple`).

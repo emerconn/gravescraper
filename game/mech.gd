@@ -1332,12 +1332,12 @@ func hits_home(holds: bool) -> void:
 			me.rattle(0.8)
 		return
 	arena.hud.hit_marker(false)
-	arena.play("hammer_blow")
 	me.rattle(0.8)
 	var first: Node3D = found[0][1]
 	if holds and not first.boss and first.frozen <= 0 and not (first.kind == "brute" and (first.parts or first.crawling)): # the fist can't lift a brute that lies on the floor
 		take_hold(first)
 		found.pop_front()
+	arena.sounds.iron_punch(first, found)
 	for k in mini(found.size(), 5):
 		var e: Node3D = found[k][1]
 		arena.spray(e.position + Vector3.UP * 1.1, (ahead + Vector3.UP * 0.4).normalized(), 2.2)
