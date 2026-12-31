@@ -119,6 +119,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **fights**: tides, the last enemy, how hard. `rush` `stage` `danger` `astray`
 - **bell**: the bell, enemies upstairs. `bell` `above`
 - **horde**: `horde`
+- **collector**: `collector` `collector_body`
 - **goals**: jobs. `goals` `valves`
 - **bridge**: the tower next door falls. `bridge` `bridge_look` `bridge_face` `throng`
 
@@ -168,7 +169,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **light**: lamps. `bounce` `shade` `around.gdshaderinc` `light.gdshaderinc` `dressing`
 - **windows**: church windows. `stained`
 - **reflections**: `reflections` `seen.gdshaderinc`
-- **disco**: mirror balls. `disco` `disco.gdshaderinc`
+- **disco**: `disco` `disco.gdshaderinc`
 - **colours**: `film`
 - **rain**: `rain`
 - **wind**: `flutter` `drapes` `mist` `city`
@@ -180,7 +181,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **glide**: smooth between two steps. `glide`
 - **speed**: before you add an effect or a shader. `bits` `dice.gdshaderinc` `lines` `turns.gdshaderinc`
 - **loading**: the start, finished shaders. `warmup`
-- **ribbons**: behind blades, arrows, rockets. `trail`
+- **ribbons**: `trail`
 
 **Display and friends**
 - **display**: `hud` `signs` `eyes` `sight` `chest` `letters`

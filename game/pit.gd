@@ -312,6 +312,8 @@ func drag(delta: float) -> void:
 	if bites:
 		next_bite = 0.4
 	var hole := over_pit()
+	for e in arena.near(position, EATS + 0.7, "collectors"):
+		e.falls_in(position)
 	for e in arena.near(position + Vector3.UP * 0.4, reach()):
 		if arena.player.holds.keeps(e):
 			continue

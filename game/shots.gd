@@ -574,7 +574,7 @@ func grab(s: Dictionary) -> void:
 	at.y = me.position.y + 2.2
 	var aimed: Vector3 = from + me.aim_way() * reach + Vector3.DOWN # enemies overhead come down to this point
 	me.caught = me.get_tree().get_nodes_in_group("enemies").filter(func(e) -> bool: return not me.holds.keeps(e) and minf(e.position.distance_to(at), e.position.distance_to(aimed)) < s.radius) + arena.near(at, s.radius, "bodies").filter(func(e) -> bool: return e.rising <= 0)
-	me.caught += arena.carriers.to_grab(at, aimed, s.radius)
+	me.caught += arena.carriers.to_grab(at, aimed, s.radius) + arena.near(at, s.radius, "collectors")
 	for e in me.caught:
 		e.grab(at)
 	arena.rest.pulled(at, s.radius)

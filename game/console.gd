@@ -45,6 +45,7 @@ ring [number]       the way down, from that floor. 5 if you don't say
 bolt [near|sky|glow] lightning: into a tower, down on your own roof, across the sky, or only behind the clouds
 bolt climber        the Climber, down to half of the health, and drawing lightning. Again: the next lightning at once
 slab [1 to 3]       the next floor hangs on chains over this floor, or over a floor further up. With a number: that many locks break, and the third drops the floor
+collector           the Collector comes now, as when you stay too long on a floor
 topple              the skyscraper beside the tower falls past the floor, once in a run
 bridge              the floor of this tower where the tower next door falls against the player's floor, right before the fall. Once more: the bridge gives
 freefall            the floor breaks away, and the fight goes on in the air, once in a run
@@ -70,7 +71,7 @@ haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a fri
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const HARMLESS := ["help", "tree", "lobby", "arrive", "sound", "fps", "dots", "vsync", "pause", "report", "crash", "try", "wait", "address", "haunt", "see", "boxes"] # a climb with one of the other commands brings no coffin nails (nails.gd)
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
+const COMMANDS := ["god", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
 const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth"] # and everything else that `go` finds
@@ -262,6 +263,7 @@ func run(line: String) -> String:
 		"tip": return do_tip(number)
 		"burn": return do_burn()
 		"worm": return arena.worm.calls() if words.size() < 2 else do_floor(arena.worm.next_one())
+		"collector": return arena.collector.calls()
 		"slab": return do_slab(number)
 		"topple": return "The skyscraper leans, and falls in some ten seconds" if arena.city.topple.goes() else "The skyscraper has fallen already."
 		"bridge": return do_bridge()

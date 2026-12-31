@@ -190,7 +190,7 @@ func _ready() -> void:
 	all.add_child(arena.worm.Look.sample()) # copies of a wet part of a body
 	for m in Collapse.samples():
 		all.add_child(m)
-	for look: Material in [Vents.heat(), Player.Kit.Pit.abyss(), arena.builder.ground_of(1), Arena.Builder.rock_of(Floors.theme(arena.tower_seed, 1)), arena.moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze"), City.Kaboom.bent("wash")]:
+	for look: Material in [Vents.heat(), Player.Kit.Pit.abyss(), arena.Collector.look_of_steps(), arena.builder.ground_of(1), Arena.Builder.rock_of(Floors.theme(arena.tower_seed, 1)), arena.moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze"), City.Kaboom.bent("wash")]:
 		all.add_child(Arena.mesh_box(Vector3.ONE, look, Vector3.LEFT))
 	var pane := MultiMeshInstance3D.new() # a window, and a glass roof
 	pane.multimesh = Chain.copies(1, Color(0.6, 0.8, 0.9, 0.3))

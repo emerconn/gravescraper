@@ -217,7 +217,7 @@ func blow_lands() -> void:
 
 # Every enemy in front of the player, alive ("enemies") or not ("bodies").
 func in_front(group: String, reach: float) -> Array:
-	return (me.get_tree().get_nodes_in_group(group) + (me.get_tree().get_nodes_in_group("hanging") if group == "enemies" else [])).filter(func(e) -> bool:
+	return (me.get_tree().get_nodes_in_group(group) + (me.get_tree().get_nodes_in_group("hanging") + me.get_tree().get_nodes_in_group("collectors") if group == "enemies" else [])).filter(func(e) -> bool:
 		if me.holds.keeps(e):
 			return false
 		var to: Vector3 = (e.nearest_to(me.position) if group == "enemies" and (e.boss or e.giant) else e.position) - me.position

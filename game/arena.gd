@@ -8,6 +8,7 @@ const Hud := preload("res://game/hud.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Floors := preload("res://game/floors.gd")
 const Worm := preload("res://game/worm.gd")
+const Collector := preload("res://game/collector.gd")
 const Shop := preload("res://game/shop.gd")
 const Perks := preload("res://game/perks.gd")
 const Guns := preload("res://game/guns.gd")
@@ -267,6 +268,7 @@ var debt := Debt.new() # the enemies the player threw off, who climb back up
 var stage := Stage.new(self) # which part of a fight comes next
 var worm := Worm.new() # which eats through the floors (worm.gd)
 var bets := Bets.new() # what the player has wagered on this floor
+var collector := Collector.new() # who comes when a player stays too long (collector.gd)
 var astray := Astray.new(self) # and the last enemies, if the player can't find the last enemies
 var need_mouse := true # the test turns this off
 static var goes_on := false # the next game starts at once, without the menu,
@@ -327,6 +329,8 @@ func _ready() -> void:
 	game.add_child(debt)
 	worm.arena = self
 	game.add_child(worm)
+	collector.arena = self
+	game.add_child(collector)
 	carriers.arena = self
 	game.add_child(carriers)
 	rush.arena = self
@@ -999,6 +1003,7 @@ func given() -> void:
 	Mast.looks_ahead(self)
 	debt.begin()
 	worm.begin()
+	collector.begin()
 
 # Whether the fight is over. On the floor that hangs from a crane the fight is over a while before there's another floor over the player, and on a floor the player fell
 # to, the stairs may be there while the enemies aren't done with the player yet (last.gd).
@@ -1253,6 +1258,7 @@ func settle_in(floor_number: int) -> void:
 	horde.ends()
 	freefall.moves_in()
 	worm.stops()
+	collector.stops()
 	clots.moves_in()
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")
@@ -1786,6 +1792,8 @@ func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") ->
 			e.blasted(at, damage)
 		else:
 			later.append([e.get_instance_id(), "blasted", [at, damage]])
+	for e: Enemy in near(at + Vector3.DOWN * 0.9, reach, "collectors"):
+		e.blasted(at, damage)
 	for e: Enemy in near(at + Vector3.DOWN * 0.9, reach, "allies"): # the friendly zombies, too
 		e.hurt(damage)
 	rest.blasted(at, reach, damage)

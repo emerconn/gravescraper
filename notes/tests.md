@@ -42,7 +42,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 - **A new suite needs two places:** the function in a test script, and `<script>:<suite>` on one line of `test/suites.txt`, the list that `scripts/test.sh` and GitHub both read. Add a row to the table below.
 - **No suite takes longer than about a minute** (`TOOK`), because all wait for the longest. The 16 machines are full (four cores each, `test/suites.txt`), so only cheaper suites make a run faster. Cut a long suite in pieces, each with a separate game (`on_the_range`).
 - **Suites are deaf** (`_init` in `test_fps.gd`): every sound is a second of silence, which the game plays, stops and counts as ever, because making sounds was two thirds of the cost. `HEARS` lists the suites with real sounds, and a script that isn't called `test_…gd` always has real sounds.
-- **On a busy machine the game is slower than the clock**, because a frame counts for 67 ms at most, and bodies and fires last longer than a `wait` thinks. Wait by the clock, never by a number of frames, and look for the body you mean instead of counting bodies. A late friend waits for a file of the first player, never for seconds.
+- **On a busy machine the game is slower than the clock**, because a frame counts for 67 ms at most, and bodies and fires last longer than a `wait` thinks. Wait by the clock, never by a number of frames. A late friend waits for a file of the first player, never for seconds.
 - **Other threads do nothing in suites** except in `threads`, because suites count frames.
 - **Ask `is_instance_valid` first** about every enemy that may be gone: calling a freed object kills even the debug engine.
 - **Shooting at a zombie on the wall:** `aim` takes a player who leans out back in. Stand right over the zombie and look a little past straight down, as `debts` does. A body that goes over the edge takes along any zombie that hangs there.
@@ -79,6 +79,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `crowds` | `test_crowds.gd` | A crowd walks to a far player, and all arrive. `-- crowds narrow 1:2-9` measures narrow passages |
 | `bulk`, `struggles` | `test_bulk.gd`, `test_muscles.gd` | No body walks through another. Muscles |
 | `ram`, `hurler`, `climber`, `wheel` | `test_bosses.gd` | One boss each |
+| `collector` | `test_afterlife.gd` | THE COLLECTOR |
 | `rest`, `heap`, `fights`, `hunts`, `hunts2` | `test_heap.gd` | What crawls. What climbs out of the grave, against every gun |
 | `rush`, `lies`, `ends`, `turns`, `bell` | `test_rush.gd` | Tides and feints. The last zombie. One big event at a time. The bell, and who waits over the stairs |
 | `starts`, `arrives` | `test_start.gd`, `test_arrival.gd` | The first floors for a new player. The helicopter |
@@ -103,6 +104,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten`, `roped`, `loose` | `coop` | Fist, box, staff, a friend in the air, on a brute, in the worm, on the sled |
 | `hangs`, `over`, `owed`, `fallen` | `coop` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `coop` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
+| `collects` | `coop` | THE COLLECTOR with a friend |
 | `bells`, `late`, `amid`, `amid2`, `unfound` | `coop` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |
 | `flown`, `gathers`, `parts`, `deserted`, `picks`, `restless`, `latecomer` | `coop` | Helicopter. The lobby |
 | `alone`, `hosts` | `coop` | Games through a slow line see the same. Strangers, too many players, a host who leaves |

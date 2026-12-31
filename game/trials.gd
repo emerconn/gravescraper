@@ -6,6 +6,7 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[84, "TODAY", "THE COLLECTOR", "money 2000;ammo;give rifle;perk deep;floor 6;clear;wait 4;collector", 0, "Three knocks, and a tall figure comes up the old stairs. Bullets do nothing. Let the hand miss you at the edge, then push. Or kick, throw, or go up. Frightening? Too slow?"],
 	[7, "TODAY", "The dead tree in your cemetery", "tree 24;tree", 0, "Point at the branches and click: nails go in, and a thing hangs there in colour. Esc leads back, the tab THE DEAD TREE returns. Clear without reading much? Worth coming back to after a death?"],
 	[7, "TODAY", "Four coffins, new upgrades", "god;money 9000;tree all;floor 3;clear;wait 4;go coffin", 0, "Four coffins now, and new upgrades among the old. The first DIG AGAIN and the first can are free, and the gun on the rack comes with a part. Too much to choose from?"],
 	[7, "TODAY", "Hard landing and penalty kick", "god;ammo;give rifle;floor 2;calm;perk slam;perk penalty;perk ice;go crate;spawn walker 9", 0, "Jump off a crate: enemies near fall. Kick a loose limb with V: the limb flies at an enemy. Dodge: ice stays behind. Strong and funny enough?"],
