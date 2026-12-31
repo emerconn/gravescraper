@@ -1,6 +1,6 @@
 extends Node3D
 # A wonder weapon the player doesn't have, sticking in a boss from the first second the player sees the boss: a promise the player looks at for the whole fight. Only the
-# wheel gives nothing away (SURPRISE): nobody sees or hears the gun before the gun bursts out of the eye. At the boss's
+# giants give nothing away (SURPRISE): nobody sees or hears the gun before the gun bursts out of the eye or the skull. At the boss's
 # last change the boss tears the gun out and hurls the gun away, and there the gun stands in the roof, still smoking. F takes the gun, and there's only
 # one gun for all players (carrier.gd decides which player was first). If the player's hands are full, the gun the player gives up stays there instead.
 
@@ -9,13 +9,13 @@ const Guns := preload("res://game/guns.gd")
 const LONG := 1.55 # metres, as big as the shops show guns, everywhere: in the boss, in the air and in the floor. A gun of 8 metres in the eye of the wheel looked stupid (the user)
 const FLIES := 1.25 # seconds
 const SUITS := {boss = "scythe", hurler = "tesla", climber = "gravity", wheel = "freeze", tailor = "scythe"} # what looks best in each
-const SURPRISE := ["wheel"] # bosses with the gun inside, out of sight (the user)
+const SURPRISE := ["wheel", "climber"] # bosses with the gun inside, out of sight (the user): on a giant a gun looks silly, whatever the size
 # Where the gun sticks: in which of the boss's parts, where on the part, and which way the gun goes in, as that part sees the way.
 const IN := {
 	boss = {part = 0, at = Vector3(-0.4, 0.28, 0.14), into = Vector3(0.74, -0.66, -0.12)},
 	hurler = {part = 0, at = Vector3(0.34, 0.3, 0.05), into = Vector3(-0.45, -0.85, 0.1)},
 	tailor = {part = 0, at = Vector3(-0.2, 0.34, 0.12), into = Vector3(0.5, -0.8, -0.1)},
-	climber = {part = 1, at = Vector3(0.24, 0.36, -0.14), into = Vector3(-0.84, -0.54, 0.12)}, # the climber's skull, over the eye, which looks at the player the whole fight
+	climber = {part = 1, at = Vector3(0, 0.1, 0), into = Vector3(-0.84, -0.54, 0.12)}, # inside the climber's skull
 	wheel = {part = 1, at = Vector3.ZERO, into = Vector3(-0.8, 0.42, 0.42)}, # inside the wheel's eye
 }
 

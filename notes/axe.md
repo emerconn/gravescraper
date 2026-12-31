@@ -15,7 +15,7 @@ To try: `carry axe` in the console.
 | File | What the file does |
 |---|---|
 | `game/axe.gd` | The executioner's axe: out of the executioner's skull, in the player's left hand, what the axe chops, and how the axe wears down. |
-| `game/prize.gd` | The wonder weapon that sticks in a boss, or hides in the Choir, until the last change, and the gun the player leaves there in exchange. |
+| `game/prize.gd` | The wonder weapon that sticks in a boss, or hides in the Choir and the Climber, until the last change, and the gun the player leaves there in exchange. |
 
 ## The axe (`axe.gd`, `me.axe`)
 
@@ -30,8 +30,8 @@ To try: `carry axe` in the console.
 
 ## What a boss wears (`prize.gd`)
 
-- **A wonder weapon nobody has** (`arm` in `carrier.gd`), in plain view from the first second, where the player looks at the weapon the whole fight (`IN`): in the skull, and the Climber's skull always faces the player.
-- **The Choir shows nothing** (`SURPRISE`; the user, 2026-12-31: "the gun give is a surprise"): the weapon is inside the eye, out of sight and without a sound, and bursts out at the last change.
+- **A wonder weapon nobody has** (`arm` in `carrier.gd`), in plain view from the first second, where the player looks at the weapon the whole fight (`IN`): in the skull or the back.
+- **The Choir and the Climber show nothing** (`SURPRISE`; the user, 2026-12-31: "the gun give is a surprise", and the user hated the look of the gun on the Climber): the weapon is inside the eye or the skull, out of sight and without a sound, and bursts out at the last change. On the three smaller bosses the weapon looks good.
 - **The same size everywhere** (`LONG`; the user, 2026-12-31): in the boss, in the air and in the floor. Before, the weapon was 4 times as big in the Climber and 5.5 times in the Choir. A gravity gun of 8 metres looked "massive, and stupid", and nobody could tell what the thing was.
 - **Only the last change tears the weapon loose** (`tear_loose`), or the boss's death if the boss dies before.
 - **One weapon for all players:** the leading player's machine decides who has the weapon (`wants`, `give` in `carrier.gd`).
