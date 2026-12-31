@@ -30,6 +30,7 @@ There is one wind for rain, rags, chains and mist, and one fog for near and far 
 - **All rows of hard little blocks**, and no script moves any of the blocks: the shader works out where each block hangs, from the block's own numbers (metres down from the nail, how light, any number, how long the whole thing is, less than 0 for a thing on a wall).
 - **`Hangs`** collects what hangs somewhere (`strip`, `chain`, `noose`, `sheet`, `tape`), and `hang` makes one MultiMesh of everything, one for each patch of eight cells. Use the dice in `Hangs`, never `randf()`.
 - **What a theme has** is in `HANGS`, by the kind of wall. No red in there: blood is the strongest red there is.
+- **Cloth with light behind** (`VEIL` in the alpha of the colour): only such cloth lets light through, or rags would glow in the light of lamps behind the wall.
 - **Nothing is solid, and nothing throws a shadow** (a lamp would draw the lamp's shadows again and again). Nothing hangs lower than a head where the player or enemies walk.
 - **What hangs has to hang from something the player sees**: the nail is 14 cm in front of the wall, so `peg` puts an iron peg between wall and nail, and chains over a shaft hang from a beam of the tower (`lattice`). The suite `clings` follows every block back to the wall.
 - **Where nothing may hang**: on a side of a wall where something glows (`faces` in `dressing.gd`), on a crate or on a ceiling. What hangs on a wall is in the group `hangs`, and `on` says what hangs on which cell, so that `clings.gd` takes everything down with the wall.

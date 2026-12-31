@@ -55,6 +55,7 @@ Every fifth floor (`BOSS_EVERY`) has a boss with three phases: the ram, the hurl
 ## The ram
 
 - **What the ram does** (`ram.gd`) is a function called from `temper`, and how the ram looks meanwhile is `bearing` (hips and chest) and `uses_arm`.
+- **A circle of darkness** (`benights`, `NIGHT` in `ram.gd`, drawn by `sight.gd`; the user picked that from issue 86, and the ram is the first try): from the second phase on no lamp, torch or shot gets light through a ball around the ram, 5.5 m and then 8.5 m. The sheet before the eyes takes the light away, never all of the light, or nobody could read the blows. A lamp with less than no light would have made dark corners fully black. Another boss gets such a ball with a function `benights`.
 - **Gravestone, bell and heart**: the gravestone is a body part (`STONE`) that chips. The bell hides the head until the first change, and the heart (`bare_heart`) lies bare after the second.
 
 ## The hurler
