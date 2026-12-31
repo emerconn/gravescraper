@@ -26,7 +26,7 @@ There is one wind for rain, rags, chains and mist, and one fog for near and far 
 - **The wind is a set of numbers that all shaders share** (`wind`, `wind_pull`, `puff0` to `puff3`, `puffs` in `project.godot`), told by `_process` in `flutter.gd`.
 - **Strength**: the wind blows the way the rain slants, as hard as the weather in `city.gd` says, drops before the enemies come (`rush.hush`), and is weak under a ceiling.
 - **A gust** is a front that runs over the floor at 5 to 9 m/s, one every 34 metres, so the player sees the gust come (`gust` in `gusts.gdshaderinc`). The gust swells in a third of a second and dies down in two or three, and each gust has a separate strength, length and direction. Mist drifts with the same wind (`drift`).
-- **No steady beat**: `lull` in `flutter.gd` makes the wind stronger and weaker and the front faster and slower, over half a minute.
+- **No steady beat**: `lull` in `flutter.gd` makes the wind stronger and weaker and the front faster and slower, over about half a minute. `lull` goes by the metres that the gusts have run (`run`), because `clock` runs faster in a storm and under an Apache, and there the swells came every few seconds.
 - **The front must not run faster when the wind is strong**: the seconds since the front came by would change at once when the player walks out of the storm into a room, and all cloth would jump.
 - **The sound works out the same front** (`gust` in `sounds.gd`, with 34 metres, 0.13 and 0.14 written out once more, and `run`). A change to the front belongs there too.
 - **What a gust does to cloth** (`sway` in `LOOK`; the user, 2026-12-31: "too jerky", not real, not natural). Before, the gust was there within 1.7 metres, and the whole strip leaned at once: up to 18 cm from one frame to the next in calm air, now 5 cm at most. `sway` is a weight on a nail in a wind that swells and dies down, worked out exactly, so no script has to remember where the cloth was: the cloth comes late, swings past the resting place once or twice and calms down. Long and heavy things swing slowly, short and light things fast.
@@ -38,6 +38,7 @@ There is one wind for rain, rags, chains and mist, and one fog for near and far 
 ## What hangs in the wind
 
 - **All rows of hard little blocks**, and no script moves any of the blocks (but the cloth in doorways, below): the shader works out where each block hangs, from the block's own numbers (metres down from the nail, how light, any number, how long the whole thing is, less than 0 for a thing on a wall).
+- **The wind presses cloth against a wall, and never into the stone**: the nail on a wall is 14 cm out, so the loose end may go 10 cm behind the nail. The nail on a parapet is 1.5 cm out, and there the loose end stays in front of the nail: the third number of a block on a parapet is over 1 (`edge`). With 10 cm everywhere, half of all strips on parapets ended as stumps. So look at a parapet AND a wall after a change to `into`.
 - **`Hangs`** collects what hangs somewhere (`strip`, `chain`, `noose`, `sheet`, `tape`), and `hang` makes one MultiMesh of everything, one for each patch of eight cells. Use the dice in `Hangs`, never `randf()`.
 - **What a theme has** is in `HANGS`, by the kind of wall. No red in there: blood is the strongest red there is.
 - **Cloth with light behind** (`VEIL` in the alpha of the colour): only such cloth lets light through, and only from a lamp that stands low (`light`), or rags would glow in the light of lamps behind the wall.
@@ -48,7 +49,7 @@ There is one wind for rain, rags, chains and mist, and one fog for near and far 
 - **Where nothing may hang**: on a side of a wall where something glows (`faces` in `dressing.gd`), on a crate or on a ceiling. What hangs on a wall is in the group `hangs`, and `on` says what hangs on which cell, so that `clings.gd` takes everything down with the wall.
 - **What has come down** (`falls`): the same blocks once more, and the shader lays the blocks out on the floor (`going`), chains fast and cloth slowly. The newest `HEAPS` stay there.
 - **How big** (`custom_aabb` in `hang`): the engine only knows where the nails are, so `hang` says how big the whole thing can get.
-- **Who pushes strips and chains aside** (`bodies`, `BODIES`): the player and the nearest nine bodies. The list comes from the mist (`wakes`).
+- **Who pushes strips and chains aside** (`bodies`, `BODIES`): the player and the nearest nine bodies. The list comes from the mist (`wakes`). An empty place is 0 wide, and the shader stops there: before, every empty place pushed whatever hung low on floor 1 (the only floor at height 0) away from the middle of the world, and the strips on the parapets lay level and stiff.
 
 ## Rags and hair on zombies (`dress` in flutter.gd)
 

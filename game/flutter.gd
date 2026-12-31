@@ -31,7 +31,7 @@ global uniform vec4 puff3;
 global uniform vec4 puffs; // and how strongly each of the four pushes. Less than 0: sucks
 global uniform vec4 heart_at; // the light of the heartbeat (sight.gd), as in paint.gd
 global uniform vec4 heart_rings;
-uniform vec4 bodies[10]; // who pushes things aside: where, and how wide
+uniform vec4 bodies[10]; // who pushes things aside: where, and how wide: 0 for nobody
 uniform vec4 strips[112]; // the cloth in two doorways, 8 strips of 7 points each (drapes.gd): how far each point is from where the point hangs in still air, and how far the strip has twisted
 uniform float worn = 0.0; // 1: on a zombie, and no zombie pushes the zombie's own rags
 instance uniform vec3 dyed = vec3(1.0); // the zombie's own cloth
@@ -57,7 +57,7 @@ vec3 push(vec4 from, float strong, vec3 at) {
 	return off / max(far, 0.3) * strong * smoothstep(from.w, from.w * 0.3, far);
 }
 void vertex() {
-	// Each block's own numbers: metres from the nail down to the block, how light the thing is, any number, and how long the whole thing is (less than 0: against a wall).
+	// Each block's own numbers: metres from the nail down to the block, how light the thing is, any number (over 1: right on the stone of a parapet), and how long the whole thing is (less than 0: against a wall).
 	float from = INSTANCE_CUSTOM.x, light = INSTANCE_CUSTOM.y, whole = abs(INSTANCE_CUSTOM.w), wall = step(INSTANCE_CUSTOM.w, 0.0);
 	vec3 across = MODEL_MATRIX[0].xyz, up = MODEL_MATRIX[1].xyz, out_ = MODEL_MATRIX[2].xyz, nail = MODEL_MATRIX[3].xyz;
 	vec3 size = vec3(length(across), length(up), length(out_));
@@ -73,7 +73,7 @@ void vertex() {
 	vec2 rough = wind_pull.xy + pushed.xz - going.xz * 0.5 * worn; // hits the whole thing at once
 	vec2 leans = rough * light + wind_pull.zw; // how far to the side for each metre down
 	if (worn < 0.5 && !swings) {
-		for (int i = 0; i < 10; i++) {
+		for (int i = 0; i < 10 && bodies[i].w > 0.0; i++) {
 			vec3 off = nail - vec3(0.0, whole * 0.75, 0.0) - bodies[i].xyz;
 			float beside = length(off.xz);
 			leans += off.xz / max(beside, 0.05) * smoothstep(bodies[i].w, bodies[i].w * 0.3, beside) * step(abs(off.y), 1.4) * 1.5;
@@ -97,7 +97,7 @@ void vertex() {
 		hard = length(blows) * 0.35 + length(rough);
 		blows *= light;
 		vec2 to = (blows / (1.0 + 0.25 * length(blows)) + leans) * (0.55 + 0.9 * s / whole); // the nearer to level, the harder to lift
-		float into = dot(to, out_.xz) + 0.1 / whole; // a wall is in the way, and the cloth lies down against the wall softly
+		float into = dot(to, out_.xz) + 0.1 / whole * step(INSTANCE_CUSTOM.z, 1.0); // a wall is in the way, 10 cm behind the nail, and the cloth lies down against the wall softly
 		to += out_.xz * (sqrt(into * into + 0.02) - into) * 0.5 * wall;
 		ends[0] = at;
 		at += normalize(vec3(to.x, -1.0, to.y)) * (i < 3 ? from * SHARES[i] : size.y);
@@ -209,7 +209,7 @@ func _process(delta: float) -> void:
 		return
 	var me: Vector3 = arena.player.position
 	var indoors: float = arena.cover if arena.shell else 0.0
-	var lull := 0.85 + 0.25 * sin(clock * 0.11 + 2 * sin(clock * 0.043)) # so the gusts don't come in a steady beat
+	var lull := 0.85 + 0.25 * sin(run * 0.033 + 2 * sin(run * 0.013)) # so the gusts don't come in a steady beat
 	strong = lerpf(strong, arena.city.now.wind * lull * (1 - arena.rush.hush) * (1 - 0.75 * indoors), 1 - exp(-delta * 3)) # the wind drops before the enemies come, as the rain's wind does
 	var storm: Vector3 = arena.city.gust() * 0.17 # the wave of a KABOOM, and the wind that blows back
 	var to := Vector2(storm.x, storm.z)
@@ -443,12 +443,16 @@ class Hangs:
 		if dice.randf() > 0.42:
 			return
 		var aside := Vector3.UP.cross(way)
+		var first := all.size()
 		for k in dice.randi_range(1, 4):
 			var nail := at + aside * some(-0.9, 0.9) + (way * 1.3 + Vector3.UP * 1.12 if railing else way * 0.985 + Vector3.UP * (Arena.PARAPET_H - 0.01))
 			if theme.wall in ["container", "tank"] and dice.randf() < 0.6:
 				tape(nail, -way, some(0.5, 0.9), not railing)
 			else:
 				strip(nail, -way, some(0.1, 0.24), some(0.45, 0.95), SHROUD if theme.wall != "crypt" else HANGS.crypt[1][1], 1.0, not railing)
+		if not railing:
+			for b: Array in all.slice(first): # the nail is right on the stone, so the wind can't press the cloth any further in
+				b[2].b += 1
 
 	# On the outside of a railing over the player's head, and under the walkway: chains, or nooses on the gallows. Nothing hangs lower than a head.
 	func rail(at: Vector3, out: Vector3) -> void:
