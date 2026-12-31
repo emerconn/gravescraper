@@ -29,6 +29,7 @@ const TAGS := {
 	boot = HAND, # what crawls at your feet
 	lesson = HAND, # what the lesson wants (lessons.gd), as long as nothing else in reach says so
 	belt = NICE, # your axe is in there
+	wings = NICE, # on the player's back
 	arm = NICE, # a brute's arm, that the player could put on. Not in a fight: the player can't shoot meanwhile, and any blow stops the putting on
 	chain = NICE, # of the crane
 	worm = NICE, # a tunnel of the worm, down or up
@@ -49,6 +50,7 @@ const ARROWS := {
 	limb = NICE, # a brute's arm you could put on
 	staff = NICE, # a dead necromancer's
 	doll = NICE, # a dead summoner's
+	wings = NICE, # a dead gargoyle's
 	gather = NICE,
 	bell = NICE,
 	lock = NICE, # of the slab over the player
@@ -90,6 +92,8 @@ const TEACHES := {
 	"Keep V down to let go": [6, 6.0],
 	"Tear off an arm": [12, 8.0],
 	"Shake the mouse": [6, 5.0],
+	"Open the wings in the air": [10, 10.0],
+	"Beat the wings": [8, 5.0],
 	"Put this one on instead": [4, 4.0],
 	"SHOVE YOUR HAND IN": [4, 6.0],
 	"THE LIMBS GATHER": [6, 7.0],
@@ -266,6 +270,7 @@ func tag_coffin() -> Array: return line(me.suit.over.says()) if me.suit else []
 func tag_held() -> Array: return me.holds.said(true)
 func tag_holding() -> Array: return me.holds.said(false)
 func tag_belt() -> Array: return line(me.axe.waits()) if me.axe else []
+func tag_wings() -> Array: return [me.wings.says(), me.wings.more()] if me.wings.says() else []
 func tag_risk() -> Array: return line(me.flight.risk())
 func tag_over() -> Array: return line(me.edge.offers() if me.edge.offers() else me.sled.offers())
 func tag_kick() -> Array: return line(me.flight.tag())
@@ -358,6 +363,10 @@ func arrow_staff() -> Array: # until the player has had one
 func arrow_doll() -> Array:
 	var one: Node3D = me.grabs.closest(me.grabs.Doll.lying(me), 25.0, -1.0) if hud.learnt("doll") < 1 else null
 	return lies(["TAKE THE DOLL", one.global_position + Vector3.UP * 0.4, Color("ff8a70"), 2.3]) if one else []
+
+func arrow_wings() -> Array:
+	var one: Node3D = me.grabs.closest(me.grabs.Wings.lying(me), 30.0, -1.0) if hud.learnt("wings") < 1 else null
+	return lies(["TAKE THE WINGS", one.global_position + Vector3.UP * 0.5, Color("ff8a70"), 2.6]) if one else []
 
 func arrow_gather() -> Array:
 	return pointed(arena.rest.next_place(), Color("8aff7a")) if not arena.collapse else []

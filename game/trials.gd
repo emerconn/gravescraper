@@ -7,6 +7,7 @@ extends RefCounted
 
 const ALL := [
 	[84, "TODAY", "The hungry gun", "ammo;give rifle;give hungry;floor 2;wait 2;spawn walker 9", 0, "Kills feed the gun, and a full gun shoots through a crowd. R feeds the gun, best with a body before you. Wait 20 seconds and look at the eye. Is the hunger clear without a bar? Is the bite fair?"],
+	[84, "TODAY", "Wings of a dead gargoyle", "god;ammo;floor 1;sky clear;calm;go middle;wings on;spawn walker 6", 0, "Jump, and SPACE once more in the air. SPACE beats the wings, C folds. Fly over the edge and back, and open the wings in a fall. Heavy enough? Do the wings ever block the view?"],
 	[84, "TODAY", "Dead friends play on", "ammo;give rifle;floor 2;calm;spawn walker 7;wait 5;soul", 0, "You lie dead, and look out of an enemy's eyes. Right click holds an enemy fast, click claws, F takes your gun. Three saves by your body, and you climb out of a grave. Fun? Too hard?"],
 	[84, "TODAY", "The night train", "god;ammo;give rifle;train;go tracks", 0, "Stand across the tracks from the crowd. Red lamps, a bell, singing rails: ten seconds. Enemies stare into the light, then the train comes. Then stand on the tracks yourself. Enough warning?"],
 	[84, "TODAY", "THE COLLECTOR", "money 2000;ammo;give rifle;perk deep;floor 8;clear;wait 4;collector", 0, "Three knocks, and a tall figure comes up the old stairs. Bullets do nothing. Let the hand miss you at the edge, then push. Or kick, throw, or go up. Frightening? Too slow?"],

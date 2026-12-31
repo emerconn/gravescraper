@@ -19,15 +19,16 @@ class Engine_ extends Node3D:
 	var rigs := []
 	func pull(_i: int) -> void: pass
 
-const PARTS := { # the suite was the longest of all, so there are two
-	false: ["pairs"],
-	true: ["near_a_wall", "out_of_the_hands", "one_handed", "taking_hold", "by_the_throat", "whats_left", "which_target", "right_before_wall", "in_the_middle", "through_a_door"]}
+const PARTS := { # the suite was the longest of all, so there are three. With every new hold there are a hundred pairs more, so `hand` and `hand3` try half of the pairs each
+	"hand": ["pairs"],
+	"hand3": ["pairs"],
+	"hand2": ["near_a_wall", "out_of_the_hands", "one_handed", "taking_hold", "by_the_throat", "whats_left", "which_target", "right_before_wall", "in_the_middle", "through_a_door"]}
 func _initialize() -> void:
 	var a: Node3D = await new_game(true)
 	a.timer = INF
 	a.wave = 1
 	clear(a)
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else PARTS[OS.get_cmdline_user_args() == PackedStringArray(["hand2"])]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else PARTS[OS.get_cmdline_user_args()[0]]:
 		await call(part, a, a.player)
 		print("TIME ", part, " ", Time.get_ticks_msec() / 1000)
 	a.free()
@@ -251,6 +252,7 @@ func pairs(a, p) -> void:
 		bad = func() -> void: p.holds.take("bad", Holder.new()),
 		sawing = func() -> void: p.holds.take("sawing", Holder.new()),
 		handless = func() -> void: p.holds.take("handless", Holder.new()),
+		strap = func() -> void: p.holds.take("strap", Holder.new()),
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of the holds is tried")
@@ -260,7 +262,8 @@ func pairs(a, p) -> void:
 	var both := 0
 	var beaten := 0
 	var waited := 0
-	for first: String in starts:
+	var half := int("hand3" in OS.get_cmdline_user_args())
+	for first: String in starts.keys().filter(func(k: String) -> bool: return starts.keys().find(k) % 2 == half):
 		for second: String in starts:
 			if first == second or first in ["floored", "staggered"] and second in ["floored", "staggered"] or first in arm and second in arm: # another KABOOM
 				continue
@@ -300,7 +303,7 @@ func pairs(a, p) -> void:
 				p.stab.finish()
 			clear(a)
 			p.flight.ends()
-			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "wrist", "slope", "ankle", "claw", "bad", "sawing", "handless", "gullet", "bench", "airborne", "sled", "lug", "load", "rodeo", "hose"] + arm:
+			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "wrist", "slope", "ankle", "claw", "bad", "sawing", "handless", "strap", "gullet", "bench", "airborne", "sled", "lug", "load", "rodeo", "hose"] + arm:
 				p.holds.drop(id)
 			if p.axe: # the axe would come back out of the player's belt
 				p.holds.drop("axe")

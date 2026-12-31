@@ -160,6 +160,9 @@ func _ready() -> void:
 		m.mesh = Leech.meshes[n]
 		all.add_child(m)
 	leech.position = Vector3.ZERO
+	var wings := Player.Wings.Look.new()
+	wings.process_mode = PROCESS_MODE_DISABLED
+	all.add_child(wings)
 	var doll := Rites.Doll.Look.new()
 	doll.process_mode = PROCESS_MODE_DISABLED
 	all.add_child(doll)

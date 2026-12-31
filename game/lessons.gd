@@ -47,6 +47,7 @@ const ALL := [
 	["THE EDGE", "Back up", "[SPACE] Pull yourself up", "With a crowd up there, press once more and swing over all heads.", ["climb", "swung"], "god;floor 1;calm;edge", 0, false],
 	["THE EDGE", "Brake", "[WASD] W: brake at the wall while you fall", "The wall takes your gloves, and gives your life back.", ["brake"], "god;floor 10;calm;edge;fall", 0, true],
 	["THE EDGE", "In through a window", "[WASD] W: brake beside a window", "And you are back in the tower, some floors down.", ["window"], "god;floor 10;calm;edge;fall", 0, true],
+	["THE EDGE", "Wings", "[SPACE] Open the wings in the air", "SPACE beats the wings, C folds the wings. Dead skin doesn't last.", ["glided"], "god;floor 1;calm;wait 1;go middle;wings on", 0, true],
 	["THE EDGE", "Not today", "[V] Kick, F: hold on, CLICK: shoot", "The dead drag you to the edge when you lie there. Get free before the edge.", ["freed"], "floor 10;calm;wait 1;go middle;spawn walker 3;wait 4;die", 0, true],
 	["THE EDGE", "The last ride", "[F] Ride the warhead down", "Nobody comes back from that ride, but the floor is won.", ["rodeo"], "god;floor 2;calm;wait 5;rodeo", 0, true],
 	["THE FLOOR", "Get well", "[WASD] Walk over the medkit", "One on every floor, for the moment when the heart turns black.", ["medkit"], "god;floor 1;calm;health -70;go medkit", 0, false],

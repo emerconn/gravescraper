@@ -30,6 +30,7 @@ go <place> [number] puts you in front of the nearest door, tracks, window, wall,
 arrive              how a run begins: a helicopter fetches you from the grave. From the menu the helicopter comes when you climb out
 back [number]       a floor you've been on, just as you left that floor, in the dark. The floor below if you don't say
 tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
+wings [on]          a dead gargoyle's wings in front of you, or on your back at once
 doll                the summoner's doll in front of you, and some enemies to give the doll a face
 hand [bad|off|back] a bite makes your left hand go bad. off: the hand is sawn off, and crawls. back: medicine
 raise               three friendly zombies, as with the necromancer's staff
@@ -83,7 +84,7 @@ haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a fri
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const HARMLESS := ["help", "tree", "lobby", "arrive", "sound", "fps", "dots", "vsync", "pause", "report", "crash", "try", "wait", "address", "haunt", "see", "boxes"] # a climb with one of the other commands brings no coffin nails (nails.gd)
-const COMMANDS := ["god", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "show", "show", "show", "things", "rodeo", "colossus", "hand", "hose", "bowels", "starve"]
+const COMMANDS := ["god", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "show", "show", "show", "things", "rodeo", "colossus", "hand", "hose", "bowels", "starve", "wings"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
 const SPOTS := ["door", "tracks", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit", "stage"] # and everything else that `go` finds
@@ -268,6 +269,7 @@ func run(line: String) -> String:
 		"carry": return do_carry(arg)
 		"spawn": return do_spawn(arg, number)
 		"doll": return do_doll()
+		"wings": return do_wings(arg)
 		"hand": return do_hand(arg)
 		"raise": return do_raise()
 		"arm": return do_arm(arg)
@@ -516,6 +518,14 @@ func do_arm(arg: String) -> String:
 		return "The necromancer's hand and staff, in front of you. F takes the staff, V raises three friendly zombies"
 	arena.Graft.out_of_nothing(arena, id, before_you() + Vector3.UP * 0.6)
 	return "An arm, in front of you. F takes the arm"
+
+func do_wings(arg: String) -> String:
+	var p = arena.player
+	var b: Node3D = p.Wings.lies(arena, Transform3D(p.basis, before_you() + Vector3.UP * 0.8), Vector3.UP)
+	if arg == "on":
+		p.wings.takes(b)
+		return "Wings on your back. Jump, and SPACE once more in the air"
+	return "Wings, in front of you. F puts the wings on. Jump, and SPACE once more in the air"
 
 func do_doll() -> String:
 	arena.player.grabs.Doll.lies(arena, 3, before_you() + Vector3.UP * 0.8, Vector3.UP)

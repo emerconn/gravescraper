@@ -426,6 +426,8 @@ func moves(speed: Vector3, wants: Vector3, delta: float) -> Vector3:
 	match how:
 		"lifted": return hang(speed, wants, delta)
 		"flies": return fly(wants, delta)
+	if me.wings.open:
+		return me.wings.moves(speed, wants, delta)
 	var out := not over_roof(me.position)
 	var flat := speed * FLAT
 	if arena.over: # only the player's body is left
@@ -524,7 +526,12 @@ func after(delta: float) -> void:
 				fell = -speed.y
 				if me.is_on_ceiling():
 					bumps()
-				if not over_roof(me.position) and not catches(false) and me.position.y < level.position.y - (3.0 if not arena.rig else 6.5):
+				if me.wings.open: # nothing falls. At the stone under the edge the hand takes the edge
+					if me.wings.sinks_away():
+						goes_down()
+					elif not over_roof(me.position) and me.position.y < level.position.y - 0.3 and me.is_on_wall():
+						catches(false)
+				elif not over_roof(me.position) and not catches(false) and me.position.y < level.position.y - (3.0 if not arena.rig else 6.5):
 					goes_down()
 				elif t > 6: # wherever that is, you can't stay there
 					put_back()

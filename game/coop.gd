@@ -1042,6 +1042,7 @@ func hear(from: int, what: String, v: Array) -> void:
 				pals[v[0]].feud.shot(clampi(v[1], 0, 100000))
 		"staff": takes_away("staffs", v)
 		"doll": takes_away("dolls", v)
+		"wings": takes_away("lost_wings", v)
 		"lies": arena.Graft.lies_too(arena, v) # and this arm has just come off a zombie, or off the friend
 		"heard": hear_heard(v)
 		"slam": hear_slam(v)

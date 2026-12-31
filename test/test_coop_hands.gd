@@ -1360,3 +1360,46 @@ func hands() -> void:
 		check(await until(func() -> bool: return arm.call() == 6 and crawls.call().is_empty(), 4), "medicine: the hand is on the arm again, with a seam")
 	await all_at("healed")
 	await same("after the hand")
+
+# ONE takes a dead gargoyle's wings and flies. TWO sees the wings on the back of ONE, folded and open, and ONE in the air.
+func winged() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	await empty_floor()
+	var p = a.player
+	p.god = true
+	p.position = Vector3(18 + who * 3, 0, 18)
+	p.rotation.y = 0
+	var Wings := preload("res://game/wings.gd")
+	var mate := func(): return a.coop.mates.values()[0]
+	await all_at("begin")
+	var b = Wings.lies(a, Transform3D(Basis(), Vector3(18, 0.6, 16.4)), Vector3.ZERO, 7)
+	await wait(0.6)
+	await all_at("there")
+	if who == 0:
+		p.wings.takes(b)
+		await wait(2.0)
+		check(p.wings.worn() and p.wings.donning < 0, "ONE has the wings on")
+		await all_at("worn")
+		await all_at("seen worn")
+		p.velocity.y = 6.0
+		p.position.y += 0.3
+		await wait(0.25)
+		p.wings.opens()
+		for k in 6:
+			await wait(0.5)
+			p.wings.beats()
+		await all_at("up")
+		await all_at("seen up")
+		p.wings.folds()
+	else:
+		await all_at("worn")
+		var pair := func(): return mate.call().loose.get(mate.call().LOOSE.find("wings"))
+		check(await until(func() -> bool: return pair.call() != null and pair.call().visible and pair.call().global_position.distance_to(mate.call().global_position + Vector3.UP * 1.3) < 0.6, 3), "TWO sees the wings on the back of ONE")
+		check(get_nodes_in_group("lost_wings").is_empty(), "and no wings on the floor any more")
+		await all_at("seen worn")
+		check(await until(func() -> bool: return mate.call().global_position.y > 1.5 and pair.call().get_meta("spread", 0.0) > 0.9, 6), "and sees ONE fly with open wings (%.1f m)" % mate.call().global_position.y)
+		await all_at("up")
+		await all_at("seen up")
+	await wait(3.0)
+	await same("after the flight")

@@ -650,7 +650,12 @@ func limp(joined := true) -> void:
 	body.transform = Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
 
 func die() -> void:
-	for wing in wings: # the wings come off and tumble down
+	if wings and crust <= 0 and position.y > ground - 2: # a pair that the player can put on (wings.gd)
+		arena.Player.Wings.lies(arena, Transform3D(pieces[0].mesh.global_basis, pieces[0].mesh.global_position + Vector3.UP * 0.3), velocity * 0.4 + Vector3.UP * 2.5, tag)
+		for wing in wings:
+			wing[0].queue_free()
+		wings.clear()
+	for wing in wings: # of stone: the wings come off and tumble down
 		for k: int in [1, 3]:
 			arena.toss(wing[k], velocity * 0.4 + random_direction() * 3 + Vector3.UP * 2.5, "spall")
 		wing[0].queue_free()

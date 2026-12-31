@@ -8,7 +8,7 @@ const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
 const Fire := preload("res://game/fire.gd")
-const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower", "staff", "doll", "doll face", "thing", "hat", "nozzle"] # what hands can be doing off a gun, and hold: what crawls out of the mystery box (reach.gd) and clings is in the list, too, and the axe, the brute's arm and the staff. After the last of the list come the cans, and guns out of the box
+const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower", "staff", "doll", "doll face", "thing", "hat", "nozzle", "wings"] # what hands can be doing off a gun, and hold: what crawls out of the mystery box (reach.gd) and clings is in the list, too, and the axe, the brute's arm and the staff. After the last of the list come the cans, and guns out of the box
 const Limbs := preload("res://game/limbs.gd")
 const Shade := preload("res://game/shade.gd")
 const Kit := preload("res://game/kit.gd")
@@ -20,6 +20,7 @@ const Club := preload("res://game/club.gd")
 const Lying := preload("res://game/loose.gd")
 const Staff := preload("res://game/staff.gd")
 const Rot := preload("res://game/rot.gd")
+const Wings := preload("res://game/wings.gd")
 const Doll := preload("res://game/doll.gd")
 const Rodeo := preload("res://game/rodeo.gd")
 const Reach := preload("res://game/reach.gd")
@@ -222,6 +223,8 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 			all.append([LOOSE.find(held_prop[0]), held_prop[1], held_prop[2]])
 	if p.holds.has("rodeo") and p.holds.on.rodeo.hat.visible:
 		all.append([LOOSE.find("hat"), 0, p.holds.on.rodeo.hat])
+	if is_instance_valid(p.wings.look) and p.wings.look.visible:
+		all.append([LOOSE.find("wings"), p.wings.byte(), p.wings.look])
 	if is_instance_valid(p.reach.prop) and p.reach.prop.visible:
 		all.append([out_of_the_box(p.reach.got), 0, p.reach.prop])
 	out.append(all.size())
@@ -553,6 +556,8 @@ func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 		if which == LOOSE.find("staff") and prop.get_meta("code", -1) != b[0]:
 			prop.wears(b[0])
 			prop.set_meta("code", b[0])
+		if which == LOOSE.find("wings"):
+			Wings.shows(prop, b[0], get_process_delta_time())
 		if which == LOOSE.find("doll"):
 			prop.wears(b[0])
 		elif which == LOOSE.find("doll face") and loose.has(which - 1): # two bytes for one thing
@@ -595,6 +600,9 @@ static func loose_one(which: int, by: Node3D) -> Node3D:
 	elif LOOSE[which] == "staff" if which < LOOSE.size() else false:
 		root.free()
 		root = Staff.Look.new(0)
+	elif LOOSE[which] == "wings" if which < LOOSE.size() else false:
+		root.free()
+		root = Wings.Look.new()
 	elif LOOSE[which] == "doll" if which < LOOSE.size() else false:
 		root.free()
 		root = Doll.Look.new()

@@ -16,6 +16,7 @@ const Reach := preload("res://game/reach.gd")
 const Axe := preload("res://game/axe.gd")
 const Wrist := preload("res://game/wrist.gd")
 const Staff := preload("res://game/staff.gd")
+const Wings := preload("res://game/wings.gd")
 const Doll := preload("res://game/doll.gd")
 const Ride := preload("res://game/ride.gd")
 const Rodeo := preload("res://game/rodeo.gd")
@@ -33,6 +34,7 @@ const ALL := {
 	gift = {}, # held out to you by a hand in a grave (rest.gd)
 	staff = {near = 2.1, ahead = 0.6, early = 0.25}, # a dead necromancer's, with the necromancer's hand on the staff (staff.gd)
 	doll = {near = 2.1, ahead = 0.6, early = 0.25}, # a dead summoner's (doll.gd)
+	wings = {near = 2.3, ahead = 0.55, early = 0.25}, # a dead gargoyle's (wings.gd)
 	ride = {early = 0.4}, # a brute that shows the player the back (ride.gd)
 	arm = {near = 2.1, ahead = 0.65, early = 0.25}, # a brute's arm that the player shot off, to put on (graft.gd)
 	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # an enemy's (throat.gd), and how near if there's a shut door between the player and the enemy, because the enemy can't come any nearer
@@ -286,6 +288,10 @@ func take_staff(b: Node3D) -> void: Staff.takes(me, b)
 func find_doll() -> Variant: return Doll.finds(me, ALL.doll.near, ALL.doll.ahead)
 func says_doll(_b: Node3D) -> String: return "[F] Take the doll"
 func take_doll(b: Node3D) -> void: Doll.takes(me, b)
+
+func find_wings() -> Variant: return closest(Wings.lying(me), ALL.wings.near, ALL.wings.ahead) if me.fall.armed() and me.holds.free_for("strap") else null
+func says_wings(_b: Node3D) -> String: return "[F] Put the wings on"
+func take_wings(b: Node3D) -> void: me.wings.takes(b)
 
 func find_ride() -> Variant: return Ride.finds(me)
 func says_ride(_e: Node3D) -> String: return "[F] Climb onto the brute's back" if arena.hud.learnt("ride") < 6 else ""

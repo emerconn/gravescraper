@@ -34,6 +34,7 @@ const Bulk := preload("res://game/bulk.gd")
 const MEETS := Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT # what stops you
 const Graft := preload("res://game/graft.gd")
 const Rot := preload("res://game/rot.gd")
+const Wings := preload("res://game/wings.gd")
 const Loadout := preload("res://game/loadout.gd")
 const Shots := preload("res://game/shots.gd")
 const Glutton := preload("res://game/glutton.gd")
@@ -195,6 +196,7 @@ var blows := Blows.new(self) # hitting by hand, with the gun or the scythe
 var ledge := Ledge.new(self) # leaning out over the edge
 var axe: RefCounted # that the player pulled out of an enemy (axe.gd), in the hand or in the belt
 var graft := Graft.new(self) # a dead enemy's arm, on the player's arm
+var wings := Wings.new(self) # a dead gargoyle's, on the player's back
 var rot := Rot.new(self) # what a bite has done to the player's left hand
 
 # A weight on a spring: the weight lags, overshoots a little and settles.
@@ -311,6 +313,7 @@ func _physics_process(delta: float) -> void:
 	fall.step(delta)
 	reach.step(delta)
 	flight.step(delta)
+	wings.step(delta)
 	last.step(delta)
 	knacks.step(delta)
 	if arena.soul.rides(): # the player walks on as an enemy, and only the body lies here
@@ -487,6 +490,7 @@ func _process(delta: float) -> void:
 	graft.flow(delta)
 	limbs.show_at(position + behind, t)
 	rot.draws()
+	wings.show_at(position + behind, delta)
 	reach.show_held()
 	if lens:
 		var way := camera.global_basis.inverse() * aim_way()
@@ -1077,7 +1081,7 @@ func move_grip(delta: float) -> void:
 	gun.position.y -= smoothstep(0, 1, stowed) * 0.7
 	stab.step(delta)
 	kit.step(delta)
-	if not stab.how and not kit.how and not holds.has("bench") and not holds.has("load") and not holds.has("rodeo") and not holds.has("hose") and not rot.sawing:
+	if not stab.how and not kit.how and not holds.has("bench") and not holds.has("load") and not holds.has("rodeo") and not holds.has("hose") and not rot.sawing and not holds.has("strap"):
 		stab.hold_on(delta)
 
 # Does something in so many seconds, unless another game has begun by then. A timer of the tree outlives the game, and what a helper of the player's (a blow, the
@@ -1148,6 +1152,7 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	shots.trophies = 0
 	health = maxi(health - damage, 0)
 	rot.bitten()
+	wings.hit()
 	arena.Epitaph.hurts(arena, from)
 	knacks.struck(from)
 	var side := to_local(from)
