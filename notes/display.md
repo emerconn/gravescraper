@@ -69,3 +69,5 @@ The display happens to the player and isn't an interface (the user: "way more fu
 
 - **Three fonts** (`letters.gd`): `heavy` for what's scratched, `plain` for what the player has to read, `signs` for every `Label3D`, without being asked. Never use another font.
 - **All letters are capitals.** Small letters are the capitals cut a second time, a little lower.
+
+`--fight=light_ring,hurt_reload` checks the low sound moving with the light at `Sight.FAST`. Only an audible heartbeat under 36 health starts a wave. The world filter follows `sunk` and clears on healing.

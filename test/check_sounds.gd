@@ -1679,6 +1679,36 @@ func encounter(a, which: String) -> bool:
 					s.tears_off(d, d.along)
 					await frames(86)
 					assert("hinge_snaps" in a.heard)
+		"blood_rain":
+			var storm = a.RedRain.new()
+			storm.arena = a
+			storm.from = p.position + Vector3.UP * 2 - p.basis.z * 4
+			a.game.add_child(storm)
+			await frames(48)
+			assert("blood_spout" in a.heard and "blood_skin" not in a.heard)
+			await frames(170)
+			assert("blood_skin" in a.heard and "blood_downpour" in a.heard)
+			p.click = 0.08
+			await frames(622)
+			assert(not is_instance_valid(storm) and not has_group("playing_blood_downpour"))
+		"light_ring":
+			var ears := AudioServer.get_bus_effect(1, 1) as AudioEffectLowPassFilter
+			p.health = 38
+			await frames(112)
+			assert("artery_wave" not in a.heard)
+			p.health = 10
+			await frames(98)
+			assert(a.sight.sunk > 0.95 and ears.cutoff_hz < 1510)
+			for i in 3:
+				await frames(62)
+				assert("artery_wave" in a.heard and abs(a.heard.artery_wave - a.heard.heart) < 20)
+			p.click = 0.08
+			await frames(64)
+			p.health = p.max_health
+			await frames(115)
+			assert(not has_group("playing_artery_wave") and ears.cutoff_hz >= 19990)
+			p.click = 0.08
+			await frames(57)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

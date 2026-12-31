@@ -65,6 +65,7 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3.ONE * -5000, Vector3.ONE * 10000)
 	multimesh = drops
+	arena.play("blood_spout", from)
 
 # How hard the blood rains, 0-1.
 func amount() -> float:
@@ -102,6 +103,7 @@ func _physics_process(delta: float) -> void:
 			arena.pools.paint(at, randf_range(0.14, 0.6), randf_range(0.7, 1.0), randf(), randf_range(0.4, 0.8))
 			arena.pools.quiet = 0.0
 			if k < 2:
+				arena.sounds.downpour(at, hard)
 				var b = arena.burst(at + Vector3.UP * 0.04, RED, 5, 0.04)
 				b.slowest = 0.8
 				b.fastest = 2.6
@@ -109,5 +111,6 @@ func _physics_process(delta: float) -> void:
 	drip -= delta * hard * (1 - arena.cover)
 	if drip < 0 and not lid.has_point(Vector2(you.x, you.z)):
 		drip = randf_range(0.12, 0.4)
+		arena.play("blood_skin", null, randf_range(0.77, 1.21), linear_to_db(maxf(0.01, hard * (1 - arena.cover))))
 		arena.player.limbs.splashed(arena.player.position + Vector3.UP, 0.5)
 		arena.hud.eyes.land(Vector2(randf() * arena.hud.eyes.wide, randf()), randf_range(0.006, 0.02), randf_range(0.5, 0.9))

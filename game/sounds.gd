@@ -20,6 +20,7 @@ var rain := AudioStreamPlayer.new()
 var tension: AudioStreamPlayer # the tower under load
 var breath := 0.0 # seconds until the next breath behind the player
 var pursuer: Enemy # whose breath is heard next
+var next_splash := 0
 var drip_time := 1.2
 var far_time := 3.8 # until the next sound from the city
 
@@ -537,6 +538,26 @@ func tower(delta: float) -> void:
 	mix.set_sync_stream_volume(1, linear_to_db(maxf(0.0001, 0.62 * smoothstep(0.19, 0.83, danger))))
 	mix.set_sync_stream_volume(2, linear_to_db(maxf(0.0001, 0.77 * smoothstep(0.56, 1, danger))))
 
+# Only the larger drops that the floor actually receives. Skip distant
+# splashes and keep the patter sparse even under the heaviest rain.
+func downpour(at: Vector3, amount: float) -> void:
+	var now := Time.get_ticks_msec()
+	if now < next_splash or amount < 0.04 or arena.player.position.distance_squared_to(at) > 64:
+		return
+	next_splash = now + int(randf_range(68, 184) / amount)
+	play("blood_downpour", at, randf_range(0.64, 1.23), linear_to_db(amount) + randf_range(-3.5, 1.5))
+
+# A low front rolls away from the ribs with the ring of pale light.
+func pulse() -> void:
+	var sunk := arena.sight.sunk
+	if sunk <= 0.02 or arena.player.health >= 36 or arena.over:
+		return
+	var at := arena.player.position + Vector3.UP
+	var ring := play("artery_wave", at, 1, linear_to_db(sunk))
+	if ring:
+		var way := -arena.player.basis.z
+		ring.create_tween().tween_property(ring, "global_position", at + way * Arena.Sight.FAST, 1.0)
+
 func listen(delta: float) -> void:
 	if arena.over and arena.collapse and arena.collapse.how == "out" and is_instance_valid(arena.collapse.wayout) and arena.collapse.wayout.quiet:
 		return
@@ -569,6 +590,7 @@ func listen(delta: float) -> void:
 	tower(delta)
 	if arena.danger.beat > before: # the player hears the beat, so the player sees the beat
 		arena.hud.pulse = 1
+		pulse()
 	var returning := arena.city.kaboom.returns()
 	var hush_db := 0.0 if arena.city.kaboom.since < City.Kaboom.LEAVES else arena.danger.hush_db * (1 - returning) + arena.rush.hush * 26
 	hush_db += 24 * arena.city.topple.veil
@@ -615,6 +637,7 @@ func drain(injury := 0.0) -> void:
 	if not arena.over and fall.stunned > 0:
 		var up := smoothstep(fall.FOURS[0], fall.TIMES.down.over, fall.t) if fall.how == "down" else 1.0
 		muffled = lerpf(muffled, minf(muffled, injury * 0.75), up)
+	muffled = maxf(muffled, arena.sight.sunk * 0.89)
 	if is_instance_valid(arena.player.leech) and arena.player.leech.on:
 		muffled = maxf(muffled, 0.91 * smoothstep(0.54, 0.66, arena.player.leech.bite))
 	var k = arena.city.kaboom

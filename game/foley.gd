@@ -3819,3 +3819,22 @@ static func fixtures(r: Dictionary) -> void:
 		ticks(0.054, 0.44, 0.86, 832, 19), blow(0.283, 0.18, 0.78, 2020, 166)]), 0.37)
 	r.frame_bang = mix([blow(0, 0.33, 1.76, 3920, 72), blow(0.033, 0.19, 1, 2810, 115), ring(0.021, 0.23, 0.62, 271),
 		steel(0.057, 0.51, 1419), blow(0.129, 0.14, 0.61, 2321, 151)]).merged({rate = 22050, drive = 1.85, loud = 0.93})
+
+static func thick_drops() -> Dictionary:
+	var drops := [{n = [[0, 0.46, 0.43, 1350, 2860, 612, 0.046, 5.7]]}]
+	for i in 19:
+		var at := randf_range(0.0, 0.38)
+		var hz := randf_range(317, 1450)
+		var gain := randf_range(0.2, 0.94)
+		drops.append({n = [[at, 0.084, gain, hz * 3.9, hz * 0.63, hz * 0.32, 0.003, 66.0]],
+			t = [[at + 0.002, 0.042, gain * 0.48, hz * 0.58, hz * 1.94, 0.002, 117.0]]})
+	return mix(drops).merged({rate = 16000, drive = 1.66, loud = 0.89})
+
+static func red_weather(r: Dictionary) -> void:
+	r.blood_spout = take("gurgle", mix([blow(0, 0.32, 1.63, 2850, 62), sweep(0, 0.72, 1.37, 171, 1670, 0.24), sweep(0.13, 0.71, 1.1, 830, 3180, 0.46),
+		ticks(0.015, 0.64, 0.74, 742, 24), blow(0.26, 0.21, 1.24, 2530, 103), blow(0.47, 0.27, 0.94, 2110, 81)]), 0.41)
+	r.blood_downpour = [thick_drops(), thick_drops(), thick_drops(), thick_drops()]
+	r.blood_skin = mix([sweep(0, 0.12, 0.91, 3921, 523, 0.092), {t = [[0.005, 0.084, 0.46, 284, 1230, 0.004, 44]]}, {n = [[0.018, 0.069, 0.7, 5570, 1510, 633, 0.002, 56]]},
+		sweep(0.053, 0.126, 0.62, 2440, 356, 0.09), {t = [[0.083, 0.058, 0.37, 530, 1624, 0.004, 61]]}, ticks(0.014, 0.104, 0.28, 1216, 7)]).merged({rate = 22050, drive = 1.85, loud = 0.93})
+	r.artery_wave = mix([blow(0, 0.231, 1.25, 434, 55), sweep(0.017, 0.33, 0.77, 128, 451, 0.24), sweep(0.075, 0.69, 0.67, 473, 118, 0.21),
+		{t = [[0.012, 0.43, 0.42, 179, 76, 0.025, 7]]}, {t = [[0.12, 0.52, 0.36, 104, 58, 0.051, 6]]}]).merged({rate = 22050, drive = 1.5, loud = 0.93})

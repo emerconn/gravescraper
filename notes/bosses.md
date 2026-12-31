@@ -85,3 +85,5 @@ Every fifth floor (`BOSS_EVERY`) has a boss with three phases: the ram, the hurl
 - **Holes** (`hole` in `wreck.gd`) are real: the cell is gone from `map`, the grid and the floor, and there's a fence around the hole. `can_tear` keeps holes away from people, shops, graves, the stairs and other holes, so nobody is ever cut off.
 - **Blood rains when a boss dies** (`redrain.gd`, issue #39): a fountain out of the boss, and then for some ten seconds all of the blood comes down on the whole floor, on the player's eyes and clothes too. The drops are streaks around the player's eyes, like the city's rain. Under a ceiling there's no rain.
 - **Rain on the floor**: each drop is painted into the floor's picture (`paint` in `pools.gd`), but not written down, or the drops would push out the blood of the fight.
+
+Blood rain sounds at the fountain, selected visible splashes and drops on the player. The same roof checks keep the player dry in `redrain.gd`.
