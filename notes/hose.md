@@ -42,3 +42,5 @@ The suites are `hose` (`test_loose.gd`) and, with a friend, `loose` (`test_coop_
 - One message, `hose`: `take` and `drop`. Where the nozzle points and whether the valve is open comes with the friend's hands (`nozzle` in `LOOSE`, `mate.gd`).
 - **Only the machine of the player with the nozzle** pushes enemies. A hose without hands belongs to the machine that leads.
 - **A friend who comes in the middle** gets `list` with the `state`.
+
+`hydrant` records opening, spraying a walker, current and letting go. Pressure reaches the brass after the box thumps. Only the nozzle roar loops. Water hits are short and spaced across the whole crowd.

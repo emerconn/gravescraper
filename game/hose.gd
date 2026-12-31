@@ -221,7 +221,7 @@ func breaks(r: Reel) -> void:
 			bits.spread = 60
 			bits.fastest = 4.5
 			bits.life = 0.9)
-	arena.play("shatter", r.at, 1.15)
+	arena.play("reel_glass", r.at)
 	Arena.rid(r.pane)
 	Arena.rid(r.coil)
 	r.line = line_of()
@@ -279,7 +279,7 @@ func falls(r: Reel) -> void:
 	var drop := r.box.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	drop.tween_property(r.box, "global_position", Vector3(r.at.x, down, r.at.z) + r.out * 0.35, 0.45)
 	drop.tween_property(r.box, "rotation:x", -PI / 2, 0.45)
-	drop.chain().tween_callback(func() -> void: arena.play("clack", r.at, 0.6, 4))
+	drop.chain().tween_callback(func() -> void: arena.play("box_fall", r.at))
 	r.at = Vector3(r.at.x, down + 0.35, r.at.z) + r.out * 0.35
 	arena.burst(r.at + Vector3.UP * 0.8, Color("9fcde6"), 24, 0.04)
 
@@ -304,6 +304,8 @@ func holds(r: Reel, delta: float) -> void:
 		r.open = r.whips > 0 and not r.fell
 		if r.whips > 0:
 			r.whips -= delta
+			if sin(clock * 21.0) < 0 and sin((clock - delta) * 21.0) >= 0:
+				arena.play("brass_whip", r.end.origin, randf_range(0.83, 1.18))
 			var turn := Vector3(sin(clock * 17.0) * 2.2, cos(clock * 13.0) * 2.8, 0) * delta * 5.0
 			r.end.basis = (r.end.basis * Basis.from_euler(turn)).orthonormalized()
 			r.end.origin += (r.end.basis.z * 3.4 + Vector3.UP * sin(clock * 21.0) * 2.4) * delta
@@ -389,7 +391,7 @@ func runs(r: Reel, delta: float) -> void:
 		var before := r.long
 		r.long = minf(minf(needs, r.long + 9.0 * delta), LONG)
 		if floori(r.long * 2.0) > floori(before * 2.0):
-			arena.play("cloth_grab", r.at, 0.7, -6)
+			arena.play("drag_canvas", r.at, randf_range(0.87, 1.18))
 	r.tight = maxf(sum / LONG - 1.0, 0.0) if r.long >= LONG else 0.0
 
 func _process(_delta: float) -> void:
@@ -422,12 +424,19 @@ func flows(r: Reel, delta: float) -> void:
 	if r.press <= 0:
 		if before > 0:
 			quiet(r)
-			arena.play("steam_line", mouth_of(r.end), 1.4, -6)
+			arena.play("valve_shut", mouth_of(r.end))
 		return
 	if before <= 0:
-		arena.play("rush_entry", r.at, 1.3, -4)
+		arena.play("valve_start", r.at)
+	var mouth := mouth_of(r.end)
+	if before < 0.28 and r.press >= 0.28:
+		arena.play("hose_kick", mouth)
 	if not is_instance_valid(r.rush):
-		r.rush = arena.sounds.play_on("rain", null, 1.7, 14)
+		r.rush = arena.sounds.play_on("nozzle_roar", mouth)
+	if is_instance_valid(r.rush):
+		r.rush.global_position = mouth
+		r.rush.pitch_scale = 0.72 + 0.28 * r.press
+		r.rush.volume_db = Arena.Sfx.LEVELS.nozzle_roar - 26.0 * (1.0 - r.press)
 	var mine: bool = arena.player.nozzle.reel == r or r.who == null and arena.blaze.leads()
 	aims(r)
 	lands(r, delta)
@@ -455,7 +464,10 @@ func aims(r: Reel) -> void:
 			break
 	if Engine.get_physics_frames() % 6 == 0:
 		for k in range(0, r.arc.size() - 1, 3): # panes break under so much water
+			var pane: int = arena.heard.get("pane", -1)
 			arena.pierce(r.arc[k], r.arc[mini(k + 3, r.arc.size() - 1)])
+			if arena.heard.get("pane", -1) != pane:
+				arena.play("wet_pane", r.arc[k])
 
 # Where the water ends: puddles, washed stone, wet ashes. On every machine.
 func lands(r: Reel, delta: float) -> void:
@@ -465,6 +477,8 @@ func lands(r: Reel, delta: float) -> void:
 	r.splash = 0.07
 	var at: Vector3 = r.hit.position
 	var n: Vector3 = r.hit.normal
+	if Time.get_ticks_msec() - arena.heard.get("wet_wall", -500) > 105:
+		arena.play("wet_wall", at, randf_range(0.83, 1.21), (r.press - 1.0) * 15)
 	arena.only_here(func() -> void:
 		var spray = arena.burst(at + n * 0.05, Color("9fcde6"), 24, 0.03)
 		spray.shine = 0.6 # drawn out into streaks (bits.gd)
@@ -556,6 +570,8 @@ func strikes(e: Node3D, way: Vector3, much: float) -> void:
 	if s[2] > 0:
 		return
 	s[2] = PUSHES.every
+	if Time.get_ticks_msec() - arena.heard.get("wet_hide", -500) > 85:
+		arena.play("wet_hide", e.position + Vector3.UP, randf_range(0.87, 1.17))
 	var heavy: bool = e.boss or e.giant or e.slams or e.kind == "gargoyle"
 	if e.boss or e.giant:
 		return
@@ -587,7 +603,7 @@ func conducts(who: Variant, at: Vector3) -> void:
 		var there := here + Vector3(randfn(0, 1.6), 0, randfn(0, 1.6))
 		if is_damp(here) and is_damp(there):
 			arena.shock.strand(Vector3(here.x, arena.level.position.y + 0.06, here.z), Vector3(there.x, arena.level.position.y + 0.06, there.z), 7, 0.05, 0.3, 1.0, randf_range(0.2, 0.7))
-	arena.play_for_all("cord_fault", from, 0.8, 3)
+	arena.play_for_all("wet_arc", from)
 
 # --- What the player sees of the jet ---
 

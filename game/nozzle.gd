@@ -52,7 +52,7 @@ func takes(r: RefCounted) -> void:
 	Armory.fists(me)
 	me.body.speed += Vector3(0, -0.4, -0.8)
 	me.rattle(0.3)
-	arena.play("cloth_grab", null, 0.8)
+	arena.play("reel_grip")
 	arena.hud.learn.call("hose")
 	arena.hose.tell(["take", arena.hose.reels.find(r)])
 
@@ -81,7 +81,7 @@ func let_go() -> void:
 	Arena.rid(look)
 	look = null
 	me.drawn = 0.0 # the gun comes up again
-	arena.play("clack", at.origin, 0.8)
+	arena.play("brass_whip", at.origin, 0.94)
 	arena.hose.tell(["drop", arena.hose.reels.find(r), at.origin, at.basis.get_euler(), r.whips])
 
 func says() -> String:
@@ -134,7 +134,7 @@ func holds_back() -> void:
 			me.body.speed += me.basis.inverse() * pulls * away * 0.5
 			me.neck.speed.x -= 1.2
 			me.arms.speed += me.basis.inverse() * pulls * 1.2
-			arena.play("rope_scrape", null, 0.8)
+			arena.play("canvas_end")
 	me.velocity += pulls * maxf(minf(reel.tight * 40.0, 0.8) - me.velocity.dot(pulls), 0) # slowly back, never faster: as a force the pull added up and threw the player
 	me.edge.yours()
 

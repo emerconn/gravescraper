@@ -51,7 +51,7 @@ func _initialize() -> void:
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
 			a.tower_seed = 11
-		if scenes[i] in ["wrist", "borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["hydrant", "wrist", "borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] in ["blocks", "burrow", "breach"]:
 			for tower_seed in range(1, 200): # same long way round as the holes suite
@@ -2732,6 +2732,33 @@ func encounter(a, which: String) -> bool:
 			Input.action_release("use")
 			await frames(146)
 			for cue in ["glove_spasm", "glove_smack", "saw_cloth", "saw_flesh", "saw_bone", "last_sinew", "wrist_drop"]:
+				assert(cue in a.heard, cue + str(a.heard.keys()))
+		"hydrant":
+			stand_at(a, p, Vector3(18, 0, 14))
+			p.rotation.y = 0
+			var r = a.hose.Reel.new()
+			r.at = p.position + Vector3(0, 1.3, 3)
+			r.out = Vector3.FORWARD
+			var parts = a.hose.hang(a.level, r.at, r.out, "")
+			r.box = parts[0]
+			r.pane = parts[1]
+			r.coil = parts[2]
+			a.hose.reels.append(r)
+			p.nozzle.takes(r)
+			await frames(65)
+			dummy(a, Vector3(18, 0, 10))
+			Input.action_press("shoot")
+			await frames(150)
+			var jet = r.rush
+			assert(is_instance_valid(jet))
+			a.hose.wets(p.position, 1.1)
+			a.hose.conducts(null, p.position)
+			await frames(47)
+			p.nozzle.use()
+			Input.action_release("shoot")
+			await frames(163)
+			assert(not is_instance_valid(jet))
+			for cue in ["reel_glass", "valve_start", "wet_hide", "wet_arc", "brass_whip", "valve_shut"]:
 				assert(cue in a.heard, cue + str(a.heard.keys()))
 		"acoustics":
 			a.go_to_floor(2)
