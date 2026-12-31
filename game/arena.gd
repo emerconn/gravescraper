@@ -1564,6 +1564,9 @@ func brings_brute(at: Vector3, facing: float, kind := "brute") -> Enemy:
 			if e.parts.is_empty():
 				e.unearth()
 			e.vaults = Vector3.ZERO
+			for b: RigidBody3D in e.parts: # an enemy who came in by a window tumbles already, and the parts would stay at the window and fall off the tower
+				b.position += at - e.position
+				b.linear_velocity = Vector3.ZERO
 			e.position = at
 			e.ground = at.y
 			e.rotation.y = facing

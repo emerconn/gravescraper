@@ -368,6 +368,15 @@ func by_command() -> void:
 	check("SHIFT" in said, "sled in the console says how: %s" % said)
 	await frames(200)
 	check(get_nodes_in_group("bodies").size() >= 1 and get_nodes_in_group("bodies").all(func(e) -> bool: return e.parts and e.parts[0].position.y < a.level.position.y + 0.5), "and a body lies there")
+	var astray := []
+	for k in 60: # now and then the enemy comes in by a window, and tumbles already
+		var at: Vector3 = a.player.position + Vector3(0, 0, 3)
+		var e = a.brings_brute(at, 0.0, "walker")
+		e.limp()
+		if e.parts[0].global_position.distance_to(at) > 2.5:
+			astray.append(e.parts[0].global_position)
+		e.free()
+	check(astray.is_empty(), "and wherever the enemy comes from, the whole body is there %s" % [astray.slice(0, 3)])
 	a.free()
 
 # The body dies away, comes back to life, or the floor goes: the player simply stands again.
