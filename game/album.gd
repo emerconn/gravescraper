@@ -304,7 +304,7 @@ func hangs(grave: Node3D, delta: float) -> void:
 		if s == 1 and "spot" not in p:
 			p.spot = {wall = 1, area = Rect2(p.at - PAPER * p.wide / 2, PAPER * p.wide), use = keep.bind(p), text = says.bind(p), name = p.name, line = p.under, ink = grave.INK, warm = 0.0, page = grave.Pages.FIRST}
 			grave.spots.append(p.spot)
-			grave.noise("soil", 1.35, -6)
+			grave.noise("print_pin", randf_range(0.88, 1.11))
 			grave.crumble(7, 0.5)
 			grave.shock = maxf(grave.shock, 0.2)
 		p.warm = lerpf(p.warm, p.spot.warm if "spot" in p else 0.0, 1 - exp(-delta * 12))
@@ -327,6 +327,7 @@ func keep(p: Dictionary) -> void:
 		opens.call(ProjectSettings.globalize_path(p.file))
 	if p.kept:
 		return
+	arena.hud.grave.noise("instant_camera")
 	p.kept = "KEEPING"
 	DirAccess.make_dir_recursive_absolute(folder)
 	var image: Image = p.picture.get_image()

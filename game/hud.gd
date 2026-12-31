@@ -325,6 +325,8 @@ func _process(delta: float) -> void:
 		slams(waiting.pop_front())
 	pulse = move_toward(pulse, 0, delta * 2.6)
 	marker = move_toward(marker, 0, delta * 6)
+	if dust_for < 0.12 and dust_for + delta >= 0.12 and earned_for + delta >= 1.5:
+		arena.play("money_dust", null, randf_range(0.81, 1.22))
 	for t: String in ["beaten", "hurt_for", "killed_for", "floor_for", "earned_for", "dust_for", "asked_for"]:
 		set(t, get(t) + delta)
 

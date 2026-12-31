@@ -98,3 +98,5 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 
 - **In a fight up to 6% is noise**, as the RAIN shows where no rain fell. The cleared floor is calm, so the small numbers there count: FOG, REFLECTIONS and GLOW are worth 5 to 7% each. FOG on LOW, RAIN and BLOOD AND DUST gain nothing on this Mac. The three stay because the user asked for the three (issue 81) and weaker chips may gain, which nobody has measured.
 - **A fight fills up while the clock runs** (224 to 189 frames in one minute), so an option only counts against BEST right before and right after.
+
+`--fight=paper` checks pages and keys. Menu sounds follow VOLUME. Crowd feet follow ENEMIES.

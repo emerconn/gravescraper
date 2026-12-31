@@ -6,7 +6,8 @@ extends RefCounted
 const Sfx := preload("res://game/sfx.gd")
 const BASES := ["World", "Rooftop", "Behind", "Across", "Contact", "Reload"]
 const GROUPS := {
-	guns = ["oil_wipe", "steel_wipe", "steel_clean", "hull_breach",
+	guns = ["staff_call", "staff_light", "staff_dull", "staff_burst", "staff_dark", "staff_take", "staff_drop", "staff_floor",
+		"oil_wipe", "steel_wipe", "steel_clean", "hull_breach",
 		"gun_hangman", "line_out", "barb_in", "hemp_bites", "hemp_holds", "hemp_parts", "hemp_torn", "knot_turn", "rope_palm", "knot_closes", "two_bodies", "fuse_spits", "charred_fibre",
 		"pistol_arc", "pistol_palm", "pistol_turn", "first_slide",
 		"boom", "blast", "rocket", "detonate", "missile", "launch", "barrage", "cannon", "burst_fire", "airburst", "shrapnel", "gatling", "barrel_catch", "barrel_drive", "barrel_brake", "judgement", "inferno", "repulse", "shell", "brass", "casing", "nock", "draw", "snag", "click", "spin", "rack", "clack",
@@ -14,8 +15,9 @@ const GROUPS := {
 		"fling_stone", "grind_bone", "shred", "saw_up", "wrench", "hauling", "fizzing", "wick", "impale", "pottery", "clay_launch", "urn_full", "ashes", "mains", "jar_full", "jar_step", "full_load", "install", "shaft_stick", "shaft_thrust", "cord_hand", "gun_up", "rail_tap", "thread_turn", "part_loose", "peg_free",
 		"brass_feeds", "short_belt", "belt_haul", "tailspin", "lock_on", "battery", "shorted", "dive_air", "siren", "prop", "concussion", "exhaust", "blade_turn", "granite", "cable_snap", "dragon_breath", "crackle", "discharge", "damned", "quench", "die_stamp", "vise", "forge_open", "pit_burst", "snap_shut", "swallow_pit",
 		"pulled_under", "uncork", "let_out", "plant_pit", "extinct", "pillar_down", "sentence", "vortex", "gun_hook", "rake_deck", "drone_brass", "belt_brass", "cannon_brass", "swallowed_load", "links_taut", "cut_through", "mill_steel", "peg_back", "gun_down", "pin", "ricochet", "mag_drop", "casing_hiss", "reload_minigun", "rotor", "quad",
-		"winch", "gear_slam", "gun_lands", "stock_smack", "links_crash", "mag_bounce", "brass_skip", "shell_skip"],
-	enemies = ["rush_knuckles", "ally_shot",
+		"gear_slam", "gun_lands", "stock_smack", "links_crash", "mag_bounce", "brass_skip", "shell_skip"],
+	enemies = ["many_boots", "many_elbows", "friend_voice",
+		"rush_knuckles", "ally_shot",
 		"haul_roar", "haul_inhale", "haul_release",
 		"fist_earth", "fist_recedes",
 		"noose_gasp",
@@ -41,7 +43,8 @@ const GROUPS := {
 		"wall_load", "gift_taken", "gift_arm", "dives_in", "limb_door", "rib_drag", "floor_teeth", "shin_flop", "shin_slip", "stub_flip", "fingernails", "limb_pull", "nerve_jolt", "heap_trample", "heap_pile", "heap_wall", "heap_leaks", "heap_winded", "heap_rush", "heap_coil", "heap_warn", "heap_air", "palm_roll", "sole_roll", "last_chest", "back_unzips",
 		"heap_unwinds", "heap_fury", "last_throat", "sewn_head", "sewn_arm", "heap_folds", "thread_break", "heap_listens", "heap_slam", "heap_flung", "heap_spring", "sewn_loose", "skull_butt", "ear_bite", "sewn_grip", "stone_teeth", "heap_rakes", "teeth_clash", "heap_swipe", "draw_breath", "below", "chunk", "crop", "split", "stone_wing", "acid",
 		"lob", "spit", "awaken", "four_arms", "arm_flop", "flesh_drop", "flesh_burst"],
-	around = ["well_fall", "well_strike",
+	around = ["winch", "spent_motor", "idle_motor", "cage_dark", "cage_gives", "cage_spark",
+		"well_fall", "well_strike",
 		"mirror_dark", "mirror_lit", "mirror_chip", "mirror_rod", "mirror_burst", "mirror_drive",
 		"release_pin", "link_cascade", "link_pile", "loose_ping", "link_drag", "yard_drum", "swing_start", "hook_brake", "link_strike",
 		"wheel_cry", "valve_stop", "oil_spit", "pipe_warn", "pipe_anger", "rig_warn", "well_burst", "drill_loose", "leg_shear", "beam_fold", "mast_down", "rig_road",

@@ -2096,6 +2096,54 @@ func encounter(a, which: String) -> bool:
 			Input.action_release("forward")
 			await frames(60)
 			assert("crate_palm" in a.heard)
+		"dust_pay":
+			a.hud.earned_for = 0.0
+			a.hud.crumbles(70)
+			await frames(96)
+			assert("money_dust" not in a.heard)
+			for i in 4:
+				a.play("gun_rifle")
+				a.hud.crumbles(30)
+				a.hud.crumbles(45)
+				await frames(4)
+				assert(i > 0 or "money_dust" not in a.heard)
+				await frames(25)
+				assert("money_dust" in a.heard)
+		"paper":
+			var album = a.album
+			for k in 5:
+				album.clock += 3
+				album.take({what = "moment %d" % k, worth = 20 + k, line = "FLOOR %d" % k})
+			a.game_over()
+			a.hud.lie_down()
+			var g = a.hud.grave
+			a.need_mouse = true
+			a.playing = false
+			g.open("death")
+			g.t = g.FALLS[1]
+			await frames(301)
+			assert(album.photos.size() == 6 and album.photos.all(func(photo: Dictionary) -> bool: return photo.has("spot")))
+			assert(album.folder.begins_with("user://"))
+			var print_at: Dictionary = album.photos[2]
+			print_at.picture = ImageTexture.create_from_image(Image.create_empty(64, 40, false, Image.FORMAT_RGBA8))
+			print_at.spot.use.call()
+			await frames(93)
+			assert(print_at.has("file"))
+			for page in ["GRAPHICS", "CONTROLS"]:
+				g.pages.opens(page)
+				await frames(90)
+			assert(g.pages.page == "CONTROLS")
+			var key := InputEventKey.new()
+			key.pressed = true
+			key.keycode = KEY_E
+			key.physical_keycode = KEY_E
+			g.pages.waits_for = "use"
+			var keys = g.pages.Keys
+			var previous: int = keys.now.use[0]
+			assert(g.pages.hears(key))
+			keys.change("use", previous)
+			keys.bind_all()
+			await frames(56)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9
@@ -2249,6 +2297,11 @@ func encounter(a, which: String) -> bool:
 			assert(mixer.through("World", "heavy_swing") == "Warnings")
 			assert(mixer.through("Behind", "lunge") == "Behind enemies")
 			assert(mixer.through("World", "mate_down") == "World")
+			for cue in ["many_boots", "many_elbows", "friend_voice", "friend_blows"]:
+				assert(mixer.group(cue) == "enemies", cue)
+			for cue in ["idle_motor", "spent_motor", "winch", "cage_spark"]:
+				assert(mixer.group(cue) == "around", cue)
+			assert(mixer.group("staff_light") == "guns" and mixer.group("staff_call") == "guns")
 			var crowd = a.sounds.play_on("gears", null, 1.0, -10)
 			crowd.bus = "World enemies"
 			var dry := AudioEffectRecord.new()

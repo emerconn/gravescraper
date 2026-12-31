@@ -116,7 +116,7 @@ func opens(name: String) -> void:
 	grave.reveal()
 	grave.shock = maxf(grave.shock, 0.42)
 	grave.crumble(26, 0.8)
-	grave.noise("soil", 1.12, -5)
+	grave.noise("turn_page")
 
 # The first page, at once, because the grave always opens with the menu.
 func shuts() -> void:
@@ -150,7 +150,7 @@ func step(delta: float) -> void:
 		n.basis = (n.get_meta("flat") * Basis(Vector3.RIGHT, -PI / 2 * pow(1 - s, 2))).scaled_local(n.scale)
 		if was <= from and turned > from and randf() < 0.4:
 			grave.crumble(1, 0.5)
-			grave.noise("etch", randf_range(0.9, 1.25), -13)
+			grave.noise("line_flick", randf_range(0.77, 1.21))
 
 # --- What a page is written with ---
 
@@ -330,7 +330,7 @@ func hears(event: InputEvent) -> bool:
 		if not hud.arena.player.deaf:
 			Keys.bind_all()
 		clash = Keys.clash()
-		grave.noise("carve", 0.87, -7)
+		grave.noise("ink_key")
 		grave.crumble(8, 0.6)
 	waits_for = ""
 	return true
