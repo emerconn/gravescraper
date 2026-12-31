@@ -4,7 +4,8 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const COMES := 0.9 # seconds until the pillar is down
-const LASTS := 7.5
+const LASTS := 7.5 # always so long, also with nobody there to burn: the player has paid for that (the user)
+const PATIENT := 12.0 # seconds that a pillar called on the stairs waits up there for the first enemy
 const GOES := 1.0
 const WIDE := 1.7 # metres from the pillar's middle in which the fire hurts
 const FAST := 8.5 # m/s the pillar follows the player with
@@ -18,6 +19,8 @@ var look: Node3D
 var t := 0.0
 var left := LASTS # seconds the pillar still burns, for the display
 var next := 0.0
+var wave := 0 # the floor on which the pillar burns
+var waits := -1.0 # called while no enemy was left: how long the pillar has waited for the next floor, -1 when the pillar waits for nothing
 var marked := Vector3.INF
 var lamp := OmniLight3D.new()
 
@@ -60,6 +63,10 @@ func _ready() -> void:
 	position = spot if spot != null else arena.player.position - arena.player.basis.z * 7
 	arena.city.bolt.glow(1.0, position)
 	arena.play_for_all("sentence", position)
+	wave = arena.wave
+	if arena.is_cleared():
+		waits = 0.0
+		arena.hud.announce("JUDGEMENT WAITS\nfor the next enemy")
 
 # Where you look, if there's something to stand on.
 func goal() -> Variant:
@@ -73,6 +80,18 @@ func goal() -> Variant:
 	return under.position if under else null
 
 func _physics_process(delta: float) -> void:
+	if wave != arena.wave: # up on the next floor, and the pillar comes along
+		wave = arena.wave
+		position = arena.player.position - arena.player.basis.z * 7
+	if waits >= 0: # in the clouds, until there is an enemy to burn
+		waits += delta * float(not arena.is_cleared())
+		if int(t * 0.7) != int((t + delta) * 0.7):
+			arena.city.bolt.glow(0.5, position)
+		t += delta
+		if arena.is_cleared() or arena.alive == 0 and waits < PATIENT:
+			return
+		waits = -1.0
+		t = 0.0
 	t += delta
 	left = clampf(COMES + LASTS - t, 0, LASTS)
 	var to: Variant = goal()
@@ -95,7 +114,7 @@ func _physics_process(delta: float) -> void:
 		arena.play_for_all("pillar_down", position)
 		arena.player.rattle(1.2)
 		arena.explode(position + Vector3.UP * 0.5, 4.0)
-	if t > COMES + LASTS + GOES or arena.is_cleared() and t > COMES + 1:
+	if t > COMES + LASTS + GOES:
 		queue_free()
 		return
 	if t > COMES + LASTS:
@@ -160,7 +179,6 @@ func _process(_delta: float) -> void:
 	if not look.visible:
 		return
 	var much := smoothstep(COMES + LASTS + GOES, COMES + LASTS, t) * smoothstep(COMES, COMES + 0.15, t)
-	look.basis = arena.lean.turned(arena.lean.tip) # straight out of the sky
 	show_pillar(look, t, much)
 	lamp.light_energy = 9 * much * (0.85 + 0.15 * sin(t * 37))
 

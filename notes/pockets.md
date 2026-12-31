@@ -58,6 +58,12 @@ Usables are things the player sets off that then fight for the player (issue #31
 - **How the grave works** (`pit.gd`; the user's idea): the coffin slams down full size, the lid flies open, and everyone around is dragged across the floor and down a shaft without a bottom. Then the coffin bursts.
 - **The shaft** (`ABYSS`) is worked out from where the player's eyes are.
 
+## Judgement
+
+- **The pillar always burns the full time** (`LASTS` in `judge.gd`; the user, 2026-12-31: "the player paid for the laser, and gets the full time"), also with no enemy left. Before, the pillar was gone two seconds after a floor was cleared.
+- **Called on the stairs the pillar waits** (`waits`) in the clouds, which glow, until the player is up and the first enemy is there, for `PATIENT` seconds up there at most. A burning pillar goes along to the next floor.
+- **Straight up on the floor, also when the floor leans** (the user, 2026-12-31): the player looks level with the floor, so a pillar along the real vertical came in at a slant.
+
 ## The Apache
 
 - **On the stand the Apache has no searchlight** (`build_plinth` in `shop.gd`; the user, 2026-12-31: "why is the apache so small"): the light is hidden there, but 60 metres long, and the stand measured the Apache together with the light. The suite `drones` measures what the player sees of each item.
