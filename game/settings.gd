@@ -53,7 +53,6 @@ const TELLS := [{}, {"ffb040": "ffe14a", "5dc8ff": "3f9bff", "ff5a4a": "ff7a1c",
 
 const Mixer := preload("res://game/mixer.gd")
 
-const OLD := "godot/app_userdata/Gravescraper/settings.cfg" # where versions up to 0.3.0 kept the settings. A small g, or Linux finds nothing. Goes once the testers have a newer version
 const NEW := ".new" # behind the name of the second file (`saves`)
 static var path := "user://settings.cfg"
 static var file := ConfigFile.new() # also the player's best result and what the player has learnt (hud.gd)
@@ -75,8 +74,6 @@ static func _static_init() -> void:
 # What the file says about something, if that makes sense.
 static func read(part: String, key: String, start: Variant) -> Variant:
 	var said: Variant = file.get_value(part, key, start)
-	if said is bool and start is int: # older versions only knew full screen or not
-		return int(said)
 	if start is float and said is int:
 		return float(said)
 	return said if typeof(said) == typeof(start) and not (said is float and not is_finite(said)) else start
@@ -99,8 +96,6 @@ static func mends(at: String) -> void:
 static func load_all() -> void:
 	file.clear()
 	mends(path)
-	if not FileAccess.file_exists(path) and file.load(OS.get_data_dir().path_join(OLD)) == OK:
-		saves()
 	file.load(path) # missing on the first run, which leaves the start values
 	for what: String in ALL:
 		now[what] = fits(what, read(ALL[what][0], what, ALL[what][1]))

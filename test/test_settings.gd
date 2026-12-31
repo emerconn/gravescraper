@@ -117,12 +117,7 @@ func hard_dots() -> void:
 
 # VSYNC on FAST: not on a Mac, never without a limit, and a computer that shows fewer pictures than the game draws is no slow computer (lines.gd).
 func vsync() -> void:
-	var old := []
-	for text: String in ["true", "false", "2"]: # older versions only knew yes or no
-		FileAccess.open(Settings.path, FileAccess.WRITE).store_string("[video]\nrhythm=%s\n" % text)
-		Settings.load_all()
-		old.append(Settings.now.rhythm)
-	check(old == [1, 0, 2], "the file of an older version still counts %s" % [old])
+	FileAccess.open(Settings.path, FileAccess.WRITE).store_string("[video]\nrhythm=2\n")
 	Settings.has_fast = false
 	Settings.load_all()
 	var a: Node3D = await new_game()
@@ -167,7 +162,7 @@ func pointers() -> void:
 				wrong.append([enlarged, what, of.get_size(), tip, first])
 	check(wrong.is_empty(), "the pointer clicks where the tip is, and is as big as the desktop %s" % [wrong])
 
-# A file of an older version, a file that a player has written by hand, and rubbish.
+# A file that a player has written by hand, and rubbish: whatever makes no sense is the start value.
 func broken_files() -> void:
 	for text: String in ["[video]\nlines=\"many\"\nlimit=17\nfull=true\nrhythm=3\nbrightness=\"dark\"\n[mouse]\nsensitivity=[1, 2]\n[score]\nbest=\"all\"\nouts=7\n[learnt]\nx=\"y\"\n[sound]\nvolume=1\n", "[video\nlines=", "\u0000\u0001 nothing at all", ""]:
 		FileAccess.open(Settings.path, FileAccess.WRITE).store_string(text)
