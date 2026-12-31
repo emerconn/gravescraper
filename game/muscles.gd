@@ -175,6 +175,8 @@ func hangs(delta: float) -> void:
 	var life := clampf(float(e.health) / maxi(e.max_health, 1), 0, 1)
 	var wild := smoothstep(0.08, 0.6, life) * (0.72 + 0.28 * sin(t * 1.7)) # comes in waves
 	clock += delta * lerpf(4.0, 13.0, wild)
+	if wild > 0.08 and fmod(clock, PI) < delta * lerpf(4.0, 13.0, wild) and e.pieces.size() > 9 and e.pieces[7 if sin(clock) > 0 else 9].has("muscle"):
+		e.arena.play_for_all("rope_kick", e.parts[0].position, randf_range(0.81, 1.22), linear_to_db(wild))
 	var shiver := (1 - smoothstep(0.1, 0.3, life)) * 0.16 * sin(t * 47)
 	strong = lerpf(0.22, 1.0, wild)
 	var i: int = e.yanked[1]

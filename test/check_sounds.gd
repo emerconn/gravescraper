@@ -1858,7 +1858,7 @@ func encounter(a, which: String) -> bool:
 			await frames(185)
 			assert(passes > 60 and "roof_rise" in a.heard and "roof_burst" in a.heard and "roof_settle" in a.heard)
 			assert(not get_first_node_in_group("playing_shaft_roar"))
-		"harpoons", "noose":
+		"harpoons", "noose", "gallows":
 			stand_at(a, p, Vector3(18, 0, 20))
 			p.guns.assign([a.Guns.make("hangman", 0, "fuse" if which == "harpoons" else "")])
 			p.loadout.equip(0)
@@ -1887,6 +1887,14 @@ func encounter(a, which: String) -> bool:
 				var rope = a.ropes.strings([e, 1], post, 0.0)
 				await frames(255)
 				assert("knot_closes" in a.heard and "noose_gasp" in a.heard, str(a.heard.keys(), rope.hung, rope.going))
+				if which == "gallows":
+					assert("rope_kick" in a.heard)
+					await frames(465)
+					assert(not is_instance_valid(e) or e.health <= 0)
+					var heard := [a.heard.rope_kick, a.heard.noose_gasp]
+					await frames(101)
+					assert(heard == [a.heard.rope_kick, a.heard.noose_gasp])
+					return true
 				rope.snaps()
 				await frames(100)
 				assert("hemp_torn" in a.heard)

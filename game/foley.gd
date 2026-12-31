@@ -4088,3 +4088,6 @@ static func left_alone(r: Dictionary) -> void:
 	r.coat_release = mix([sweep(0, 0.078, 1.03, 661, 2612, 0.58), ticks(0.016, 0.084, 0.9, 1819, 9), blow(0.061, 0.143, 1.17, 1734, 147),
 		sweep(0.081, 0.176, 1.21, 762, 3172, 0.38), steel(0.094, 0.42, 1647), sweep(0.119, 0.311, 0.91, 2356, 293, 0.13),
 		ticks(0.151, 0.091, 0.53, 947, 6)]).merged({rate = 22050, drive = 1.73, loud = 0.93})
+
+static func fading_kicks(r: Dictionary) -> void:
+	r.rope_kick = mix([sweep(0, 0.107, 1.09, 1532, 321, 0.51), {t = [[0.011, 0.119, 0.53, 375, 163, 0.05, 5]]}, ticks(0.037, 0.12, 0.73, 811, 7)]).merged({rate = 22050, drive = 1.59, loud = 0.93})

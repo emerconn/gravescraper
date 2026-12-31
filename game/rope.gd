@@ -433,9 +433,10 @@ func jerks(i: int, speed: float) -> bool:
 
 func chokes(who: Node3D, secs: float) -> void:
 	if who.health > 0:
-		if Time.get_ticks_msec() >= who.get_meta("gasp_after", 0):
-			who.set_meta("gasp_after", Time.get_ticks_msec() + randi_range(670, 1530))
-			ropes.sound("noose_gasp", ends[0 if ends[0].who == who else 1].spot, randf_range(0.71, 1.11), randf_range(-4, 1))
+		var breath := smoothstep(0.04, 0.89, float(who.health) / maxi(who.max_health, 1))
+		if breath > 0.015 and Time.get_ticks_msec() >= who.get_meta("gasp_after", 0):
+			who.set_meta("gasp_after", Time.get_ticks_msec() + randi_range(690, 1080) + int(1250 * (1 - breath)))
+			ropes.sound("noose_gasp", ends[0 if ends[0].who == who else 1].spot, randf_range(1.29, 1.51) - 0.57 * breath, -13 + breath * 12)
 		who.hurt(maxi(int(who.max_health * CHOKES * secs * stats.get("noose", 1.0)), 1), false)
 
 # Whether one end sits higher up than an enemy stands, so whatever is on the other end hangs in the air.

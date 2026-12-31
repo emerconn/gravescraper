@@ -92,3 +92,5 @@ The gun's numbers are the line `hangman` in `guns.gd` ([guns](guns.md)), and the
 ## Sound
 
 - `--fight=harpoons,noose` checks the powder charge, line whistle, winding knot, noose and fuse. Send each short pull through `ropes.sound` so friends hear the same rope. The fuse follows `along` to the second end. A hanging player hears individual strands break before the snap.
+
+The gasp thins as health falls. Leave more space between breaths near the end. `--fight=gallows` waits for silence.
