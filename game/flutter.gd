@@ -35,6 +35,7 @@ uniform float worn = 0.0; // 1: on a zombie, and no zombie pushes the zombie's o
 instance uniform vec3 dyed = vec3(1.0); // the zombie's own cloth
 instance uniform vec3 going = vec3(0.0); // how fast the zombie goes: rags trail behind. For what has come off a wall, x: how far down everything is, 0 to 1
 varying vec3 spot;
+varying flat float veil; // 1: light shines through
 
 #include "res://game/dice.gdshaderinc"
 vec3 push(vec4 from, float strong, vec3 at) {
@@ -85,6 +86,7 @@ void vertex() {
 	across += out_ * sin(clock * 1.1 + phase + from * 2.5) * 0.7 * light * min(hard, 1.0) * (1.0 - wall) + vec3(0.0, 0.001, 0.0); // what hangs free turns as well
 	vec3 x = normalize(across - y * dot(across, y)), z = cross(x, y);
 	spot = VERTEX * size + INSTANCE_CUSTOM.z * 7.0 + from;
+	veil = step(0.45, COLOR.a) * step(COLOR.a, 0.55);
 	vec3 here = (ends[0] + ends[1]) * 0.5 + x * VERTEX.x * size.x + y * VERTEX.y * high + z * VERTEX.z * size.z;
 	if (nail.y > bounce_at.y - 0.1) { // rags of a zombie that lies there lie on the floor
 		here.y = max(here.y, bounce_at.y + 0.02 + VERTEX.y * 0.01);
@@ -107,8 +109,15 @@ void fragment() {
 	}
 	IRRADIANCE = from_all_sides(here, faces);
 	ALBEDO = to_light(paint);
-	BACKLIGHT = ALBEDO * 1.7 * step(0.45, COLOR.a) * step(COLOR.a, 0.55); // a lamp behind shines through, and an enemy before the lamp is a shadow on the cloth
 	EMISSION = to_light(shine);
+}
+// Lamps light the front of everything. Through a veil shines only a lamp that stands low behind (the lantern on the floor), and an enemy between lamp and veil is a shadow.
+// With light from the ceiling behind as well, every shadow drowned.
+void light() {
+	float to_lamp = dot(NORMAL, LIGHT), on = max(to_lamp, 0.0), low = smoothstep(0.4, 0.1, (INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).y), smooth_ = 1.0 - ROUGHNESS;
+	vec3 much = LIGHT_COLOR * ATTENUATION / PI;
+	DIFFUSE_LIGHT += much * (on * (1.0 - 0.6 * veil) + step(to_lamp, 0.0) * veil * low * 1.8);
+	SPECULAR_LIGHT += much * on * pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), 4.0 + 90.0 * smooth_) * smooth_ * smooth_ * SPECULAR_AMOUNT * 3.0;
 }
 """
 

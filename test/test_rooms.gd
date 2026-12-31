@@ -72,7 +72,7 @@ func hinges_and_cloth() -> void:
 			check(many.call() > 60 and s.hides(here, there) and not s.hides(here, here + out.cross(Vector3.UP)) and a.ray(here, there, a.WORLD).is_empty() and a.map[at] == "D", "%s: cloth hangs in the doorway, no enemy sees through, and everybody walks and shoots through (%d)" % [at, many.call()])
 			a.pierce(here, there)
 			check(many.call() > 60 and a.flutter.blasts.size() > 0, "a shot only moves the cloth")
-			a.explode(middle + out, 3.0)
+			s.shock(middle + out, 3.0) # as every blast does (arena.gd)
 			await frames(3)
 			check(many.call() == 0 and not s.hides(here, there) and at in s.broken()[2], "an explosion takes the cloth down, and the floor remembers that")
 	check(burst > 15 and hangs > burst / 4 and hangs < burst * 3 / 4, "some doors keep a leaf on one hinge, and some go whole (%d of %d)" % [hangs, burst])

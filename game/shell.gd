@@ -315,10 +315,12 @@ func parts(cell: Vector2i, a: Vector3, b: Vector3) -> Variant:
 	return through if through.y < DOOR.y and absf((through - at).dot(veils[cell].out.cross(Vector3.UP))) < DOOR.x / 2 else null
 
 # The cloth comes down: an explosion, or the frame has gone.
-func tears_veil(cell: Vector2i, way: Vector3) -> void:
+func tears_veil(cell: Vector2i, way: Vector3, told := false) -> void:
 	if veils[cell].torn:
 		return
 	veils[cell].torn = true
+	if arena.coop and told and not arena.quiet:
+		arena.coop.net.tell("shell", [number, "door", cell, way])
 	for m: MultiMeshInstance3D in arena.clings.hung():
 		arena.clings.unhook(m, cell, func(_b: Array) -> bool: return true, way)
 
@@ -1072,6 +1074,9 @@ func hear(what: String, which: Vector2i, way: Vector3) -> void:
 				tears_veil(which, way)
 			elif which in doors:
 				break_door(which, way, false)
+		"leaf":
+			if which in doors and doors[which].hangs >= 0:
+				tears_off(doors[which], way)
 		"sags":
 			if which in doors:
 				sags(which, way, false)
@@ -1176,7 +1181,7 @@ func shock(at: Vector3, reach: float) -> void:
 			break_saint(c, (pane - at).normalized())
 	for c: Vector2i in veils:
 		if (to_global(arena.cell_center(c.x, c.y)) + Vector3.UP * 1.5).distance_to(at) < reach:
-			tears_veil(c, (to_global(arena.cell_center(c.x, c.y)) - at).normalized() + Vector3.UP * 0.1)
+			tears_veil(c, (to_global(arena.cell_center(c.x, c.y)) - at).normalized(), true)
 	for c: Vector2i in doors:
 		var d: Dictionary = doors[c]
 		if not d.broken and (d.node.global_position + Vector3.UP * 1.3).distance_to(at) < reach * 0.9:
@@ -1184,6 +1189,8 @@ func shock(at: Vector3, reach: float) -> void:
 		elif d.hangs >= 0:
 			var far: float = (d.node.global_position + Vector3.UP * 1.3).distance_to(at)
 			if far < reach * 0.9:
+				if arena.coop and not arena.quiet: # an explosion breaks things on one machine only
+					arena.coop.net.tell("shell", [number, "leaf", c, (d.node.global_position - at).normalized()])
 				arena.only_here(tears_off.bind(d, d.node.global_position - at))
 			elif far < reach * 3:
 				d.turns += 5.0 * signf((d.node.global_position - at).dot(d.along)) * (1 - far / reach / 3)

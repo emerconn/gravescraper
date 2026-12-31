@@ -327,7 +327,7 @@ func lanterns(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: in
 			litter.get_or_add(there, []).append_array(boxes)
 			var light := SpotLight3D.new()
 			light.light_color = color
-			light.light_energy = 5.0
+			light.light_energy = 5.2
 			light.spot_range = 9.0
 			light.spot_angle = 38.0
 			light.spot_attenuation = 0.7
