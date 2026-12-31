@@ -909,7 +909,7 @@ func encounter(a, which: String) -> bool:
 				if frame == 5 * 60:
 					assert(a.danger.level == 0 and "wave" in a.heard and "heart" not in a.heard)
 				if frame == 9 * 60:
-					assert(a.danger.level > 0.5 and "girder" in a.heard and "gasp" in a.heard)
+					assert(a.danger.level > 0.5 and "girder" in a.heard and "shaft_air" in a.heard)
 					var behind: float = a.danger.read(a)
 					p.rotation.y = PI
 					var facing: float = a.danger.read(a)
@@ -936,6 +936,7 @@ func encounter(a, which: String) -> bool:
 				assert("belt_crack" in a.heard)
 			assert(bells and (bells.min() < a.Sfx.LEVELS.knell) == quiet, str(bells))
 			assert(cleared and "rasp" in a.heard and ("gun_pillow" if quiet else "gun_revolver") in a.heard, str([a.to_spawn, a.alive, a.heard.keys()]))
+			assert(not a.sounds.tension)
 			assert(a.danger.level == 0 and a.heard.heart < a.heard.exhale and a.heard.exhale < a.heard.answer)
 		"iron_drop", "iron_escape", "iron_tip":
 			seed(812)
@@ -1114,6 +1115,99 @@ func encounter(a, which: String) -> bool:
 				assert(not span.get_node_or_null("motor_office_mass"))
 			else:
 				await frames(94)
+		"tower_quiet":
+			seed(336)
+			var s = a.sounds
+			assert(not s.tension)
+			put.call("walker", 0, 10)
+			await frames(90)
+			var drone: AudioStreamPlayer = s.tension
+			assert(drone and drone.playing and drone.bus == "World around")
+			var mix: AudioStreamSynchronized = drone.stream
+			assert(mix.stream_count == 3 and "gasp" not in a.heard and "heart" not in a.heard)
+			var base: AudioStreamWAV = mix.get_sync_stream(0)
+			for k in mix.stream_count:
+				var wave: AudioStreamWAV = mix.get_sync_stream(k)
+				assert(wave.mix_rate == base.mix_rate and wave.loop_end == base.loop_end and wave.loop_mode == AudioStreamWAV.LOOP_FORWARD)
+			var quiet := mix.get_sync_stream_volume(2)
+			var bus := AudioServer.bus_count
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(bus, "Tower check")
+			AudioServer.set_bus_send(bus, "World around")
+			drone.bus = "Tower check"
+			var meter := AudioEffectRecord.new()
+			AudioServer.add_bus_effect(bus, meter)
+			meter.set_recording_active(true)
+			await frames(65)
+			meter.set_recording_active(false)
+			var low := energy(meter.get_recording())
+			for k in 6:
+				put.call("walker", k * 0.4, -3)
+			await frames(210)
+			assert(drone == s.tension and drone.playing and mix.get_sync_stream_volume(2) > quiet + 8)
+			meter.set_recording_active(true)
+			await frames(70)
+			meter.set_recording_active(false)
+			var rise := linear_to_db(sqrt(energy(meter.get_recording()) / low))
+			print("SOUND tower rise %.2f dB" % rise)
+			assert(rise > 4)
+			drone.bus = "World around"
+			AudioServer.remove_bus(bus)
+			assert("gasp" not in a.heard and "heart" not in a.heard)
+			var full := drone.volume_db
+			a.gloom = 1
+			s.tower(1.0)
+			assert(drone.volume_db < full - 40)
+			a.gloom = 0
+			a.rush.hush = 1
+			s.tower(1.0)
+			assert(drone.volume_db < full - 35)
+			a.rush.hush = 0
+			s.tower(1.0)
+			drone.stream_paused = true
+			await frames(150)
+			drone.stream_paused = false
+			await frames(145)
+			p.health = 20
+			await frames(80)
+			assert("gasp" in a.heard and "heart" in a.heard)
+			a.game_over()
+			await frames(22)
+			assert(not is_instance_valid(drone) and not s.tension)
+		"pressure", "pressure_tide":
+			seed(114)
+			var tide := which == "pressure_tide"
+			a.hud.console.run("give rifle 1")
+			a.hud.console.run("floor 2" if tide else "floor 8")
+			p.endless = true
+			if not tide:
+				a.timer = INF
+				a.hud.console.run("spawn walker 25")
+			var peak_danger := 0.0
+			var peak_hush := 0.0
+			var reduction := 0.0
+			for frame in 39 * 60:
+				await physics_frame
+				peak_danger = maxf(peak_danger, a.danger.level)
+				peak_hush = maxf(peak_hush, a.rush.hush)
+				var peak := maxf(AudioServer.get_bus_peak_volume_left_db(1, 0), AudioServer.get_bus_peak_volume_right_db(1, 0))
+				reduction += maxf(peak + 0.5, 0) / (39 * 60)
+				if frame == 240 and tide:
+					a.hud.console.run("tide")
+				if frame == 1620:
+					a.hud.console.run("kill")
+				if frame > 1619 or frame < 360 or frame % 8:
+					continue
+				var target = null
+				for e in get_nodes_in_group("enemies"):
+					if e.health > 0 and e.rising <= 0 and (not target or e.position.distance_squared_to(p.position) < target.position.distance_squared_to(p.position)):
+						target = e
+				if target and frame % 330 < 128:
+					aim(p, target.position + Vector3.UP * 1.32)
+					p.click = 0.07
+			print("SOUND %s danger %.2f hush %.2f reduction %.2f dB" % [which, peak_danger, peak_hush, reduction])
+			assert(peak_danger > 0.4 and "shaft_air" in a.heard and "gun_rifle" in a.heard)
+			assert(peak_hush > 0.5 if tide else not a.sounds.tension or a.sounds.tension.volume_db < -55)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9
@@ -3149,6 +3243,9 @@ func encounter(a, which: String) -> bool:
 			for name in ["gallows_bell", "fire_bell", "ship_bell"]:
 				assert(name in a.heard, name)
 		"escape":
+			a.danger.level = 0.89
+			a.sounds.tower(1.0)
+			assert(a.sounds.tension)
 			a.Toll.from_here(a, 5)
 			await run_down(a, p, 60 * 85)
 			assert(a.over and a.collapse.how == "out")
@@ -3156,7 +3253,8 @@ func encounter(a, which: String) -> bool:
 			await create_timer(7.2).timeout
 			assert(a.collapse.wayout.quiet and not a.sounds.ambience.playing and not a.sounds.rain.playing)
 			assert(not a.play("groan", p.position))
-			for cue in ["tower_grind", "crate_slide", "pipe_roll", "fall_wind"]:
+			assert(not a.sounds.tension)
+			for cue in ["shaft_air", "tower_grind", "crate_slide", "pipe_roll", "fall_wind"]:
 				assert(not get_first_node_in_group("playing_" + cue))
 		"shock", "shock_brute", "shock_stone":
 			if which == "shock":

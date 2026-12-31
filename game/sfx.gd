@@ -201,6 +201,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	shaft_air = -17.0, deep_steel = -17.0, loaded_concrete = -17.0,
 	office_slam = 10.0, under_footings = 4.0, tower_fault = 5.0, frame_bend = 5.0, facade_glass = -3.0,
 	office_rush = 6.0, office_mass = 2.0, office_wave = 5.0, office_stamp = 1.0, office_hit = 1.0,
 	pipe_tap = 3.0, pipe_jet = -4.0, pipe_flash = 4.0, office_fire = -3.0, office_lock = 6.0,
@@ -1084,6 +1085,7 @@ static func recipes() -> Dictionary:
 	Foley.climbing_arm(r)
 	Foley.burrowing(r)
 	Foley.office_fall(r)
+	Foley.pressure(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)
@@ -1347,6 +1349,18 @@ static func render_takes(group: Array) -> void:
 	var surface := rebuild(group[0][1], false, stop)
 	for pair: Array in group:
 		add.call_deferred(pair[0], perform(pair[1], surface[0], surface[1], false))
+
+static func tower() -> AudioStreamSynchronized:
+	var names := ["shaft_air", "deep_steel", "loaded_concrete"]
+	for n: String in names:
+		if n not in all:
+			return null
+	var mix := AudioStreamSynchronized.new()
+	mix.stream_count = names.size()
+	for k in names.size():
+		mix.set_sync_stream(k, all[names[k]][0])
+		mix.set_sync_stream_volume(k, -80.0)
+	return mix
 
 static func pick(n: String) -> AudioStreamWAV:
 	var fresh: Array = all[n].filter(func(w: AudioStreamWAV) -> bool: return w != last.get(n))

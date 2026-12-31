@@ -22,7 +22,7 @@ Silence is the strongest sound you have. Something loud only frightens after som
 
 **Shots and big blows** pull the crowd back for the attack and leave the voices in the gaps. `game/mixer.gd` listens after the sliders. Keep danger calls, sounds behind the player and cries for help clear. A long release leaves the room empty after a shotgun blast.
 
-**Sound knows how much danger the player is in**, from 0 to 1. `game/danger.gd` reads how near the enemies are, how many, how many out of sight, the player's health and an empty magazine. The danger drives the player's breath, the groaning of the building, and how much of the rest of the world the player still hears. Danger rises fast and falls slowly until the last kill. Keep the script out of gameplay. **The player's heart only beats louder when the player is hurt or out of breath**, never because of shooting or a crowd: the user hated a heart that did.
+**Danger belongs to the tower.** `game/danger.gd` reads the crowd, distance, unseen enemies, wounds and an empty gun. Three 8 kHz loops of equal length run in step under the fight. `tower` in `sounds.gd` changes the mix with danger and keeps the hush before a tide. The tower falls quiet on a cleared floor, on the way down, in the menu and on death. Keep the player's heartbeat and gasps tied to wounds and exertion alone.
 
 **Power.** Everything else steps back for a moment before the biggest hits, and then the hits land with full force: a crack, a punch in the chest, and the answer from the towers. A kill is a reward, and a kill with a big gun is a bigger reward.
 

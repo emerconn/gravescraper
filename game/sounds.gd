@@ -17,6 +17,7 @@ const CARTRIDGES := ["round_pops", "case_bursts"] + TRACERS
 var arena: Arena
 var ambience := AudioStreamPlayer.new() # the wind
 var rain := AudioStreamPlayer.new()
+var tension: AudioStreamPlayer # the tower under load
 var breath := 0.0 # seconds until the next breath behind the player
 var pursuer: Enemy # whose breath is heard next
 var drip_time := 1.2
@@ -81,7 +82,7 @@ func impact(cue: String, at: Vector3, speed: float) -> Node:
 	var pitch := lerpf(0.86, 1.12, force)
 	return play(HARD.get(cue, cue) if speed >= 7.5 else cue, at, pitch, gain)
 
-func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, who := "") -> Node:
+func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, who := "", stream: AudioStream = null) -> Node:
 	if arena.over and arena.collapse and arena.collapse.how == "out" and is_instance_valid(arena.collapse.wayout) and arena.collapse.wayout.quiet:
 		return null # Nothing on the old floor can break the silence in the grave.
 	if sound not in Sfx.all: # the sound is still being made, but a friend may have the sound already
@@ -134,7 +135,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 	if who == "":
 		say_too(sound, at, pitch, louder)
 	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
-	out.stream = Sfx.pick(sound)
+	out.stream = stream if stream else Sfx.pick(sound)
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
 	out.volume_db = Sfx.LEVELS.get(sound, 0.0) + louder
 	if not urgent and now - arena.heard.get("gun_pillow", -1000) < 100:
@@ -190,8 +191,8 @@ func engine(source: Node3D, sound: String, pitch: float, gain := 0.0, at = null)
 	motor.max_db = motor.volume_db
 
 # A sound that goes on for as long as the caller wants: keep the returned node, and `hush` the node. Otherwise the loops among the sounds end without a `hush`.
-func play_on(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null) -> Node:
-	var speaker := play(sound, at, pitch, louder, source)
+func play_on(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, stream: AudioStream = null) -> Node:
+	var speaker := play(sound, at, pitch, louder, source, "", stream)
 	if speaker and speaker.has_meta("ends"):
 		speaker.get_meta("ends").kill()
 	return speaker
@@ -230,6 +231,8 @@ func hush(playing) -> void:
 	for group in playing.get_groups():
 		playing.remove_from_group(group)
 	var fade: Tween = playing.create_tween()
+	if playing == tension:
+		fade.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	fade.tween_property(playing, "volume_db", -50.0, 0.06)
 	fade.tween_callback(playing.queue_free)
 
@@ -317,6 +320,35 @@ func listen_room(delta: float, bridge: bool) -> void:
 	Sfx.move_room(target, enclosed, delta)
 
 # Wind, the city, and the sound of being hunted.
+func still_tower() -> void:
+	hush(tension)
+	tension = null
+
+func tower(delta: float) -> void:
+	if arena.over or arena.is_cleared() or arena.need_mouse and not arena.playing or arena.danger.level <= 0:
+		if tension:
+			still_tower()
+		return
+	var danger: float = arena.danger.level
+	if not is_instance_valid(tension):
+		if danger < 0.02:
+			return
+		var layers := Sfx.tower()
+		if not layers:
+			return
+		tension = play_on("shaft_air", null, 1.0, -60, null, layers)
+		if not tension:
+			return
+		tension.pitch_scale = 1.0
+	var mix: AudioStreamSynchronized = tension.stream
+	var hush_db: float = 0.33 * arena.danger.hush_db + 39 * arena.rush.hush + 42 * arena.gloom
+	var still: bool = arena.lights_out or arena.debt.still > 0 or arena.player.reach and is_instance_valid(arena.player.reach.hole) and arena.player.reach.hole.hushed
+	var db := -80.0 if still else -3.0 - hush_db
+	tension.volume_db = move_toward(tension.volume_db, db, delta * 125)
+	mix.set_sync_stream_volume(0, linear_to_db(maxf(0.0001, 0.54 * smoothstep(0, 0.48, danger))))
+	mix.set_sync_stream_volume(1, linear_to_db(maxf(0.0001, 0.62 * smoothstep(0.19, 0.83, danger))))
+	mix.set_sync_stream_volume(2, linear_to_db(maxf(0.0001, 0.77 * smoothstep(0.56, 1, danger))))
+
 func listen(delta: float) -> void:
 	if arena.over and arena.collapse and arena.collapse.how == "out" and is_instance_valid(arena.collapse.wayout) and arena.collapse.wayout.quiet:
 		return
@@ -346,6 +378,7 @@ func listen(delta: float) -> void:
 	listen_room(delta, bridge)
 	var before := arena.danger.beat
 	arena.danger.listen(arena, delta, hurt)
+	tower(delta)
 	if arena.danger.beat > before: # the player hears the beat, so the player sees the beat
 		arena.hud.pulse = 1
 	var returning := arena.city.kaboom.returns()

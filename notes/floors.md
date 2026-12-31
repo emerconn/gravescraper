@@ -25,6 +25,7 @@ Elsewhere: maps, themes and the choice between two floors in [plans](plans.md), 
 
 - **Something new that begins with a floor** belongs in `given` (`arena.gd`), because a friend who comes in the middle of a floor gets `given` too. If the new thing changes during play, the new thing also belongs in `state` and `hear_state` (`coop.gd`).
 - **Something new that keeps data of one floor** needs a line in `settle_in` (`arena.gd`), as `pools`, `bounce`, `holes`, `blaze` and `clots` have (`moves_in`). Every way to another floor goes through `settle_in`: `enter_next`, `come_to`, `go_to_floor`. `wave` may still be the floor below at that moment.
+- The tower drone stops in the pause menu and on death from `_process`. `sounds.listen` no longer runs there.
 - **Is the fight over?** Ask `is_cleared()`. Ask `still_to_come()` for the enemies still to come, never `to_spawn` alone: on a dark floor the dead still get up. And ask `goal` first, because `to_spawn` never runs out while a goal isn't done.
 - **Anything solid that isn't in the map** needs `in_the_way(where)` (`arena.gd`), or enemies walk into the obstacle.
 - **Never `queue_free` a floor**: `mason.clear_away(root)` hides the floor and takes the floor apart a little each frame.

@@ -16,7 +16,7 @@ A floor breathes: a few strays, a quiet with the lamps going out, a tide from th
 |---|---|
 | `game/rush.gd` | The shape of a fight (`arena.rush`): strays, a breath, a tide, a lull, and the last enemy. Decides which enemy comes when and from where. |
 | `game/stage.gd` | Which big moment has the turn (`arena.stage`): many big moments share a floor, and only one moment at a time. |
-| `game/danger.gd` | What's close enough to matter and what the player can't see coming: sets the quiet, the heartbeat and the knocking before an enemy comes. |
+| `game/danger.gd` | What's close enough to matter and what the player can't see coming: sets the quiet and the sound of the tower. Only injury or exertion brings on a heartbeat or gasp. |
 | `game/astray.gd` | Fetches the last two enemies when the player can't find the enemies, or lets the floor end without the last two. |
 
 ## The moods of a floor
