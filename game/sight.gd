@@ -27,7 +27,7 @@ void fragment() {
 		float on_floor = distance((floor(spot * 5.0 + 0.01) + 0.5) / 5.0, night.xyz) / night.w; // the edge is made of blocks
 		float nearest = dot(night.xyz - eye, way), half_ = sqrt(max(night.w * night.w - dot(night.xyz - eye, night.xyz - eye) + nearest * nearest, 0.0));
 		float through = max(min(nearest + half_, away) - max(nearest - half_, 0.0), 0.0) / night.w; // how much of the ball lies between the eyes and the thing
-		ALBEDO *= mix(0.26, 1.0, smoothstep(0.62, 1.0, on_floor)) * mix(0.42, 1.0, exp(-0.9 * through * through)); // squared, or the ball has an edge like a dome of glass
+		ALBEDO *= mix(0.18, 1.0, smoothstep(0.62, 1.0, on_floor)) * mix(0.38, 1.0, exp(-1.0 * through * through)); // squared, or the ball has an edge like a dome of glass
 	}
 }
 """
