@@ -2176,6 +2176,29 @@ func encounter(a, which: String) -> bool:
 				e.sliced = true
 			await frames(300)
 			assert("cramp_drag" in a.heard and "last_knock" in a.heard and a.heard.last_knock > a.heard.cramp_drag)
+		"fist_push":
+			a.wave = 1
+			stand_at(a, p, Vector3(18, 0, 12))
+			p.rotation.y = 0
+			p.god = true
+			var e = put.call("walker", 0, 1.4)
+			e.crawling = false
+			e.health = 10000
+			e.max_health = 10000
+			await frames(30)
+			p.grabs.take_throat(e)
+			await frames(64)
+			var arm = p.holds.on.throat
+			arm.next_claw = 4.0
+			arm.next_heave = 0.3
+			Input.action_press("back")
+			await frames(119)
+			Input.action_release("back")
+			await frames(15)
+			assert("throat_push" in a.heard and "held_heel" in a.heard, str(a.heard.keys()))
+			var last: int = a.heard.held_heel
+			await frames(69)
+			assert(a.heard.held_heel == last)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

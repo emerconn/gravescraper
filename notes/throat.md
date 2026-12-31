@@ -58,3 +58,5 @@ F with a zombie right in front of the player: the player holds the zombie as a s
 ## Sound
 
 - `--fight=arm_club,head_club,stone_club,club_drop,tip_over` starts with a miss, then four V hits. An arm slaps twice, a head bites, stone sheds chips, bare bone cracks. Dropping with a free hand gets a flop. Tipping a captive over the parapet with F starts a long cry.
+
+`--fight=fist_push` checks the grunt at the push and a scrape at each planted heel while the player backs away.

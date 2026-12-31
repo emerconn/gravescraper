@@ -426,6 +426,7 @@ func struggle(delta: float) -> void:
 	if next_heave <= 0 and claw > CLAWS.over and next_claw > 0.7: # the zombie throws the whole body back, and the player's arm feels that
 		next_heave = randf_range(1.7, 3.6)
 		heave = 0.0
+		arena.play_for_all("throat_push", captive.mouth(), captive.throat * randf_range(0.86, 1.09))
 		press.speed += Vector3(-1.5, 0.5, 0)
 		me.arms.speed += Vector3(-0.05, -0.12, -0.35)
 		me.body.speed += Vector3(0.03, -0.05, -0.25)
@@ -469,7 +470,7 @@ func spit(delta: float) -> void:
 		next_spit = SPITS.again
 
 # The zombie's feet step along with the player, the zombie's weight is on the player's arm, one hand holds on to the player's sleeve, and the other hand comes for the player's face.
-func pose(_delta: float, moved: float) -> void:
+func pose(delta: float, moved: float) -> void:
 	captive.close = true
 	captive.gaze = 0.0
 	captive.off = 0.0
@@ -504,6 +505,8 @@ func pose(_delta: float, moved: float) -> void:
 	if maxf(dragged, heaves) > 0.05:
 		for k in 2:
 			var digs := maxf(sin(clock * 8.3 + k * PI), 0) * dragged
+			if dragged > 0.24 and not captive.pieces[7 + k * 2].has("gone") and fmod(clock * 8.3 + k * PI, TAU) < delta * 8.3:
+				arena.play_for_all("held_heel", captive.pieces[7 + k * 2].mesh.global_position, randf_range(0.84, 1.14), linear_to_db(dragged))
 			captive.turn(2 + k * 2, 0.75 * maxf(dragged, heaves * 0.7) - 0.45 * digs, 0, (k * 2 - 1) * 0.16, 0.5 * maxf(dragged, heaves))
 			captive.turn(7 + k * 2, -0.12 - 0.7 * digs, 0, 0, 0.5 * maxf(dragged, heaves))
 	# The player's fist forces the zombie's chin up, and the chin comes down again to bite.
