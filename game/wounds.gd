@@ -189,7 +189,7 @@ static func bruise(e: Enemy, at: Vector3) -> void:
 	teeth.fastest = 3.2
 	teeth.life = 0.9
 	if randf() < 0.35: # the nose
-		e.arena.play("crack", e.position, randf_range(1.0, 1.4))
+		e.arena.play("nose_fold", e.mouth(), randf_range(0.8, 1.2))
 
 static func lost_share(e: Enemy) -> float:
 	return 1 - clampf(float(e.health) / e.max_health, 0, 1)

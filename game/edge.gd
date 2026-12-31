@@ -1081,7 +1081,7 @@ func drops() -> void:
 	crumbs(top(s), 14, off, 2.0)
 	arena.play("palm_free")
 	if below_hand() in ["floor", "well"]:
-		arena.play("shaft_draft")
+		arena.play("well_fall" if below_hand() == "well" else "shaft_draft")
 		chosen = true
 		me.last.falls_from(self)
 		leave_enemies()

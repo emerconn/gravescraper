@@ -717,7 +717,7 @@ func hits_corners(delta: float) -> void:
 		dust.spread = 55
 		dust.fastest = 3.5
 		dust.life = 0.9
-		arena.play_for_all("backfall", at, randf_range(0.9, 1.15), 2)
+		arena.play_for_all("haul_corner", at, randf_range(0.9, 1.15), 2)
 		me.rattle(1.5 * hard)
 		me.neck.speed += Vector3(1.5, randf_range(-1, 1), signf(way.cross(Vector3.UP).dot(hit.get_normal())) * 3.5) * hard
 		me.body.speed += me.basis.inverse() * hit.get_normal() * 2.2 * hard
@@ -725,7 +725,7 @@ func hits_corners(delta: float) -> void:
 
 # As `jerks`, by an arm as thick as the player: the player's hips leave the floor.
 func hauled_on() -> void:
-	arena.play_for_all("body_drag", me.position, randf_range(0.76, 0.88), 6 if held == null else -2)
+	arena.play_for_all("haul_skid", me.position, randf_range(0.88, 1.08), 2 if held == null else -5)
 	bumps.speed.y += randf_range(2.4, 3.4) if held == null else 0.8
 	sway += randf_range(-1.3, 1.3)
 	me.neck.speed += Vector3(randf_range(1.0, 2.0), randf_range(-0.8, 0.8), randf_range(-1.8, 1.8))
@@ -843,7 +843,7 @@ func railing(no: int) -> Array:
 # The zombie has the player.
 func taken_by(h: Hauler) -> void:
 	grudge.append(h.e)
-	arena.play_for_all("ankle_lock", ankle(h.k), randf_range(0.94, 1.04) * (1.0 if h != brute() else 0.7), 0.0 if h != brute() else 4.0)
+	arena.play_for_all("ankle_crush" if h == brute() else "ankle_lock", ankle(h.k), randf_range(0.94, 1.04))
 	me.rattle(0.8 if h != brute() else 1.6)
 	me.neck.speed += Vector3(1.6, 0, 1.2 - 2.4 * h.k)
 	beat = 0.0
@@ -1105,7 +1105,7 @@ func slung(delta: float) -> void:
 		return
 	pull = move_toward(pull, 0, delta * 4)
 	if fmod(t, 0.42) < delta:
-		arena.play("whip", null, 0.6 + 0.25 * t, 3)
+		arena.play("haul_whirl", null, 0.78 + 0.25 * t)
 		me.rattle(0.5)
 	if h.whirls(delta):
 		thrown(h)
@@ -1113,10 +1113,10 @@ func slung(delta: float) -> void:
 # The fist opens. Out over the edge, much further than two zombies would heave the player, or down into the grave.
 func thrown(h: BruteHaul) -> void:
 	me.collision_mask = me.MEETS
-	arena.play_for_all("brute_over", h.e.position + Vector3.UP * 2, h.e.throat * 1.5)
+	arena.play_for_all("haul_release", h.e.position + Vector3.UP * 2, h.e.throat * 1.5)
 	me.shake = 2.0
 	if goal.what == "grave":
-		arena.play("skull_floor", null, 0.7, 3)
+		arena.play("haul_buried")
 		arena.dig(goal.at, 4.0)
 		var by := h.e
 		sinks_in()
@@ -1545,8 +1545,7 @@ func tumbles(flat: Vector3, down: float) -> Vector3:
 		e.spins = signf(randf() - 0.5) * 1.5
 		me.neck.speed += Vector3(randf_range(-2, 2), randf_range(-2, 2), 3.0 * e.spins) * arena.hud.movement.value
 		me.rattle(1.6)
-		arena.play("hull_hit", at, randf_range(0.7, 0.85), 4)
-		arena.play("spine_wall", null, randf_range(0.9, 1.1))
+		arena.play("well_strike", at, randf_range(0.72, 1.08), 3 * smoothstep(6, 26, down))
 		arena.spray(at, out * 1.5 + Vector3.UP * (3 + down * 0.4), 1.4)
 	return flat
 

@@ -54,3 +54,5 @@ The user, 2026-12-29: "brutes should be able to drag me, too", and "much faster 
 - **Off the crane's floor is the end** (`adrift`; the user, 2026-12-29: "theres no tower below me because the crane moved the floor", a "perma death"): from the start of that floor until the floor is back on the tower there's no wall, no window and no floor below. Before, the player slid down a wall of air into the floor below, climbed back up and met no enemies.
 - **Never a routine** (`on_this`, `ENOUGH`): after twice on the same floor the zombies make the dragging short, so that the chain goes on with the fall.
 - **The boot** (`loses_boot`, `PRINTS`): a zombie that the player gets off the leg keeps the boot, and the player leaves blood behind until a boss is dead (`pays_off`).
+
+`--fight=brute_drag,dragged,boot` compares the fist and the long skids with a walker dragging the player. Only a brute spins the player in the air. The nose cracks without a chunk coming off.

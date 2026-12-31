@@ -134,7 +134,7 @@ func shaken(much: float) -> void:
 	e.flinch = 1.0
 	e.trunk.speed += Vector3(3, randf_range(-3, 3), randf_range(-2, 2))
 	if wobble >= 1:
-		arena.play_for_all("defiance", e.position + Vector3.UP * 2, 1.2)
+		arena.play_for_all("haul_roar", e.position + Vector3.UP * 2, 1.2)
 		let_go()
 		e.buckles()
 
@@ -199,7 +199,7 @@ func comes(delta: float) -> void:
 	if far < 0.35:
 		turn_to("looms")
 		last.clears(self)
-		arena.play_for_all("defiance", e.mouth(), 0.92)
+		arena.play_for_all("haul_roar", e.mouth(), 0.92)
 		me.rattle(1.2)
 	elif t > COMES.gives_up:
 		let_go()
@@ -213,7 +213,7 @@ func looms(delta: float) -> void:
 	shows(0.14, last.ankle(k) if sees_ankle else null)
 	if t > OVER_YOU and last.t > last.SEES:
 		turn_to("bends")
-		arena.play_for_all("brute_reach", e.mouth(), e.throat * 1.5)
+		arena.play_for_all("haul_inhale", e.mouth(), e.throat * 1.5)
 
 func bends(delta: float) -> void:
 	hunkers = lerpf(0.18, 1.0, smoothstep(0, GRABS, t))
@@ -267,7 +267,7 @@ func slings_you() -> void:
 					lasts = lerpf(ROUND.half, ROUND.whole, clampf((angle - 2.5) / TAU, 0, 1))
 	if whole:
 		last.look_to(last.way, -0.42) # at the brute, and the city flies past behind
-	arena.play_for_all("over_shoulder", e.position + Vector3.UP, 0.74, 5)
+	arena.play_for_all("haul_lift", e.position + Vector3.UP, 0.9, 2)
 
 func is_clear(angle: float, spin: float) -> bool:
 	var from: Vector3 = middle + Vector3.UP * (last.goal.e.high + 0.25 if last.goal.e.high > 0.9 else 1.3)

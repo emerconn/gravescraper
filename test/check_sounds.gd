@@ -1996,6 +1996,55 @@ func encounter(a, which: String) -> bool:
 			r.relent()
 			await frames(123)
 			assert("fist_earth" in a.heard and "fist_recedes" in a.heard)
+		"brute_drag":
+			a.go_to_floor(2)
+			a.timer = INF
+			a.to_spawn = 0
+			clear(a)
+			a.alive = 100
+			p.last.in_a_grave = 0.0
+			p.position = a.by_stairs(0, 6.5) + Vector3.UP * a.floor_y(2)
+			await frames(45)
+			p.god = false
+			a.hud.console.run("die brute")
+			for i in 900:
+				await physics_frame
+				if "haul_release" in a.heard:
+					break
+			await frames(120)
+			for cue in ["ankle_crush", "haul_skid", "haul_lift", "haul_release"]:
+				assert(cue in a.heard, cue + str(a.heard.keys()))
+		"well_drop":
+			a.Floors.picked.clear()
+			a.tower_seed = 5
+			a.go_to_floor(3)
+			a.timer = INF
+			a.to_spawn = 0
+			clear(a)
+			a.alive = 50
+			await frames(12)
+			for cell: Vector2i in a.map:
+				if not p.edge.stands(cell, 0):
+					continue
+				for way: Vector2i in a.Floors.WAYS:
+					if not a.rig.is_well(cell + way):
+						continue
+					var out := Vector3(way.x, 0, way.y)
+					var at: Vector3 = a.cell_center(cell.x, cell.y) + out * 0.5 + Vector3.UP * a.floor_y(3)
+					var ledge: Dictionary = p.edge.find(at, out)
+					if ledge:
+						p.position = at
+						p.edge.goes(ledge, "jump")
+						if p.edge.below_hand() == "well":
+							break
+						p.edge.ends()
+				if p.edge.how:
+					break
+			await frames(82)
+			assert(p.edge.below_hand() == "well")
+			p.edge.drops()
+			await frames(310)
+			assert("well_fall" in a.heard and "shaft_draft" not in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9
