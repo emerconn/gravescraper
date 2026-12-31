@@ -49,6 +49,50 @@ func bridges() -> void:
 	check(a.next != null and b.torn > 4, "and then the next floor comes for both")
 	await all_at("the bridge is gone")
 
+# The giant walks past both towers at the same moment, one hand for both, and a friend who comes later finds the giant where the giant is (colossus.gd).
+func giants() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.timer = INF
+	a.player.god = true
+	var c = a.city.colossus
+	var n: int = range(12, 23).filter(func(f: int) -> bool: return c.fits(a.tower_seed, f, 3))[0]
+	if who == 0:
+		a.go_to_floor(n)
+	check(await until(func() -> bool: return a.wave == n, 10), "both are on the floor of the hand")
+	a.timer = INF
+	a.to_spawn = 0
+	c.visit = 3
+	c.makes(true)
+	await all_at("before the visit")
+	if who == 0:
+		check(c.calls(3) == n, "the giant comes on floor %d" % n)
+	check(await until(func() -> bool: return c.t >= 0 and c.visit == 3, 5), "for both")
+	c.t = c.BLOCKS * c.PACE + 1.0 + c.t
+	var clock: float = Time.get_unix_time_from_system() - c.t
+	FileAccess.open(notes + "/%d.t" % who, FileAccess.WRITE).store_string("%f" % clock)
+	check(await until(func() -> bool: return is_instance_valid(c.hand) and c.hand.act == "feels", 45), "the hand comes over both edges")
+	check(absf(clock - float(FileAccess.get_file_as_string(notes + "/%d.t" % (1 - who)))) < 1.6, "at the same moment")
+	if who == 1: # the friend's shots hurt the hand of both
+		c.hand.hurts(2, 0.5)
+		c.hand.hurts(2, 0.6)
+	check(await until(func() -> bool: return c.hand.off[2], 5), "a finger comes off for both")
+	await wait(1.0)
+	if who == 1: # as a friend who comes in the middle
+		var told: Array = c.state()
+		c.leaves()
+		c.stands()
+		await wait(0.2)
+		c.hear_state(told)
+		check(is_instance_valid(c.hand) and c.hand.off[2] and c.rows.size() == told[3].size() and c.stay == c.NEVER, "a friend who comes later finds the hand without the finger")
+	await all_at("a finger is off")
+	if who == 0:
+		for k in [0, 1]:
+			c.hand.hurts(k, 1.0)
+	check(await until(func() -> bool: return c.falls >= 0, 16), "with three fingers off the giant falls for both")
+	check(await until(func() -> bool: return c.falls >= 99, 20), "and leans there for both")
+	await all_at("the giant is dead")
+
 # The floor that hangs from a crane leans the same way for everybody, and drops for everybody.
 func hoisted() -> void:
 	await in_order([0, 1])

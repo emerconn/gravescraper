@@ -25,6 +25,7 @@ uniform vec3 lamp = vec3(1.0, 0.7, 0.4); // of the player's floor
 uniform float wind = 0.3;
 uniform vec4 crane = vec4(0.0); // x and z of the tower, and x and z of the floor that a crane has carried off from there: no cloud on the whole way
 uniform float opens = 0.0; // and how far that hole has opened
+uniform vec4 wades = vec4(0.0); // x and z of the giant (colossus.gd), how wide the clouds part there, and how far
 varying vec3 at;
 varying flat vec3 self; // which column, and how far down the column goes
 """ + Kaboom.NOISE + Kaboom.LOOK + """
@@ -38,6 +39,9 @@ void vertex() {
 	vec2 way = crane.zw - crane.xy, off = p - crane.xy;
 	off -= way * clamp(dot(off, way) / max(dot(way, way), 0.01), 0.0, 1.0);
 	full *= 1.0 - opens * smoothstep(130.0, 95.0, length(off) + (n - 0.5) * 60.0); // or nobody sees the crane, and the chains up to the crane (the user, twice)
+	vec2 to_giant = wades.xy - middle, there = p - middle;
+	there -= to_giant * clamp(dot(there, to_giant) / max(dot(to_giant, to_giant), 0.01), 0.0, 1.0); // and all the way to the player's floor
+	full *= 1.0 - wades.w * smoothstep(1.2, 0.7, (length(there) + (n - 0.5) * 40.0) / max(wades.z, 1.0));
 	float bottom = sea - 4.0 - hash(p + 5.0) * 2.5 * full;
 	top = mix(bottom + 0.5, max(top, bottom + 1.0), full);
 	// Around the player's floor the sea lies lower, so nobody ever fights in a cloud. A floor far below has the whole sea overhead, and floor 10 only a gap.
@@ -136,6 +140,7 @@ func step(delta: float, lamp: Color, shines: float) -> void:
 	var here: Vector3 = city.outside.affine_inverse() * (arena.crane.middle if arena.crane else arena.slab.middle if arena.slab else arena.player.position)
 	s.set_shader_parameter("crane", Vector4(city.middle.x, city.middle.z, here.x, here.z))
 	s.set_shader_parameter("opens", opens)
+	s.set_shader_parameter("wades", city.colossus.parts_clouds())
 	s.set_shader_parameter("lamp", Vector3(lamp.r, lamp.g, lamp.b))
 	s.set_shader_parameter("shines", shines)
 	s.set_shader_parameter("wind", city.now.wind)

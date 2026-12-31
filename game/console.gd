@@ -52,6 +52,7 @@ slab [1 to 3]       the next floor hangs on chains over this floor, or over a fl
 collector           the Collector comes now, as when you stay too long on a floor
 soul                you die, and play on inside an enemy, as a dead friend does
 topple              the skyscraper beside the tower falls past the floor, once in a run
+colossus [1 to 4]   a visit of the giant on the horizon: behind the city, in the city, beside the tower, or the hand
 bridge              the floor of this tower where the tower next door falls against the player's floor, right before the fall. Once more: the bridge gives
 freefall            the floor breaks away, and the fight goes on in the air, once in a run
 burn                sets fire to what the player looks at, or to whatever burns near there
@@ -78,7 +79,7 @@ haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a fri
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const HARMLESS := ["help", "tree", "lobby", "arrive", "sound", "fps", "dots", "vsync", "pause", "report", "crash", "try", "wait", "address", "haunt", "see", "boxes"] # a climb with one of the other commands brings no coffin nails (nails.gd)
-const COMMANDS := ["god", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "show", "show", "show", "things", "rodeo"]
+const COMMANDS := ["god", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "show", "show", "show", "things", "rodeo", "colossus"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
 const SPOTS := ["door", "tracks", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit", "stage"] # and everything else that `go` finds
@@ -278,6 +279,7 @@ func run(line: String) -> String:
 		"slab": return do_slab(number)
 		"train": return do_train()
 		"topple": return "The skyscraper leans, and falls in some ten seconds" if arena.city.topple.goes() else "The skyscraper has fallen already."
+		"colossus": return "Floor %d. Look out of the tower" % arena.wave if arena.city.colossus.calls(number - 1) else "Not now"
 		"bridge": return do_bridge()
 		"freefall": return do_freefall()
 		"bolt": return do_bolt(arg)

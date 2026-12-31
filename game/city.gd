@@ -9,6 +9,7 @@ const Bolt := preload("res://game/bolt.gd")
 const Clouds := preload("res://game/clouds.gd")
 const Topple := preload("res://game/topple.gd")
 const Bridge := preload("res://game/bridge.gd")
+const Colossus := preload("res://game/colossus.gd")
 const Rain := preload("res://game/rain.gd")
 const STREET := -120.0 # how far down the street is from the first floor
 const BLOCK := 54.0 # from one street to the next
@@ -415,6 +416,7 @@ var street := Street.new() # what lies down there, and who falls on the street
 var beacons := MultiMeshInstance3D.new() # the lights on the tips of the towers
 var laid := 0 # the tower that the whole city was made for
 var topple := Topple.new() # the tower beside the player's tower that falls once
+var colossus := Colossus.new() # the giant who walks behind the city, and comes nearer
 var falls_one := 0 # which of `tops` that is
 var beside := {} # and on which side which of `tops` may fall against the player's floor (bridge.gd)
 
@@ -461,6 +463,8 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	street.make_way(arena.ground_plan(arena.tower_seed, 1))
 	add_child(topple)
 	topple.setup(self, moon)
+	add_child(colossus)
+	colossus.setup(self, moon)
 	kaboom.light.light_color = Color("ff8a30")
 	kaboom.light.omni_range = 8
 	kaboom.light.light_energy = 0
@@ -505,6 +509,7 @@ func move_to_friends() -> void:
 	lay_out()
 	street.lay_down(self)
 	topple.stands()
+	colossus.stands()
 	street.make_way(arena.ground_plan(arena.tower_seed, maxi(arena.wave, 1)))
 
 # Fills the list with every tower but ours.
@@ -518,11 +523,17 @@ func skyline(rng: RandomNumberGenerator) -> void:
 			if x == 1 and z == -1:
 				falls_one = tops.size()
 				building(at, Topple.WIDE.x, Topple.WIDE.y, Topple.TALL, rng, Topple.KINDS[rng.randi() % Topple.KINDS.size()])
+			elif x == 5 and z == 0: # the dead giant leans there (colossus.gd)
+				building(at + Vector3(16, 0, 0), 34, 34, 350, rng, 2)
 			elif Vector2i(x, z) in Bridge.SIDES:
 				beside[Vector2i(x, z)] = tops.size()
 				Bridge.Look.raise(self, at, Vector2i(x, z), rng)
 			else:
-				fill_block(at, far, rng, 85.0 if x == 1 and z == 0 else INF) # that tower falls past there
+				fill_block(at, far, rng, 85.0 if x == 1 and z == 0 else view(x, z)) # that tower falls past there
+
+# On one side the player always looks far out over the city, from floor 3 on: there the towers stay low, and there the giant walks (colossus.gd).
+func view(x: int, z: int) -> float:
+	return 112.0 + 14 * x if x > 0 and x < 8 and absi(z) <= x * 0.65 else INF
 
 func add(m: GeometryInstance3D) -> void:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

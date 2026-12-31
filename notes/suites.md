@@ -22,6 +22,7 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `gore`, `wares`, `noises` | `test_gore.gd`, `test_wares.gd` | Wounds, pickups, stairs, fire, spitters. Reloads, blows, upgrades, console, boss. Every sound, really made |
 | `fliers`, `drones`, `mech` | `test_fliers.gd`, `test_mech.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
 | `kaboom`, `topple` | `test_kaboom.gd` | KABOOM, topple |
+| `giant`, `palm` | `test_colossus.gd` | The giant's visits, and the hand |
 | `freefall` to `freefall5` | `test_freefall.gd` | Free fall |
 | `worm`, `throat`, `burst`, `meal`, `mistakes`, `robot` | `test_worm*.gd` | Worm |
 | `bot` | `test_rules.gd` | A bot clears and climbs three floors |
@@ -56,7 +57,7 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `kinds`, `wings`, `faces`, `chiefs` | `coop` | Special enemies, fliers, parasites and bosses, the same for both |
 | `shows`, `walls`, `bang` | `coop` | What one player does or breaks, the friend sees |
 | `storm`, `amid3`, `amid4` | `coop` | Three break everything. A friend joins amid lightning or worm |
-| `hoisted`, `plunge`, `plunge2`, `crushed` to `crushed5`, `tides`, `called`, `bridges`, `studio` | `coop` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
+| `hoisted`, `plunge`, `plunge2`, `crushed` to `crushed5`, `tides`, `called`, `bridges`, `giants`, `studio` | `coop` | Crane, falling floor, slab, tides, bell, bridge and giant, the same for all |
 | `grip`, `reach`, `raised`, `lifts`, `rides`, `bombed`, `eaten`, `roped`, `loose`, `dolls` | `coop` | Fist, box, staff, doll, a friend in the air, on a brute, on the warhead, in the worm, on the sled. Things |
 | `hangs`, `over`, `owed`, `fallen` | `coop` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `coop` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |

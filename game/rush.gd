@@ -1232,7 +1232,8 @@ func burn() -> void:
 				l.out = not l.to
 				l.turns = INF
 				light(l, float(l.to))
-		elif dip > 0 and not l.out:
+		elif (dip > 0 or l.get("dips", false)) and not l.out: # once more at the end, or the lamp stays held for good
+			l.dips = dip > 0
 			light(l, 1 - dip * 0.75)
 
 func light(l: Dictionary, much: float) -> void:

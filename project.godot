@@ -62,6 +62,10 @@ textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 
+quake={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 bounce_at={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

@@ -698,6 +698,9 @@ func gnaws(cell: Vector2i, far: float, ahead: Vector3) -> void:
 
 # A shot meets the worm (shots.gd and everything else that shoots). Returns whether the shot has met the worm at all.
 func shot(what: Variant, at: Vector3, damage: float, dir: Vector3) -> bool:
+	if is_instance_valid(what) and what is Node and what.has_meta("giant"): # flesh that is no enemy, too (colossus_hand.gd)
+		what.get_meta("giant").shot(what, at, damage, dir)
+		return true
 	if not is_instance_valid(what) or not what is Node or not what.has_meta("worm"):
 		return false
 	if what.has_meta("throat"):
@@ -721,6 +724,8 @@ func shot(what: Variant, at: Vector3, damage: float, dir: Vector3) -> bool:
 	return true
 
 func blasted(at: Vector3, reach: float, damage: int) -> void:
+	if is_instance_valid(arena.city.colossus.hand):
+		arena.city.colossus.hand.shock(at, reach, damage)
 	if mood == "goes" and damage >= 20 and range(0, Look.RINGS, 3).any(func(i: int) -> bool: return body.parts[i].origin.distance_to(at) < reach + Look.WIDE):
 		body.flash = 1.0
 		hurts(damage)
@@ -732,7 +737,7 @@ func beaten(reach: float, damage: float) -> bool:
 	var me: Node3D = arena.player
 	var eye: Vector3 = me.camera.global_position
 	var ahead: Vector3 = -me.camera.global_basis.z
-	if mood != "goes" or not body or not hides:
+	if (mood != "goes" or not body or not hides) and not is_instance_valid(arena.city.colossus.hand):
 		return false
 	var hit: Dictionary = arena.ray(eye, eye + ahead * reach, Arena.ENEMY)
 	return hit and shot(hit.collider, hit.position, damage, ahead)

@@ -183,6 +183,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **lightning**: `bolt`
 - **kaboom**: `kaboom` `burnt`
 - **topple**: `topple`
+- **colossus**: a giant. `colossus` `colossus_hand`
 - **freefall**: `freefall` `gutted` `adrift` `faller`
 - **glide**: smooth between two steps. `glide`
 - **speed**: before you add an effect or a shader. `bits` `dice.gdshaderinc` `lines` `turns.gdshaderinc`
@@ -201,7 +202,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **lobby**: `lobby` `plot` `sitter` `pelt` `tower_sign` `epitaph` `wakers` `clinger` `churchyard`
 - **host**: joining. `net` `host` `door`
 - **meeting**: `meet` `wire`
-- **relay**: between strict routers. `relay`
+- **relay**: `relay`
 - **voices**: friends talk, enemies hear. `voices` `noise`
 - **tower**: a phone. `haunt` `stone_hand` `phone` `qr` `tower.html`
 

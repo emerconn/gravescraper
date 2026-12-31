@@ -9,11 +9,11 @@ Guns and attachments: bets:bets trials:trials2 over:edge gore:gore rope:rope gun
 Your hands and the box: soul:soul freefall:freefall5 hand:hand ride:ride loose:sled box:box hand:hand2 arm:arm staff:staff carriers:carry wares:noises lessons:lessons2 doll:doll loose:throws rodeo:rodeo
 Hanging, flying and dying: afterlife:collector flight:flight lost:lost freefall:freefall3 rig:railings last:dying edge:ledge slab:slab4 hook:hook slab:slab5 lessons:lessons
 Crawlers, climbers and falls: worm2:mistakes start:starts crowds:crowds goals:goals heap:hunts2 slab:slab7 debt:debt heap:heap heap:rest waydown:down1 lessons:lessons3
-Crows and bosses: kaboom:kaboom rush:bell fliers:drones fliers:fliers bosses:wheel trials:trials bosses:climber arrival:arrives bosses:ram bosses:hurler check:routers relay:relay
+Crows and bosses: kaboom:kaboom rush:bell fliers:drones fliers:fliers bosses:wheel trials:trials bosses:climber arrival:arrives bosses:ram bosses:hurler check:routers relay:relay colossus:giant colossus:palm
 Chaos, threads and the phone: tower:tower edge:ledge2 chaos:chaos crossing:crossing goals:wages mech:mech overboard:overboard worm:worm chaos:seams snarl:snarl threads:threads
 The way down: last:dying2 waydown:real worm2:robot signs:signs waydown:down3 slab:slab6 waydown:down2 waydown:again report:report
 Friends in tides and bells: coop:collects coop:storm coop:plunge coop:plunge2 coop:bells coop:hoisted coop:called coop:crushed coop:crushed2 coop:tides coop:bang
-Friends see the same: coop:talks coop:hollers coop:overheard coop:amid3 coop:amid2 coop:chiefs coop:leftovers coop:bridges coop:haunted coop:unfound coop:studio
+Friends see the same: coop:talks coop:hollers coop:overheard coop:amid3 coop:amid2 coop:chiefs coop:leftovers coop:bridges coop:haunted coop:unfound coop:studio coop:giants
 Friends go down: coop:souls coop:hangs coop:amid coop:down coop:owed coop:heirs coop:amid4 coop:fallen coop:crushed3 coop:crushed4 coop:crushed5
 Friends join late: coop:shows coop:hosts coop:flown coop:join coop:late coop:stalls coop:gathers coop:picks coop:parts coop:deserted coop:alone
 Friends fight together: coop:climb coop:restless coop:fight coop:kinds coop:latecomer coop:wings coop:faces

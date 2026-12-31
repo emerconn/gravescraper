@@ -178,7 +178,7 @@ func wants() -> bool:
 	if is_instance_valid(arena.mast) and arena.mast.number > arena.wave: # the crane has come for the next floor, and the tower would fall through the crane
 		return false
 	var rush: Node3D = arena.rush
-	if arena.shell or arena.crane or arena.slab or arena.goal and arena.goal.bridge or arena.is_dark() or arena.boss_due or is_instance_valid(arena.boss) or arena.timer > rush.STOPPED or arena.stage.now() != "":
+	if city.colossus.t >= 0 or arena.shell or arena.crane or arena.slab or arena.goal and arena.goal.bridge or arena.is_dark() or arena.boss_due or is_instance_valid(arena.boss) or arena.timer > rush.STOPPED or arena.stage.now() != "":
 		return false
 	if arena.player.edge.how or arena.player.flight.how or arena.player.down or not arena.get_tree().get_nodes_in_group("drones").is_empty():
 		return false
@@ -483,14 +483,18 @@ func crush() -> void:
 		if low > u.top - 2:
 			continue
 		u.top = low
-		u.tower.foot.y = low
-		for i: int in range(u.tower.first, u.tower.first + u.tower.many):
-			var b: Array = city.list[i]
-			var bottom: float = b[1].y - b[0].y / 2
-			var top := minf(bottom + b[0].y, low)
-			put(i, Vector3(b[0].x, top - bottom, b[0].z) if top > bottom else Vector3.ZERO, Vector3(b[1].x, (top + bottom) / 2, b[1].z), Basis(Vector3.UP, b[2]), b[3])
-		for tip: int in range(u.tower.tip, u.tower.tip + u.tower.tips):
-			city.beacons.multimesh.set_instance_transform(tip, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+		squash(u.tower, low)
+
+# So much of a tower is left, and the lights on the tip are gone.
+func squash(o: Dictionary, low: float) -> void:
+	o.foot.y = low
+	for i: int in range(o.first, o.first + o.many):
+		var b: Array = city.list[i]
+		var bottom: float = b[1].y - b[0].y / 2
+		var top := minf(bottom + b[0].y, low)
+		put(i, Vector3(b[0].x, top - bottom, b[0].z) if top > bottom else Vector3.ZERO, Vector3(b[1].x, (top + bottom) / 2, b[1].z), Basis(Vector3.UP, b[2]), b[3])
+	for tip: int in range(o.tip, o.tip + o.tips):
+		city.beacons.multimesh.set_instance_transform(tip, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
 # --- Up here ---
 

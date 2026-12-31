@@ -11,6 +11,7 @@ extends RefCounted
 #   last    the last enemy (rush.gd), until the enemy bursts
 #   bell    the bell swings
 #   bridge  the tower next door falls, or lies against the floor (bridge.gd)
+#   hand    the giant's hand is on the floor (colossus_hand.gd). Tides go on meanwhile, because the hand takes enemies too
 #   corner  a corner of the floor that hangs from a crane is down
 #   limbs   every enemy is dead, and what's left of the dead is about to come up
 #   worm    the worm is on the way through the floor (worm.gd). The worm also comes in the middle of a tide that is all here
@@ -18,7 +19,7 @@ extends RefCounted
 #   ride    the player sits on a brute (ride.gd). A tide goes on meanwhile, but nothing new begins
 # Only the bell doesn't ask. A player who rings the bell wants everything at once.
 
-const FOLLOWS := {limbs = ["heap"], feint = ["tide"], tide = ["worm"], breath = ["tide", "feint"]} # what belongs to the moment, and needn't wait
+const FOLLOWS := {hand = ["breath", "feint", "tide"], limbs = ["heap"], feint = ["tide"], tide = ["worm"], breath = ["tide", "feint"]} # what belongs to the moment, and needn't wait
 
 var arena: Node3D
 
@@ -45,6 +46,8 @@ func now() -> String:
 		return "bell"
 	if arena.goal and arena.goal.bridge and arena.goal.bridge.is_busy():
 		return "bridge"
+	if is_instance_valid(arena.city.colossus.hand):
+		return "hand"
 	if arena.crane and arena.crane.falling:
 		return "corner"
 	if arena.worm.comes():

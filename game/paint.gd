@@ -49,6 +49,7 @@ uniform vec4 pale = vec4(1.0); // this body's own skin,
 uniform vec4 dyed = vec4(1.0); // and cloth
 global uniform vec4 heart_at; // where the player's heart beats, and how dark everything has gone (sight.gd)
 global uniform vec4 heart_rings; // how far the last two beats have run out, and how strong each ring is
+global uniform vec4 quake; // a step of the giant (colossus.gd): from which side, a clock in seconds, and how strong
 global uniform vec4 rain; // how much falls now, a clock in seconds, how wet everything under the sky is, and how much of that has dried under the next floor (rain.gd)
 varying vec2 at;
 varying vec2 in_face; // from the middle of this side of the box, in metres
@@ -236,6 +237,12 @@ void fragment() {
 					slope += ring.xy * 0.45;
 					paint += vec3(0.3, 0.36, 0.4) * min(ring.z, 1.0);
 					glint = vec3(0.1, 0.135, 0.15) * min(ring.z, 1.0); // a little light, as the drops have, or nobody sees a ring on a dark floor
+				}
+				if (quake.w > 0.004 && pool > 0.0) { // the water shivers in rings that run in from the rims
+					vec2 cell = floor(p / 40.0), mid = mod(floor(p), 40.0) - 20.0 + 7.0 * (vec2(rnd(cell), rnd(cell + 9.0)) - 0.5);
+					float far_in = length(mid), wave = sin(far_in * 0.85 + quake.z * 34.0) * quake.w * smoothstep(24.0, 12.0, far_in) * clamp(1.6 - max(pixel.x, pixel.y), 0.0, 1.0);
+					slope += mid / max(far_in, 0.5) * wave * 0.5 * pool;
+					glint += vec3(0.11, 0.14, 0.155) * max(wave, 0.0) * pool;
 				}
 				if (bled > 0.5) { // the seams fill first, then the hollows, and in a pool the stones are gone
 					float small = clamp(max(pixel.x, pixel.y) * 1.2 - 0.4, 0.0, 1.0); // blocks smaller than a pixel

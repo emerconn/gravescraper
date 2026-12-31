@@ -9,7 +9,7 @@ paths:
 
 Everything outside the tower is boxes in a few multimeshes, painted by shaders, so more towers, rooms and clouds cost next to nothing. The crowd on the player's floor must stay the most noticeable thing.
 
-Neighbours: [lightning](lightning.md), [the KABOOM](kaboom.md), [the skyscraper that falls](topple.md), [colours and darkness](colours.md), [wind and fog](wind.md), [lamps](light.md), [a floor that leans](lean.md).
+Neighbours: [lightning](lightning.md), [the KABOOM](kaboom.md), [the skyscraper that falls](topple.md), [the giant](colossus.md), [colours and darkness](colours.md), [wind and fog](wind.md), [lamps](light.md), [a floor that leans](lean.md).
 
 ## Files
 
