@@ -21,6 +21,8 @@ vec3 gusts(vec3 at) {
 }
 """
 const EDGES := 64 # near the player, that water drips from
+const BLASTS := 4 # explosions at once that push the rain aside
+const FRONT := 48.0 # m/s: slower than real life, or nobody would see the front run out
 const FALLS := """
 shader_type particles;
 render_mode disable_force, disable_velocity;
@@ -35,10 +37,13 @@ uniform vec4 gun; // where the back of the gun is that the player holds, and how
 uniform vec3 muzzle;
 uniform vec4 edges[EDGES]; // where water drips from: the middle of an edge 2 m long, and which way the edge runs (0 along x, 1 along z)
 uniform int dripping = 0; // how many of the edges are there
+uniform vec4 blasts[BLASTS]; // where something has just exploded, and how far the blast reaches
+uniform vec2 fronts[BLASTS]; // how far the front of each blast had got a frame ago, and now
 const uint ON_GUN = 16u; // the first drops only ever hit the gun,
 const uint DRIPS = 5u; // and the next only drip from edges, five from each
 const float HIGH = 10.0; // metres over the eyes where a drop begins
 const float LASTS = 0.4; // seconds a drop flies apart
+const vec2 THROWS = vec2(9.0, 34.0); // m/s that a blast throws a drop, at the end of the blast's reach and more towards the middle. The drops fall at 21
 //GUSTS
 
 float dice(inout uint s) {
@@ -63,6 +68,19 @@ void process() {
 		bool again = RESTART || CUSTOM.x < -1.5;
 		float kind = CUSTOM.y;
 		vec3 way = kind < 0.5 ? fall + gusts(TRANSFORM[3].xyz) : kind > 4.5 ? VELOCITY : drifts + 0.35 * gusts(TRANSFORM[3].xyz);
+		if (!again) { // USERDATA1.yzw: how fast an explosion throws the drop. Falls off soon, and the drop falls again
+			for (int i = 0; i < BLASTS; i++) {
+				vec3 from = TRANSFORM[3].xyz - blasts[i].xyz;
+				float away = length(from);
+				if (away >= fronts[i].x && away < fronts[i].y && away < blasts[i].w) {
+					float much = 1.0 - away / blasts[i].w;
+					again = again || much > 0.72 && CUSTOM.x < 0.0 && kind < 0.5; // in the fire there is no water
+					USERDATA1.yzw += (from / max(away, 0.3) + vec3(0.0, 0.25, 0.0)) * (THROWS.x + THROWS.y * much) * (0.7 + 0.6 * CUSTOM.z);
+				}
+			}
+			USERDATA1.yzw *= exp(-DELTA * (kind > 0.5 && kind < 4.5 ? 1.5 : 2.6));
+			way += USERDATA1.yzw * step(CUSTOM.x, -0.01);
+		}
 		TRANSFORM[0].xyz = way; // DROP lays the blocks of the drop along the way
 		if (!again && CUSTOM.x >= 0.0) {
 			CUSTOM.x += DELTA;
@@ -100,6 +118,7 @@ void process() {
 			}
 		}
 		if (again) {
+			USERDATA1.yzw = vec3(0.0);
 			bool hot = mine > 1.0 - ash;
 			float slow = max(max(snow, ember), float(hot));
 			CUSTOM = vec4(-1.0, hot ? (dice(s) > 0.55 ? 3.0 : 2.0) : ember > 0.5 ? 3.0 : snow, dice(s), 0.7 + 0.6 * dice(s));
@@ -231,11 +250,13 @@ var due := 0.0 # seconds until the next picture
 var looked := 0.0 # and until the next look for edges
 var clock := 0.0 # for the rings in the puddles (paint.gd), which must not ask for TIME
 var wet := 0.0 # how wet everything under the sky is
+var blasts := [] # [where and how far, how far the front has got]
+var calm := true # the shader knows of no blast
 var roofed := 0.0 # how dry everything on the player's floor is again, because the next floor hangs over the player
 
 func setup(from: Node3D) -> void:
 	arena = from
-	falls = Arena.shaded(FALLS.replace("EDGES", str(EDGES)).replace("//GUSTS", GUSTS))
+	falls = Arena.shaded(FALLS.replace("EDGES", str(EDGES)).replace("BLASTS", str(BLASTS)).replace("//GUSTS", GUSTS))
 	drop = Arena.shaded(DROP)
 	process_material = falls
 	draw_pass_1 = blocks()
@@ -303,11 +324,34 @@ func step(delta: float, now: Dictionary, wind: float, gust: Vector3, ash: float,
 	for what: Array in [["fall", fall], ["drifts", down * (Vector3(wind * 2.6, 1.1 if rises else -1.5, wind) + gust)], ["snow", float(now.snow > now.rain)], ["ember", float(rises)], ["ash", ash]]:
 		falls.set_shader_parameter(what[0], what[1])
 
+# An explosion throws all drops outwards, and for a moment no rain falls there.
+func blast(at: Vector3, reach: float) -> void:
+	if visible:
+		blasts.push_front([Vector4(at.x, at.y, at.z, reach * 3.0 + 3.0), 0.0])
+		blasts.resize(mini(blasts.size(), BLASTS))
+
+func pushes(delta: float) -> void:
+	if not blasts and calm:
+		return
+	calm = blasts.is_empty()
+	var there := PackedVector4Array()
+	var fronts := PackedVector2Array()
+	for b: Array in blasts:
+		there.append(b[0])
+		fronts.append(Vector2(b[1], b[1] + FRONT * delta))
+		b[1] += FRONT * delta
+	blasts = blasts.filter(func(b: Array) -> bool: return b[1] < b[0].w)
+	there.resize(BLASTS)
+	fronts.resize(BLASTS)
+	falls.set_shader_parameter("blasts", there)
+	falls.set_shader_parameter("fronts", fronts)
+
 # The rain falls around whichever camera looks, also in the player's grave, where the game stands still.
 func _process(delta: float) -> void:
 	var eyes: Camera3D = get_viewport().get_camera_3d()
 	if not visible or not eyes:
 		return
+	pushes(delta)
 	var eye := eyes.global_position
 	falls.set_shader_parameter("eye", eye)
 	falls.set_shader_parameter("ahead", (-eyes.global_basis.z * Vector3(1, 0, 1)).normalized())

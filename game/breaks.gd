@@ -126,6 +126,7 @@ func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	arena.freefall.blast(at, reach)
 	arena.mist.sweep(at, reach * 1.3)
 	arena.flutter.blast(at, reach)
+	arena.city.rain.blast(at, reach)
 	arena.album.bang(at, reach)
 	arena.clots.blast = Vector4(at.x, at.y, at.z, reach * 1.2)
 	arena.player.edge.blast(at, reach)
