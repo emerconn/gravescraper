@@ -20,6 +20,7 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	straw_lands = 6.0, straw_spill = 8.0, pin_meat = 12.0, straw_fall = 9.0,
 	teacher_word = 14.0, teacher_nod = 14.0, buried_laugh = 15.0, spade_earth = 10.0, lamp_match = 21.0,
 	teacher_hat = 10.0,
 	sled_ribs = 8.0, sled_cloth = 8.0, sled_spray = 8.0, sled_shins = 9.0, sled_wall = 10.0,
@@ -262,6 +263,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	straw_cry = -3.0,
+	straw_grip = 0.0, straw_skin = 1.0, straw_death = -1.0, straw_jerk = 0.0, straw_husk = -2.0,
+	straw_lands = -1.0, straw_spill = 2.0, straw_teeth = 3.0, straw_pin = 2.0, pin_meat = 3.0,
+	doll_rattle = 0.0, straw_knock = 3.0, straw_fall = 4.0,
 	teacher_word = 3.0, teacher_nod = 3.0, buried_laugh = 4.0, spade_earth = 0.0, lamp_match = 4.0,
 	teacher_hat = 0.0, paper_done = 3.0,
 	sled_ribs = 4.0, sled_cloth = 0.0, sled_spray = 0.0, sled_shins = 3.0, sled_wall = 5.0,
@@ -633,6 +638,10 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	straw_cry = 1,
+	straw_grip = 1, straw_skin = 1, straw_death = 1, straw_jerk = 1, straw_husk = 1,
+	straw_lands = 2, straw_spill = 1, straw_teeth = 1, straw_pin = 2, pin_meat = 3,
+	doll_rattle = 2, straw_knock = 2, straw_fall = 2,
 	teacher_word = 2, teacher_nod = 2, buried_laugh = 1, spade_earth = 1, lamp_match = 2,
 	teacher_hat = 2, paper_done = 1,
 	sled_ribs = 2, sled_cloth = 4, sled_spray = 4, sled_shins = 4, sled_wall = 2,
@@ -1353,6 +1362,8 @@ static func recipes() -> Dictionary:
 	Foley.speech_cues(r)
 	Foley.downhill_sled(r)
 	Foley.spade_lesson(r)
+	Foley.doll_sounds(r)
+	Foley.trapped_voice(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

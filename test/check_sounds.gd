@@ -51,7 +51,7 @@ func _initialize() -> void:
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
 			a.tower_seed = 11
-		if scenes[i] in ["sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] in ["blocks", "burrow", "breach"]:
 			for tower_seed in range(1, 200): # same long way round as the holes suite
@@ -2584,6 +2584,38 @@ func encounter(a, which: String) -> bool:
 			d.ends(true)
 			await frames(162)
 			assert("buried_laugh" in a.heard)
+		"straw":
+			stand_at(a, p, Vector3(18, 0, 18))
+			const Puppet := preload("res://game/doll.gd")
+			Puppet.takes(p, Puppet.lies(a, 3, p.position - p.basis.z * 1.2 + Vector3.UP * 0.6, Vector3.ZERO))
+			await frames(31)
+			var d = p.holds.on.doll
+			d.hit()
+			await frames(32)
+			var e = dummy(a, Vector3(16, 0, 10))
+			d.meets(e)
+			await frames(52)
+			d.hit()
+			await frames(54)
+			if is_instance_valid(e):
+				e.hurt(100000)
+			await frames(23)
+			d.meets(dummy(a, Vector3(18, 0, 9)))
+			await frames(37)
+			Input.action_press("melee")
+			await frames(28)
+			d.stabs()
+			await frames(26)
+			for k in 5:
+				for j in 19:
+					d.shakes(Vector2(0.054 if k % 2 else -0.054, 0))
+					await physics_frame
+			Input.action_release("melee")
+			await frames(56)
+			for cue in ["straw_teeth", "pin_meat", "doll_rattle", "straw_cry"]:
+				assert(cue in a.heard, cue)
+			d.bursts()
+			await frames(73)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

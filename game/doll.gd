@@ -136,7 +136,7 @@ func _init(player: CharacterBody3D, faces: int, place: Transform3D, whose := 0) 
 	arena.game.add_child(look)
 	look.global_transform = from
 	me.limbs.hold_on(fist, "fist")
-	arena.play("staff_take", null, 1.35, -4)
+	arena.play("straw_grip")
 	arena.hud.learn.call("doll")
 
 # [which of LOOSE in mate.gd, the byte, where], for friends.
@@ -168,7 +168,7 @@ func meets(e: Variant) -> void:
 	used = 0
 	look.shows_face(Look.face_of(e) if not mighty(e) or Look.face_of(e) != Look.NOBODY else Look.GIANT)
 	arena.hud.learn.call("doll_face")
-	arena.play("club_peel", null, 1.3, -2)
+	arena.play("straw_skin")
 	arena.tracer(look.heart(), e.middle(), Color("8a1418"), 0.012, 0.25)
 	straws(8)
 
@@ -211,7 +211,7 @@ func dies() -> void:
 	look.stuck(0)
 	look.shows_face(Look.NOBODY)
 	look.wears(Look.code_of(left, 0, 0))
-	arena.play("loose_club", null, 1.5, -6)
+	arena.play("straw_death")
 
 func straws(many: int) -> void:
 	var bits = arena.burst(look.heart(), Color(Look.STRAW[randi() % 4]), many, 0.012)
@@ -230,10 +230,10 @@ func hit() -> bool:
 	elif alive():
 		torn = 0.0
 		bitten = false
-		arena.play("flail", null, 1.3, -4)
+		arena.play("straw_jerk")
 	else:
 		refused = 2.5
-		arena.play("staff_dull", null, 1.4)
+		arena.play("straw_husk")
 	return true
 
 # Which way is out, with the player at an edge and nothing between the player and the drop.
@@ -285,7 +285,7 @@ func falls(speed := Vector3.UP) -> void:
 			lies(arena, left - int(done), look.body.global_position, me.velocity - me.basis.z * 1.5 + speed)
 		else:
 			straws(30)
-		arena.play("staff_drop", null, 1.5, -6)
+		arena.play("straw_lands", look.body.global_position)
 		look.queue_free()
 
 # A friend had the doll first.
@@ -315,7 +315,7 @@ func bursts() -> void:
 	for m: MeshInstance3D in look.limbs:
 		if m.visible:
 			arena.toss(m, me.velocity + Vector3(randfn(0, 0.6), 0.8, randfn(0, 0.6)), "")
-	arena.play("club_split", look.heart(), 1.3)
+	arena.play("straw_spill", look.heart())
 	look.queue_free()
 
 # --- What happens to the enemy ---
@@ -366,7 +366,7 @@ func bites_off() -> void:
 	me.body.speed += Vector3(0.2, 0.1, 0.9)
 	me.neck.speed += Vector3(0.6, -1.6, 0.8)
 	me.rattle(0.3)
-	arena.play("rip", null, 1.35)
+	arena.play("straw_teeth")
 	straws(16)
 	if not alive():
 		return
@@ -381,6 +381,7 @@ func bites_off() -> void:
 	var way := (e.random_direction() + Vector3.UP * 1.5).normalized() * 5
 	var i: int = LIMBS[k] if k < 4 else 1
 	arena.spray(e.pieces[i].mesh.global_position, way.normalized(), 2.2)
+	arena.play_for_all("pin_meat", e.pieces[i].mesh.global_position, 0.73)
 	e.sever(i, way)
 	e.lose(i)
 	if e.health > 0:
@@ -437,6 +438,8 @@ func shakes(turn: Vector2) -> Vector2:
 		return turn
 	var stays := 0.35 if alive() and mighty(victim) else 1.0 # there's too much on the other end
 	at = (at + Vector2(turn.x, -turn.y) * 0.55 * stays).limit_length(ROOM * stays)
+	if turn.length() > 0.024 and Time.get_ticks_msec() - arena.heard.get("doll_rattle", -500) > 138:
+		arena.play("doll_rattle", null, clampf(0.88 + turn.length() * 3.0, 0.92, 1.35) * randf_range(0.79, 1.16))
 	pulled += turn.length()
 	return Vector2.ZERO
 
@@ -467,6 +470,8 @@ func drives(delta: float) -> void:
 	var to := aloft()
 	var wants := ((to - torso.position) * 9).limit_length(fast)
 	if wants.dot(asked) < 0:
+		if asked.length() > 3 and Time.get_ticks_msec() - arena.heard.get("straw_cry", -600) > 365:
+			arena.play("straw_cry", null, e.throat)
 		e.met = [e]
 	asked = asked.lerp(wants, 1 - exp(-delta * 16))
 	e.held = 0.5
@@ -486,6 +491,7 @@ func smacks(e: Arena.Enemy, way: Vector3, hard: float, hit: Dictionary) -> void:
 	smacked = SMACK.again
 	arena.hud.learn.call("doll_shaken")
 	Ragdoll.slam_into(e, way)
+	arena.play("straw_knock", null, 1.0, -3 + 4 * hard)
 	arena.holes.shot(hit.position - hit.normal * 0.05, 0.42 * e.size * hard, way)
 	base += e.parts[0].position - aloft() + hit.normal * 0.5 # the next pull the other way begins right here
 	asked = hit.normal * 3
@@ -521,7 +527,7 @@ func stabs() -> void:
 	stabbed = 0.0
 	me.arms.speed += Vector3(-2.4, 1.0, -0.9)
 	me.wrist.speed += Vector3(0.5, 2.6, 0)
-	arena.play("shaft_stick", null, 1.4)
+	arena.play("straw_pin")
 	straws(5)
 	look.stuck(look.pins.filter(func(pin: Node3D) -> bool: return pin.visible).size() + 1)
 	if not alive():
@@ -535,7 +541,7 @@ func stabs() -> void:
 	arena.gushes = "jet"
 	arena.spray(e.pieces[0].mesh.global_position, (-e.pieces[0].mesh.global_basis.z + Vector3.UP * 0.4).normalized(), 2.4)
 	arena.gushes = ""
-	arena.play_for_all("pierce", e.position, 0.9)
+	arena.play_for_all("pin_meat", e.position)
 	arena.hud.hit_marker(false)
 	for b: RigidBody3D in e.parts.slice(1): # and doubles up
 		b.apply_central_impulse(e.random_direction() * 4 * b.mass)
@@ -555,7 +561,11 @@ func lets_fall() -> void:
 		var rim := me.position + out * 1.7 + Vector3.UP * 2.3
 		e.throw_to([rim, rim + out * 3, rim + out * 5 + Vector3.DOWN * 14], maxi(e.max_health, 1), false, me.camera.global_position)
 		e.shove(Vector3.UP * 3)
-		arena.play_for_all("wall_cry", e.position + Vector3.UP, e.throat)
+		var cry = arena.play_for_all("straw_fall", e.position + Vector3.UP, e.throat)
+		if cry:
+			var drop = cry.create_tween()
+			drop.tween_property(cry, "global_position", rim, clampf(e.position.distance_to(rim) / 28, 0.17, 0.62))
+			drop.tween_property(cry, "global_position", rim + out * 6 + Vector3.DOWN * 42, 1.13)
 	if ends(): # the doll is gone for good, whatever straw was left
 		lies(arena, 0, look.body.global_position, out * 2.0)
 		look.queue_free()

@@ -6,7 +6,9 @@ extends RefCounted
 const Sfx := preload("res://game/sfx.gd")
 const BASES := ["World", "Rooftop", "Behind", "Across", "Contact", "Reload"]
 const GROUPS := {
-	guns = ["still_blast", "rounds_in",
+	guns = ["straw_cry",
+		"straw_grip", "straw_skin", "straw_death", "straw_jerk", "straw_husk", "straw_lands", "straw_spill", "straw_teeth", "straw_pin", "doll_rattle", "straw_knock",
+		"still_blast", "rounds_in",
 		"floor_cannon",
 		"staff_call", "staff_light", "staff_dull", "staff_burst", "staff_dark", "staff_take", "staff_drop", "staff_floor",
 		"oil_wipe", "steel_wipe", "steel_clean", "hull_breach",
@@ -18,7 +20,8 @@ const GROUPS := {
 		"brass_feeds", "short_belt", "belt_haul", "tailspin", "lock_on", "battery", "shorted", "dive_air", "siren", "prop", "concussion", "exhaust", "blade_turn", "granite", "cable_snap", "dragon_breath", "crackle", "discharge", "damned", "quench", "die_stamp", "vise", "forge_open", "pit_burst", "snap_shut", "swallow_pit",
 		"pulled_under", "uncork", "let_out", "plant_pit", "extinct", "pillar_down", "sentence", "vortex", "gun_hook", "rake_deck", "drone_brass", "belt_brass", "cannon_brass", "swallowed_load", "links_taut", "cut_through", "mill_steel", "peg_back", "gun_down", "pin", "ricochet", "mag_drop", "casing_hiss", "reload_minigun", "rotor", "quad",
 		"gear_slam", "gun_lands", "stock_smack", "links_crash", "mag_bounce", "brass_skip", "shell_skip"],
-	enemies = ["heard_words",
+	enemies = ["pin_meat", "straw_fall",
+		"heard_words",
 		"gas_swells", "gas_skin",
 		"lower_knock", "book_heel", "sleeve_pull", "felt_hit", "coat_rim", "coat_slips", "coat_falls", "lamp_tick",
 		"pin_tip", "hem_rip", "pin_hum", "spool_turn", "lockstitch", "stitch_taut", "dust_stride", "needle_flight", "needle_stone", "tape_out", "tape_whip", "sole_flex", "sole_clap", "glass_bell", "glass_seal", "glass_flaw", "bell_burst", "red_cord",
