@@ -1,5 +1,67 @@
 # Changelog
 
+## [0.5.0](https://github.com/emerconn/gravescraper/compare/v0.4.1...v0.5.0) (2026-12-31)
+
+
+### What is new
+
+* A battered door hangs crooked, and some broken doors leave a torn leaf that swings on one hinge ([2877926](https://github.com/emerconn/gravescraper/commit/287792685453983d535dff19b204c99f7e8040e9))
+* After the click in the menu the view stays still, the letters of the title fall, and then the helicopter comes and the player can look around ([2d6c15b](https://github.com/emerconn/gravescraper/commit/2d6c15b771676c9d732b44ecb58fd2e66a753151))
+* An explosion throws the rain outwards, and for a moment no drop falls there ([5fcf9c0](https://github.com/emerconn/gravescraper/commit/5fcf9c0080fdad5c53bb1b755c5ba255e7298507))
+* An oil rig spits oil, and never blood: burst pipes, the blowout and the drill, with black stains on the floor and on the player's eyes ([70fd435](https://github.com/emerconn/gravescraper/commit/70fd4354105788aeb6a7953b2f779452b0a3a0fd))
+* Church windows go right through the wall, one picture for both sides, and bullets break the glass ([9627aef](https://github.com/emerconn/gravescraper/commit/9627aef95ba2c26332125efe83bf44a1e6100d1b))
+* Feel four tons of iron hit the street and hear the last bolt fall ([b61d6eb](https://github.com/emerconn/gravescraper/commit/b61d6ebc818358cc3540380cd442cbd46c083941))
+* Feel the next tower hit and hear the crowd storm the broken offices ([8f8a3d2](https://github.com/emerconn/gravescraper/commit/8f8a3d29a729ff10c699e675f678716107830384))
+* Follow the worm under the floor and hear the throat close over your head ([7adb125](https://github.com/emerconn/gravescraper/commit/7adb125c668ad4788bcb1b3b4f1d2d55567cf4d1))
+* Hear a zombie turn toward you in the middle of a cry ([aa8e51b](https://github.com/emerconn/gravescraper/commit/aa8e51b3a586dadfb1c5eb0a0d631ef8f2460393))
+* Hear rockets, rotors and flying rocks drop in pitch on passing ([0b312e8](https://github.com/emerconn/gravescraper/commit/0b312e80daaebdd2c1e3a1619e71b92e6c41d44c))
+* Hear the Climber swing an arm and claw stone from the wall ([8dbe577](https://github.com/emerconn/gravescraper/commit/8dbe5779ccfdd2b03053b0b95799ac37b84014c2))
+* Hear the floor charge a second before the Climber calls down lightning ([ea8b312](https://github.com/emerconn/gravescraper/commit/ea8b3126b9f8741ea8cba52fb6d164c012fdcab0))
+* Hear the moment to fire the zipline hook through the wind ([24ad63a](https://github.com/emerconn/gravescraper/commit/24ad63a1d8ddb58d0fbdb7f6f430c8f4b476a771))
+* Hear the tower strain as the crowd closes in ([f98a62a](https://github.com/emerconn/gravescraper/commit/f98a62af147ff313aafd2da7e5999eda2a1b598a))
+* In some doorways hang strips of cloth with a lantern behind, and every enemy who stands there is a shadow on the cloth ([6327c5e](https://github.com/emerconn/gravescraper/commit/6327c5e19db5c3235a3f8ba7f514b591a5e4c932))
+* Lamps stutter before the lamps are steady again: after lightning, after a tide, and when a generator runs ([62fa971](https://github.com/emerconn/gravescraper/commit/62fa9717aaa1f7368e21f1d300b160ee54342cb2))
+* Lightning hits the player's own roof three times as often, and one lamp in three breaks for good ([9020cd1](https://github.com/emerconn/gravescraper/commit/9020cd1a4e5b57922402b5e6b25f96791e48a17a))
+* No names over the ammunition, the bandages and the gunsmith ([349ae94](https://github.com/emerconn/gravescraper/commit/349ae943b8c6bc0595bfe36350a3c03913015bce))
+* Once the bell is off, the Gravekeeper walks in a circle of darkness that no lamp and no torch gets through ([c114169](https://github.com/emerconn/gravescraper/commit/c1141697d703d0ada8b272a8286b07a614ca386b))
+* Pack-a-Punch is on every floor from floor 6 on, and at half the price on a floor with heavyweights. The drinks machine has no name any more ([55dae13](https://github.com/emerconn/gravescraper/commit/55dae136deb013b67c2a41f651d1029e0610d967))
+* The axe, a torn-off arm and the staff swing with the player's stride in a sprint ([c92475e](https://github.com/emerconn/gravescraper/commit/c92475efa072f247d4c9e79d69f2bbafe7c403b4))
+* The Climber's slap and throw have weight: the body winds up and moves first, the arm whips after, and the ground feels the hit ([bbe34dd](https://github.com/emerconn/gravescraper/commit/bbe34dd31c8c7efc509a1fe987628f4feda2e5ac))
+* The machine that makes a gun better is the BLACK FORGE now, and full ammunition is FRESH LEAD ([a943480](https://github.com/emerconn/gravescraper/commit/a943480c0a0c3fc9a25b9b8d3db914ce6573c883))
+* The player vaults over much more: from a ramp up onto a walkway, over crates and onto crates, and through broken church windows, one leg first and the other leg after ([5ff36a4](https://github.com/emerconn/gravescraper/commit/5ff36a41af146c27bcd3d421ee021914bca56660))
+
+
+### What is fixed
+
+* A boot that a zombie takes off the player's leg no longer hangs in the air ([84d2432](https://github.com/emerconn/gravescraper/commit/84d24326896513dd91b48b0f2ee0d8ec5e53c2db))
+* A church wall with a window comes down whole, and no stone flickers below the glass ([b1a9cb1](https://github.com/emerconn/gravescraper/commit/b1a9cb199554dc21365f45cf45795ea7bba65528))
+* A hand on a crate no longer sounds like a hand on steel ([9cb5251](https://github.com/emerconn/gravescraper/commit/9cb5251ac926c4cbbd4f19d99f931c57bfb3db7c))
+* A wall that falls while a friend is joining is really gone for that friend ([13569bf](https://github.com/emerconn/gravescraper/commit/13569bf0b1f11b29ee228f4b93a83e96cf2d2199))
+* After a false calm the lamps are steady for a moment before all lamps go out at once ([9326f58](https://github.com/emerconn/gravescraper/commit/9326f58ecc75fb0fa559af6d4d9da41885000ece))
+* After a fight friends see exactly the same holes in every wall ([4f6205d](https://github.com/emerconn/gravescraper/commit/4f6205de694bd0a4bfe9bf7947fd1472e20d1491))
+* Around the Gravekeeper the dark has no edge like a dome of glass, and eyes and heart glow in there ([133f104](https://github.com/emerconn/gravescraper/commit/133f104c3573b74bc632472fa02322ed40e1077d))
+* Cloth that has come down stays down for a friend who joins in that moment ([20aa693](https://github.com/emerconn/gravescraper/commit/20aa6931268954df0ed78c4a45ff5ce2ea68acb0))
+* No blood rains through the next floor ([416afa6](https://github.com/emerconn/gravescraper/commit/416afa698daef61e80e93cdc0cf6addd2acb6cb8))
+* No enemy sees the player through a whole church window ([ccd881a](https://github.com/emerconn/gravescraper/commit/ccd881a51558591a41683c918b85b4da7fd00799))
+* No invisible wall stands on a walkway any more, over a hole that an explosion tore into the floor below ([66c6f7a](https://github.com/emerconn/gravescraper/commit/66c6f7a464755ca1addb6d2c20f5bfa96ae60b11))
+* Oil before the player's eyes comes in small drops ([2059b6c](https://github.com/emerconn/gravescraper/commit/2059b6c35706a788d58a39060f36dd395e6441ad))
+* On the roof the player turns to the helicopter the short way, and no longer all the way round ([c64620a](https://github.com/emerconn/gravescraper/commit/c64620a5d2725592cd2eee65c3ed4c11bed31fbc))
+* The arrow to the stairs never floats high over the stairs any more while a headline is in the way ([f0baffa](https://github.com/emerconn/gravescraper/commit/f0baffaa3e14062c3d46b4189e14c2dcf3a9aefa))
+* The battery of the gun drone also runs while the drone shoots at the enemies on the stairs ([110c77c](https://github.com/emerconn/gravescraper/commit/110c77c081313d1975fad3a854de12486a00948d))
+* The coloured light of church windows is soft on the floor, and stays on while the player walks away ([a53d078](https://github.com/emerconn/gravescraper/commit/a53d078251fb4e5535703b277de01572630d1f14))
+* The crane's chain passes a lamp post on one side, and no longer sticks to the post ([688b87a](https://github.com/emerconn/gravescraper/commit/688b87a9c4ad85f4f0496b7a827b8afee287e5e9))
+* The free fall still comes on floors with a Black Forge ([515d351](https://github.com/emerconn/gravescraper/commit/515d3510a5b4b9d201a14a50ad6620b9b1627413))
+* The phone shows the heap as a long chain of bodies, and not as a small walker ([75f2727](https://github.com/emerconn/gravescraper/commit/75f27275f2b993bf00f1bad0362792f44362b7c7))
+* The player turns a valve or pulls a generator's cord only from in front, never from behind ([a21ada0](https://github.com/emerconn/gravescraper/commit/a21ada0202b519d0910d1a6c38447fbc7ffc4908))
+* The RAM doesn't take a church window for a free way ([81543d9](https://github.com/emerconn/gravescraper/commit/81543d9947b038d87a019b8667fa53beb692d625))
+* The running axe stays away from the player's eyes ([958c668](https://github.com/emerconn/gravescraper/commit/958c6686f05fc9f9e262161b7c8da42bbe808a0d))
+* The stone around a church window leaves the whole opening free ([4f3f5dc](https://github.com/emerconn/gravescraper/commit/4f3f5dca483fe884543fd413ad68e32c2b3e37f2))
+* The stone frame of a church window no longer flickers at the edge of the opening ([a0f2048](https://github.com/emerconn/gravescraper/commit/a0f20485a1cc04db8c84d8659ae01eec8a5a37a7))
+* Through the cloth in a doorway shines only the lantern, so the shadows of enemies are clear, and friends see torn cloth and torn doors alike ([52440aa](https://github.com/emerconn/gravescraper/commit/52440aafd91ddf2f90a554275bda952901a39e5a))
+* Two grates that burn at the same time both hurt ([567157a](https://github.com/emerconn/gravescraper/commit/567157a74150d2b1a25cc148014ec6dbee8c01fb))
+* What a player broke just before the player's line broke is broken for the friends too ([60336bc](https://github.com/emerconn/gravescraper/commit/60336bc861232afa7d6bad9ef2eab5f3f293edbe))
+* With friends an axe on the floor no longer vanishes when an enemy grabs the player in the same moment ([87e94cc](https://github.com/emerconn/gravescraper/commit/87e94cc2430f7f611e487e013f5cd530f41e91b8))
+
 ## [0.4.1](https://github.com/emerconn/gravescraper/compare/v0.4.0...v0.4.1) (2026-12-30)
 
 
