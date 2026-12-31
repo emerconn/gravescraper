@@ -99,7 +99,7 @@ func change(part: String, on: bool) -> void:
 		parts[Extras.ALL[part].place] = part
 	else:
 		parts.erase(Extras.ALL[part].place)
-	me.loadout.refit(fit, parts)
+	me.loadout.rebuild(me.slot, fit, parts)
 	if still(): # the bench may be gone with the floor
 		lay_down()
 

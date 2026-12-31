@@ -427,8 +427,7 @@ func do_give(arg: String, number: int) -> String:
 
 func do_pap(number: int) -> String:
 	var p = arena.player
-	p.guns[p.slot] = Guns.make(p.weapon().id, clampi(number, 0, Guns.MAX_LEVEL) if number >= 0 else mini(p.weapon().level + 1, Guns.MAX_LEVEL), p.weapon().get("fit", ""), p.weapon().get("extras", {}))
-	p.loadout.equip(p.slot)
+	p.loadout.forge(p.slot, clampi(number, 0, Guns.MAX_LEVEL) if number >= 0 else mini(p.weapon().level + 1, Guns.MAX_LEVEL))
 	return "You have the " + p.weapon().stats.name
 
 func do_perk(arg: String) -> String:

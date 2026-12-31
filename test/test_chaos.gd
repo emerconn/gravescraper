@@ -484,7 +484,7 @@ func parts() -> void:
 		order("give " + pick(some))
 	elif not p.weapon().has("away"):
 		note("all parts off")
-		p.loadout.refit("", {})
+		p.loadout.rebuild(p.slot, "", {})
 		p.loadout.equip(p.slot)
 
 # Into the grave, to another page of the menu, a setting there, and out again.

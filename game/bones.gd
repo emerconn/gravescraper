@@ -479,7 +479,7 @@ func rolls(g: Dictionary) -> void:
 	var extras: Dictionary = g.extras.duplicate()
 	for place: String in PLACES:
 		extras[place] = "bone_%s_%s" % [place, KINDS.pick_random()]
-	me.loadout.refit(g.fit, extras)
+	me.loadout.rebuild(me.slot, g.fit, extras)
 	me.loadout.equip(me.slot)
 	me.drawn = 9.0
 	arena.play("bone_splits", null, 0.9, 3)

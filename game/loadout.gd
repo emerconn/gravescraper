@@ -26,15 +26,29 @@ func fill(g: Dictionary) -> void:
 	g.ammo = g.stats.mag
 	g.reserve = g.stats.reserve
 
-# The gunsmith fits a part to one of the player's guns, in place of the part that was on the gun. The rounds in the gun stay in the gun.
+# Builds one of the player's guns anew, with this special attachment (or none, "") and the standard parts `parts`, by place, and no others. Whatever changes a gun the player has goes
+# through here: the rounds stay in the gun, and the new gun is as clean, or as worn, as the old gun was (the user, issue 101).
+func rebuild(i: int, special: String, parts: Dictionary, level: int = me.guns[i].level) -> void:
+	var old := me.guns[i]
+	var g := Guns.make(old.id, level, special, parts)
+	for what: String in ["clean", "bloody"]:
+		g[what] = old.get(what, 0.0)
+	stock(g)
+	g.ammo = mini(old.ammo, g.stats.mag)
+	g.reserve = old.reserve + old.ammo - g.ammo
+	me.guns[i] = g
+
+# Out of the Black Forge comes the same gun, full, at this level.
+func forge(i: int, level: int) -> void:
+	rebuild(i, me.guns[i].get("fit", ""), me.guns[i].get("extras", {}), level)
+	fill(me.guns[i])
+	equip(i)
+
+# The gunsmith fits a part to one of the player's guns, in place of the part that was on the gun.
 func fit(what: String) -> void:
 	for i in me.guns.size():
-		var g := me.guns[i]
-		if g.id == Guns.FITS[what].gun and not g.has("away"):
-			me.guns[i] = Guns.make(g.id, g.level, what, g.get("extras", {}))
-			stock(me.guns[i])
-			me.guns[i].ammo = mini(g.ammo, me.guns[i].stats.mag)
-			me.guns[i].reserve = g.reserve + g.ammo - me.guns[i].ammo
+		if me.guns[i].id == Guns.FITS[what].gun and not me.guns[i].has("away"):
+			rebuild(i, what, me.guns[i].get("extras", {}))
 			equip(i)
 
 # A standard attachment goes on the gun in the player's hands (extras.gd).
@@ -42,16 +56,8 @@ func add_extra(part: String) -> void:
 	var parts: Dictionary = me.weapon().get("extras", {}).duplicate()
 	parts[Guns.Extras.ALL[part].place] = part
 	var special: String = me.weapon().get("fit", "")
-	refit("" if special and Guns.Extras.ALL[part].place in Guns.FITS[special].takes else special, parts)
+	rebuild(me.slot, "" if special and Guns.Extras.ALL[part].place in Guns.FITS[special].takes else special, parts)
 	equip(me.slot)
-
-# From now on the gun in the player's hands has this special attachment (or none, "") and the standard parts `parts`, by place, and no others.
-func refit(special: String, parts: Dictionary) -> void:
-	var g := me.weapon()
-	me.guns[me.slot] = Guns.make(g.id, g.level, special, parts)
-	stock(me.guns[me.slot])
-	me.guns[me.slot].ammo = mini(g.ammo, me.guns[me.slot].stats.mag)
-	me.guns[me.slot].reserve = g.reserve + g.ammo - me.guns[me.slot].ammo
 
 # Goes in an empty slot, or replaces the gun in your hands.
 func take(id: String, level := 0) -> void:
@@ -83,10 +89,7 @@ func keep_gun() -> void:
 func take_back() -> void:
 	for i in me.guns.size():
 		if me.guns[i].has("away"):
-			me.guns[i] = Guns.make(me.guns[i].id, me.guns[i].level + 1, me.guns[i].get("fit", ""), me.guns[i].get("extras", {}))
-			equip(i)
-			stock(me.weapon())
-			fill(me.weapon())
+			forge(i, me.guns[i].level + 1)
 
 func equip(to: int) -> void:
 	if to >= me.guns.size() or me.guns[to].has("away") and to != me.slot:

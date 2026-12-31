@@ -47,7 +47,7 @@ In the console, `give laser` puts the part on the gun in the player's hands, and
 - **A special attachment** is a line in `fits.gd` (price, places, numbers, boxes, a group that moves) and what the attachment does in `smith.gd`, with a test in the suite `fits`.
 - **Put a special attachment on the left side**: from the hip the player looks at a gun from above and behind on the left, so what hangs under the barrel is never seen.
 - **G (or the middle mouse button)** is there for attachments that need a key (`use` in `smith.gd`). `gauge` is the bar beside the gun's name.
-- **Whatever makes a gun again** (`Guns.make`) has to pass on the special attachment (`fit`) and the parts (`extras`, by place), or the gun loses both.
+- **Whatever changes a gun the player has goes through `rebuild`** in `loadout.gd` (bench, Black Forge, bone gun, console). `Guns.make` alone gives a new gun: a clean gun was dirty again after each new part (issue 101).
 
 - **What a part does is said in plain words**: "50% more arrows", never "half as many again" (the user took that for half).
 - **Nothing stands before the sights** (the user could see nothing past the air tank): a check in the suite `fits` holds every part of every gun against the line the player looks along.

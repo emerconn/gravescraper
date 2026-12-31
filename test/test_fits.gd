@@ -757,6 +757,23 @@ func extras(a, p) -> void:
 	var half: float = p.grime.blood
 	await frames(150)
 	check(asked == "[F] Clean your gun" and half > 0.0 and half < 0.6 and p.grime.blood == 0 and p.weapon().clean == 1.0 and p.holds.on.bench.says() == "Your gun is spotless", "look at the gun, F, and the rag wipes the gun clean, stroke by stroke (%s, %.2f, %.2f, %s)" % [asked, half, p.grime.blood, p.holds.on.bench.says()])
+	# A new part, a part that comes off, a special attachment and the Black Forge leave the gun as clean, or as worn, as the gun was (the user, issue 101)
+	var kept := []
+	for clean: float in [1.0, 0.4]:
+		var dried := 0.0 if clean == 1 else 3.0 # blood on the bayonet
+		p.guns[0] = a.Guns.make("rifle")
+		p.guns[0].merge({clean = clean, bloody = dried})
+		for how: Array in [["rifle_mag", true], ["rifle_mag", false], ["bayonet", true], ["bayonet", false], ["rifle_long", true], ["forge"], ["console"]]:
+			if how[0] == "forge":
+				p.loadout.hand_over()
+				p.loadout.take_back()
+			elif how[0] == "console":
+				a.hud.console.run("pap 2")
+			else:
+				p.holds.on.bench.change(how[0], how[1])
+			if p.weapon().get("clean") != clean or p.weapon().get("bloody") != dried or p.holds.on.bench.says() != ("Your gun is spotless" if clean == 1 else "[F] Clean your gun"):
+				kept.append([how, clean, p.weapon().get("clean"), p.holds.on.bench.says()])
+	check(kept.is_empty() and p.weapon().level == 2 and p.weapon().extras == {muzzle = "rifle_long"}, "and a new part, the Black Forge and the console leave the gun exactly as clean as the gun was %s" % [[kept, p.weapon().level, p.weapon().extras]])
 	p.holds.drop("bench")
 	await frames(5)
 	p.grime.splashed(p.camera.global_position - p.camera.global_basis.z, 1.0)
