@@ -20,7 +20,7 @@ Silence is the strongest sound you have. Something loud only frightens after som
 
 **One room follows the player.** `listen_room` in `game/sounds.gd` reads the shell, ceiling and nearby wall holes. `Sfx.move_room` slides the World reverb and fades both outdoor delays inside. Keep the hand sounds dry and the rear delay separate. The stairs have an open roof even in the cathedral, but the lobby walls still answer. Try `--fight=room_roof,room_church,room_tile,room_club,room_worm`.
 
-The cathedral keeps the long tail at half the original reverb level. The fallen skyscraper uses the short office echo. The shaft tail drowned the crowd and pipe sounds inside. Check `--fight=room_church,bridge_fight,room_worm`.
+The cathedral and morgue keep the original decay at half the original reverb level. The boilers keep the louder tile reflections. The fallen skyscraper uses the short office echo. Check `--fight=room_church,room_morgue,room_tile,bridge_fight,room_worm`.
 
 The feet stay inside while hanging or leaning through a window. Follow the camera across the wall and fade the reverb and both tower delays to zero outside. On tower 1 try `god;ammo;floor 2;calm;give pistol;edge`, fire, climb back in and fire again.
 

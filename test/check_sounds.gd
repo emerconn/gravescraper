@@ -2944,8 +2944,8 @@ func encounter(a, which: String) -> bool:
 			a.hud.console.run("worm floor" if tunnel else "floor 1" if which == "room_roof" else "floor 6" if which == "room_club" else "floor 2")
 			a.timer = 1e9
 			a.alive = 1000
-			var expected: Vector4 = {"room_roof": a.Sfx.SKY, "room_church": a.sounds.CHURCH, "room_tile": a.sounds.TILE,
-				"room_morgue": a.sounds.TILE, "room_club": a.sounds.CLOSE, "room_worm": a.sounds.SHAFT}[which]
+			var expected: Vector4 = {"room_roof": a.Sfx.SKY, "room_church": a.sounds.CHURCH, "room_tile": a.sounds.BOILERS,
+				"room_morgue": a.sounds.MORGUE, "room_club": a.sounds.CLOSE, "room_worm": a.sounds.SHAFT}[which]
 			var reduction := 0.0
 			var peak_wet := 0.0
 			var jumped := false

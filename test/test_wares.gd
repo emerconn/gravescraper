@@ -313,15 +313,28 @@ func noises() -> void:
 	var room: AudioEffectReverb = AudioServer.get_bus_effect(1, 0)
 	check(room.wet > 0.02 and room.wet < 0.05 and room.room_size < 0.3 and sfx.shelter == 1.0, "the fallen offices have a short, quiet echo with outdoor reflections turned down")
 	clear(a)
+	await window_echo(a, 1, "arch", 0.103)
+	await window_echo(a, 11, "tile", 0.0785)
+	a.free()
+
+func window_echo(a: Node3D, tower: int, wall: String, wet: float) -> void:
+	var p = a.player
+	var sfx = a.Sfx
+	var room: AudioEffectReverb = AudioServer.get_bus_effect(1, 0)
+	a.tower_seed = tower
 	a.go_to_floor(2)
 	a.timer = INF
 	a.alive = 100
 	await frames(90)
-	check(a.shell.look.wall == "arch" and room.wet > 0.06 and room.wet < 0.15, "the cathedral still answers by the stairs")
+	var phones: bool = sfx.headphones
+	for output in [false, true]:
+		sfx.output(output)
+		var expected := wet * 0.72 * (1.375 if output else 1.0)
+		check(a.shell.look.wall == wall and absf(room.wet - expected) < 0.003, "%s by the stairs, headphones %s, echo %.4f" % [wall, output, room.wet])
+	sfx.output(phones)
 	a.hud.console.run("edge")
 	await frames(100)
-	check(p.edge.hangs() and room.wet == 0, "no room echo while hanging outside the cathedral")
-	var phones: bool = sfx.headphones
+	check(p.edge.hangs() and room.wet == 0, "no room echo while hanging outside tower %d" % tower)
 	sfx.output(not phones)
 	check(room.wet == 0, "changing output keeps the ledge dry")
 	sfx.output(phones)
@@ -330,11 +343,10 @@ func noises() -> void:
 		check(not taps.tap1_active and not taps.tap2_active, "no delayed shots outside on %s" % AudioServer.get_bus_name(bus))
 	p.edge.pull_up()
 	await frames(145)
-	check(p.edge.how == "" and room.wet > 0.02 and room.wet < 0.15, "the cathedral answers again after the climb")
+	check(p.edge.how == "" and room.wet > 0.02 and room.wet < 0.15, "the echo returns after climbing back into tower %d" % tower)
 	for bus in [2, 4]:
 		var taps: AudioEffectDelay = AudioServer.get_bus_effect(bus, 0)
 		check(taps.tap1_active and taps.tap2_active, "the climb restores %s" % AudioServer.get_bus_name(bus))
-	a.free()
 
 func wares() -> void:
 	var a: Node3D = await on_the_range()

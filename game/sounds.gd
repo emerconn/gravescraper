@@ -440,7 +440,8 @@ func hauling_up(before: float, now: float) -> void:
 
 # Room size, damping, speaker return and predelay in milliseconds.
 const CHURCH := Vector4(0.91, 0.30, 0.103, 86)
-const TILE := Vector4(0.34, 0.055, 0.157, 22)
+const MORGUE := Vector4(0.34, 0.055, 0.0785, 22)
+const BOILERS := Vector4(0.34, 0.055, 0.157, 22)
 const CLOSE := Vector4(0.21, 0.86, 0.035, 24)
 const SHAFT := Vector4(0.94, 0.96, 0.176, 36)
 const CAB := Vector4(0.28, 0.7, 0.083, 21)
@@ -448,7 +449,8 @@ const CAB := Vector4(0.28, 0.7, 0.083, 21)
 func room_at(wall: String) -> Vector4:
 	match wall:
 		"arch": return CHURCH
-		"tile", "tank": return TILE
+		"tile": return MORGUE
+		"tank": return BOILERS
 		"crypt": return SHAFT
 	return CLOSE
 
