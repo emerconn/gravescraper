@@ -17,7 +17,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 
 - **Native only** (the user, 2026-12-27): the Forward+ renderer, no browser version, no server, no second, simpler renderer, no old computers. The best looking and most fun game, with as little code as possible. Use what Forward+ already has before writing something new.
 - **Everything is built in code:** no art, sound files or addons.
-- **No backwards compatibility.** Break shared seeds, saves and old layouts freely.
+- **Fast iteration comes first, never old versions** (the user, 2026-12-30: "fast fast fast iteration is main priority, not holding onto past things"). Break seeds, saves, settings, layouts and messages freely. Write no import, no workaround and no test for older versions, and delete such code on sight. The rule only ends when the game is for sale, and only the user says so.
 - **Effects are intense, dramatic and varied:** big gore, big explosions. Subtle reads as missing.
 - **Pace is deliberate, not run and gun:** tense, a little like real life, never hyperrealistic. The player walks at 5 m/s, walkers shuffle at under 2, runners nearly keep up, acid is slow enough to dodge, and reloading, aiming and swapping cost time. Keep the ratios when changing a speed.
 - **The player's hands have no fingers and no thumbs:** plain blocks for gloves, everywhere. The user has said so twice, so never try fingers again.
