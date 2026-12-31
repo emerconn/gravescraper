@@ -1043,9 +1043,10 @@ func hear(from: int, what: String, v: Array) -> void:
 		"pal_hit":
 			if fits(v, [TYPE_INT, TYPE_INT]) and is_instance_valid(pals.get(v[0])) and mine(pals[v[0]]):
 				pals[v[0]].feud.shot(clampi(v[1], 0, 100000))
-		"staff": takes_away("staffs", v)
-		"doll": takes_away("dolls", v)
-		"wings": takes_away("lost_wings", v)
+		"staff": takes_away(from, "staffs", v)
+		"doll": takes_away(from, "dolls", v)
+		"wings": takes_away(from, "lost_wings", v)
+		"laid": hear_laid(v)
 		"lies": arena.Graft.lies_too(arena, v) # and this arm has just come off a zombie, or off the friend
 		"heard": hear_heard(v)
 		"slam": hear_slam(v)
@@ -1505,12 +1506,65 @@ func hear_pal_falls(from: int, v: Array) -> void:
 		dead[v[0]] = true
 		drop_pal(pals[v[0]])
 
-# A friend has taken a necromancer's staff, or a summoner's doll.
-func takes_away(group: String, v: Array) -> void:
-	if fits(v, [TYPE_INT]):
-		for b: Node in arena.get_tree().get_nodes_in_group(group):
-			if b.who and b.who == v[0]:
+# --- What lies on the floor for one player: a staff, a doll, a pair of wings ---
+
+# Each thing has a number (`who`), the same on every machine: the number of the dead enemy, whose thing every machine lays down alone, or one that the machine of the player made up.
+const LAID := ["staffs", "dolls", "lost_wings"]
+
+# What a player lays down has to be told.
+func lays(b: RigidBody3D) -> void:
+	if not arena.quiet:
+		net.tell("laid", said_of(b))
+
+func said_of(b: RigidBody3D) -> Array:
+	return [LAID.filter(b.is_in_group)[0], b.who, b.position, b.rotation, b.worn(), b.t, b.linear_velocity]
+
+func laid() -> Array:
+	var all := []
+	for group: String in LAID:
+		all.append_array(arena.get_tree().get_nodes_in_group(group).filter(func(b: RigidBody3D) -> bool: return not b.is_queued_for_deletion() and b.collision_mask != 0).map(said_of))
+	return all
+
+func hear_laid(v: Array) -> void:
+	if not fits(v, [TYPE_STRING, TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT, TYPE_VECTOR3]) or v[0] not in LAID or v[1] == 0 or v[2].length() > 1e4 or v[6].length() > 40 or v[5] < 0 or v[5] > 200:
+		return
+	if arena.get_tree().get_nodes_in_group(v[0]).any(func(b: RigidBody3D) -> bool: return b.who == v[1] and not b.is_queued_for_deletion()):
+		return
+	var grabs: RefCounted = arena.player.grabs
+	var at := Transform3D(Basis.from_euler(v[3]), v[2])
+	var b: RigidBody3D
+	match v[0]:
+		"staffs": b = grabs.Staff.lies(arena, clampi(int(v[4]), 0, 255), at, v[6], v[1])
+		"dolls": b = grabs.Doll.lies(arena, clampi(int(v[4]), 0, 3), v[2], v[6], v[1])
+		"lost_wings": b = grabs.Wings.lies(arena, at, v[6], v[1], clampf(v[4], 0.05, 1))
+	b.transform = at
+	b.t = v[5]
+	if v[6].length() < 0.1:
+		b.angular_velocity = Vector3.ZERO
+
+# All that lies there, from a friend who has been here longer. What is not in the list has been taken.
+func hear_all_laid(all: Variant) -> void:
+	if not all is Array:
+		return
+	for group: String in LAID:
+		for b: RigidBody3D in arena.get_tree().get_nodes_in_group(group):
+			if not all.any(func(v: Variant) -> bool: return v is Array and v.size() > 1 and v[1] is int and v[1] == b.who):
 				b.queue_free()
+	for v: Variant in all.slice(0, 40):
+		if v is Array:
+			hear_laid(v)
+
+# A friend has taken the thing. When both players took the same thing in the same moment, the player who came into the game first keeps the thing.
+func takes_away(from: int, group: String, v: Array) -> void:
+	if not fits(v, [TYPE_INT]) or v[0] == 0:
+		return
+	for b: RigidBody3D in arena.get_tree().get_nodes_in_group(group):
+		if b.who == v[0]:
+			b.queue_free()
+	var p: CharacterBody3D = arena.player
+	var held: Variant = {"staffs": p.holds.on.get("staff"), "dolls": p.holds.on.get("doll"), "lost_wings": p.wings}[group]
+	if net.is_older(from) and is_instance_valid(held) and held.who == v[0]:
+		held.loses()
 
 func hear_heard(v: Array) -> void:
 	var tagged := fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT])
@@ -2109,7 +2163,7 @@ func state() -> Dictionary:
 	var machine = arena.press_stand()
 	return {grown = Floors.opened(), press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), arrive = arena.arrival.t if arena.arrival else arena.Arrival.NOWHERE, again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # a friend who comes while the tower comes down waits for the next tower
-		worm = arena.worm.state(), bowels = arena.bowels.state() if arena.bowels else [], giant = arena.city.colossus.state(), collector = arena.collector.state(), souls = arena.soul.state(), loose = arena.loose.list(), hose = arena.hose.list(), rush = arena.rush.state(), ropes = arena.ropes.state(), show = arena.studio.live.state() if arena.studio and arena.studio.live else [], above = arena.rush.above.state(),
+		worm = arena.worm.state(), bowels = arena.bowels.state() if arena.bowels else [], giant = arena.city.colossus.state(), collector = arena.collector.state(), souls = arena.soul.state(), loose = arena.loose.list(), laid = laid(), hose = arena.hose.list(), rush = arena.rush.state(), ropes = arena.ropes.state(), show = arena.studio.live.state() if arena.studio and arena.studio.live else [], above = arena.rush.above.state(),
 		wrecked = arena.holes.all_broken(), up_there = arena.up_there("holes", "all_broken") if arena.next and arena.is_up() else [], smashed = arena.city.bolt.smashed.duplicate(), train = arena.train.state() if arena.train else [], lift = arena.lift.state() if arena.lift else [], pals = pals.values().filter(is_instance_valid).map(about), burnt = arena.blaze.about(), marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), fell = [arena.city.topple.fell_at, arena.city.topple.t], broke = arena.freefall.about(), street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], slab = arena.slab.about() if arena.slab and arena.slab.mood in arena.Slab.MOODS else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), enemy_list = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
 
 # How a zombie comes in, where, and which way is out (rush.gd).
@@ -2262,6 +2316,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.collector.hear_state(s.get("collector"))
 		arena.loose.again(s.get("loose"))
 		arena.hose.again(s.get("hose"))
+	hear_all_laid(s.get("laid"))
 	if arena.bowels:
 		arena.bowels.hear_state(s.get("bowels"))
 	var then := kept.filter(func(k: Array) -> bool: return k[0] != from) # what the friend said before the state is in the state

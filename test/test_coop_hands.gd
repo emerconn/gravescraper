@@ -1230,11 +1230,51 @@ func rides() -> void:
 	await all_at("the end")
 
 # ONE has a summoner's doll with the face of an enemy who hunts TWO. TWO sees the doll in the fist of ONE, the enemy in the air, and the arm that ONE tears off.
+# Before that TWO comes late: a doll with two faces left and a rotten pair of wings lie there already, TWO sees both and takes the wings.
 func dolls() -> void:
 	await in_order([0, 1])
+	var Wings := preload("res://game/wings.gd")
+	if who == 1:
+		check(await until(func() -> bool: return FileAccess.file_exists(notes + "/0.lies"), 40), "TWO only begins when both things lie there")
+	else:
+		(func() -> void:
+			await until(func() -> bool: return a != null and a.coop != null and a.coop.net.is_in() and a.wave > 0, 20)
+			preload("res://game/doll.gd").lies(a, 2, Vector3(14, 0.6, 16), Vector3.ZERO)
+			Wings.lies(a, Transform3D(Basis(), Vector3(11, 0.6, 16)), Vector3.ZERO, 0, 0.4)
+			await wait(1.0)
+			check(a.coop.mates.is_empty(), "ONE is alone when both things lie there")
+			FileAccess.open(notes + "/0.lies", FileAccess.WRITE).close()).call()
 	await enter_room()
 	await empty_floor()
 	var p = a.player
+	var there := func(group: String) -> Array: return get_nodes_in_group(group).filter(func(n: Node) -> bool: return not n.is_queued_for_deletion())
+	await wait(1.0)
+	var mine: Array = a.coop.laid().map(func(v: Array) -> Array: return [v[0], v[1], v[2], snappedf(v[4], 0.1)])
+	mine.sort()
+	FileAccess.open(notes + "/%d.laid" % who, FileAccess.WRITE).store_string(var_to_str(mine))
+	await all_at("laid there")
+	var others: Array = str_to_var(FileAccess.get_file_as_string(notes + "/%d.laid" % (1 - who)))
+	check(mine.size() == 2 and others.size() == 2 and range(2).all(func(k: int) -> bool: return mine[k][0] == others[k][0] and mine[k][1] == others[k][1] and mine[k][3] == others[k][3] and mine[k][2].distance_to(others[k][2]) < 0.6), "a player who comes late sees the doll and the wings that lie there: %s, the friend %s" % [mine, others])
+	if who == 1:
+		check(there.call("lost_wings")[0].look.torn == 2 and there.call("dolls")[0].left == 2, "as worn as for ONE")
+		p.god = true
+		p.wings.takes(there.call("lost_wings")[0])
+		await wait(1.8)
+		check(p.wings.worn(), "TWO takes the wings")
+	check(await until(func() -> bool: return there.call("lost_wings").is_empty() and there.call("dolls").size() == 1, 5), "and the wings are gone for both, and the doll is not")
+	await all_at("wings taken")
+	if who == 1: # down again, and ONE sees the wings there
+		p.wings.drops()
+	check(await until(func() -> bool: return there.call("lost_wings").size() == 1, 5), "TWO lays the wings down, and both see the wings")
+	await all_at("wings down")
+	p.god = true
+	p.wings.takes(there.call("lost_wings")[0]) # both in the same moment
+	await wait(2.4)
+	check(p.wings.worn() == (who == 0) and there.call("lost_wings").is_empty(), "both take the wings at once, and only ONE, who was here first, has the wings")
+	p.wings.loses()
+	await all_at("one pair")
+	for n in there.call("lost_wings") + there.call("dolls"):
+		n.free()
 	p.god = true
 	p.position = Vector3(18 + who * 3, 0, 18)
 	p.rotation.y = 0

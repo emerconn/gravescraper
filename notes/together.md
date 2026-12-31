@@ -81,7 +81,8 @@ Up to four players in one tower, each in a separate game that shows the same fig
 
 ## Joining in the middle
 
-- **Lamps that lightning has hit** are in `smashed` (`bolt.gd`) and in `state`. Everybody sees the bolt (`sky`), but a friend who came later once had one lamp more than the others.
+- **Staff, doll or wings on the floor:** [doll](doll.md).
+- **Lamps that lightning has hit** are in `smashed` (`bolt.gd`) and in `state`. A friend who came later once had one lamp more.
 - **What friends said before the state came** waits in `kept`, and is heard after the state.
 - **When the leader's computer stalls while a friend joins**, the friend begins alone after 7 seconds (`ahead`), and two games of one floor exist. The game of the player who has been here longest goes on (`is_older`), also when two friends insist at once (`forced`). Before, the friend lacked all zombies from before for good. Suite `stalls`.
 

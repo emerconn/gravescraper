@@ -75,6 +75,8 @@ class Lying extends RigidBody3D:
 		continuous_cd = true
 		add_child(Arena.box_shape(Vector3(0.14, 0.3, 0.1), Vector3.ZERO))
 		add_to_group("dolls")
+	func worn() -> float: # for friends (`laid` in coop.gd)
+		return left
 	func _physics_process(delta: float) -> void:
 		t += delta
 		var low: float = position.y - arena.floor_y(maxi(arena.wave, 1))
@@ -85,7 +87,7 @@ static func lies(where: Node3D, faces: int, place: Vector3, speed: Vector3, whos
 	var b := Lying.new()
 	b.arena = where
 	b.left = faces
-	b.who = whose
+	b.who = whose if whose else randi()
 	b.wave = where.wave
 	b.look = Look.new(Look.code_of(faces, 0, 0))
 	b.look.lies()
@@ -93,13 +95,17 @@ static func lies(where: Node3D, faces: int, place: Vector3, speed: Vector3, whos
 	b.transform = Transform3D(Basis.from_euler(Vector3(randf_range(-0.4, 0.4), randf() * TAU, 0.3)), place)
 	b.linear_velocity = speed.limit_length(6)
 	b.angular_velocity = Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4))
+	if faces <= 0: # over the edge, past the parapet, and for nobody to take
+		b.collision_mask = 0
 	where.game.add_child(b)
+	if not whose and where.coop: # a doll that all machines lay down alone has a number already
+		where.coop.lays(b)
 	return b
 
 # --- For grabs.gd and signs.gd ---
 
 static func lying(player: CharacterBody3D) -> Array:
-	return player.get_tree().get_nodes_in_group("dolls").filter(func(b: Lying) -> bool: return not b.is_queued_for_deletion() and absf(b.global_position.y - player.global_position.y) < 2.5)
+	return player.get_tree().get_nodes_in_group("dolls").filter(func(b: Lying) -> bool: return b.left > 0 and not b.is_queued_for_deletion() and absf(b.global_position.y - player.global_position.y) < 2.5)
 
 static func finds(player: CharacterBody3D, near: float, ahead: float) -> Node3D:
 	return null if not player.fall.armed() or player.holds.has("doll") or player.holds.has("stump") else player.grabs.closest(lying(player), near, ahead)
@@ -276,10 +282,17 @@ func falls(speed := Vector3.UP) -> void:
 		lets_fly()
 	if ends():
 		if left - int(done) > 0:
-			lies(arena, left - int(done), look.body.global_position, me.velocity - me.basis.z * 1.5 + speed, who)
+			lies(arena, left - int(done), look.body.global_position, me.velocity - me.basis.z * 1.5 + speed)
 		else:
 			straws(30)
 		arena.play("staff_drop", null, 1.5, -6)
+		look.queue_free()
+
+# A friend had the doll first.
+func loses() -> void:
+	if shaking:
+		lets_fly()
+	if ends():
 		look.queue_free()
 
 func ends() -> bool:
@@ -544,7 +557,7 @@ func lets_fall() -> void:
 		e.shove(Vector3.UP * 3)
 		arena.play_for_all("wall_cry", e.position + Vector3.UP, e.throat)
 	if ends(): # the doll is gone for good, whatever straw was left
-		lies(arena, 0, look.body.global_position, out * 2.0).collision_mask = 0 # past the parapet
+		lies(arena, 0, look.body.global_position, out * 2.0)
 		look.queue_free()
 
 # --- Where the doll is ---

@@ -109,6 +109,8 @@ class Lying extends RigidBody3D:
 			var shape := Arena.box_shape(box[0], box[1])
 			add_child(shape)
 		add_to_group("staffs")
+	func worn() -> float: # for friends (`laid` in coop.gd)
+		return code
 	func _physics_process(delta: float) -> void:
 		t += delta
 		if not landed:
@@ -126,7 +128,7 @@ static func lies(where: Node3D, number: int, at: Transform3D, speed: Vector3, wh
 	var b := Lying.new()
 	b.arena = where
 	b.code = number
-	b.who = whose
+	b.who = whose if whose else randi()
 	b.wave = where.wave
 	b.look = Look.new(number)
 	b.add_child(b.look)
@@ -135,6 +137,8 @@ static func lies(where: Node3D, number: int, at: Transform3D, speed: Vector3, wh
 	b.angular_velocity = Vector3(randf_range(-2, 2), randf_range(-3, 3), randf_range(-2, 2))
 	where.game.add_child(b)
 	b.look.pulse = where.sounds.play_on("staff_light", b.look.global_transform * TIP, 1.0, 0.0, b.look)
+	if not whose and where.coop: # a staff that all machines lay down alone has a number already
+		where.coop.lays(b)
 	return b
 
 # One of nobody's, for the console, tests and pictures.
@@ -215,8 +219,13 @@ func put_down() -> void:
 
 func falls() -> void:
 	if ends():
-		lies(arena, code, look.global_transform, me.velocity - me.basis.z * 1.5 + Vector3.UP, who)
+		lies(arena, code, look.global_transform, me.velocity - me.basis.z * 1.5 + Vector3.UP)
 		arena.play("staff_drop")
+		look.queue_free()
+
+# A friend had the staff first.
+func loses() -> void:
+	if not begun and ends():
 		look.queue_free()
 
 func ends() -> bool:

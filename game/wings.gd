@@ -23,6 +23,7 @@ var me: CharacterBody3D
 var arena: Node3D:
 	get: return me.arena
 var life := 0.0 # 0: no wings
+var who := 0 # which pair, for friends
 var open := false
 var look: Look
 var beat := 9.0 # seconds since the last one
@@ -117,6 +118,8 @@ class Lying extends RigidBody3D:
 		look.poses(0.45, 9.0)
 		add_child(look)
 		add_to_group("lost_wings")
+	func worn() -> float: # for friends (`laid` in coop.gd)
+		return life
 	func _physics_process(delta: float) -> void:
 		t += delta
 		if t < 4 and Engine.get_physics_frames() % 40 == 0: # the last twitches
@@ -128,7 +131,7 @@ class Lying extends RigidBody3D:
 static func lies(where: Node3D, at: Transform3D, speed: Vector3, whose := 0, how_fresh := 1.0) -> Lying:
 	var b := Lying.new()
 	b.arena = where
-	b.who = whose
+	b.who = whose if whose else randi()
 	b.life = how_fresh
 	b.wave = where.wave
 	b.look.rots(torn_of(how_fresh))
@@ -136,6 +139,8 @@ static func lies(where: Node3D, at: Transform3D, speed: Vector3, whose := 0, how
 	b.linear_velocity = speed.limit_length(7)
 	b.angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2))
 	where.game.add_child(b)
+	if not whose and where.coop: # a pair that all machines lay down alone has a number already
+		where.coop.lays(b)
 	return b
 
 static func torn_of(alive: float) -> int:
@@ -160,6 +165,7 @@ func takes(b: Lying) -> void:
 		drops()
 	from = b.global_transform.orthonormalized()
 	life = b.life
+	who = b.who
 	donning = 0.0
 	open = false
 	spread = 0.45
@@ -209,6 +215,17 @@ func drops() -> void:
 		look.queue_free()
 	look = null
 	life = 0.0
+
+# A friend had the wings first.
+func loses() -> void:
+	if donning >= 0:
+		hands_back()
+	folds()
+	if is_instance_valid(look):
+		look.queue_free()
+	look = null
+	life = 0.0
+	who = 0
 
 # Rotten through: both wings tear off, in the air too.
 func tears_off() -> void:
