@@ -75,6 +75,7 @@ func vault() -> bool:
 	if not me.holds.take(what, self):
 		return false
 	how = what
+	arena.hud.did("hurdle")
 	t = 0.0
 	spent = true
 	gripped = false

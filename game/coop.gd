@@ -533,6 +533,8 @@ func help(delta: float) -> void:
 	var now := maxf(helped, helping)
 	if now > before:
 		arena.sounds.hauling_up(before, now)
+	if helping >= 1:
+		arena.hud.did("helped")
 	if helped >= 1:
 		helped = 0
 		arena.player.get_up(40)

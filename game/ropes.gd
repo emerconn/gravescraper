@@ -195,6 +195,7 @@ func shoots(s: Dictionary) -> void:
 	if second:
 		i = 1
 		held = null
+		arena.hud.did("roped")
 	else:
 		gun = me.weapon()
 		rope = add(s, gun.level)

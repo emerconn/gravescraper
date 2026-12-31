@@ -190,6 +190,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **settings**: menu pages. `settings` `pages` `keys` `mixer` `glare`
 - **arrival**: start, the helicopter. `arrival` `copter` `pilot` `beam` `hemp`
 - **trials**: things to try. `trials` `trial_page`
+- **lessons**: how to play. `lessons` `move_page` `digger`
 - **report**: `report` `diary`
 - **together**: what friends must see. `coop` `mate`
 - **lobby**: `lobby` `plot` `sitter` `pelt` `tower_sign` `epitaph` `wakers` `clinger` `churchyard`

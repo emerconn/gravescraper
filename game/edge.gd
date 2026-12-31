@@ -1447,7 +1447,7 @@ func hit() -> bool:
 	if below:
 		kicked = 0.0
 		struggles = 0.6
-		arena.hud.learn.call("kick")
+		arena.hud.learn.call("boots off")
 		arena.play("boot_arc", null, 0.64)
 		me.soon(0.2, func() -> void:
 			if hangs() and below:
@@ -1549,7 +1549,7 @@ func says() -> String:
 	if untold("swung") and expected() and room() != Vector3.INF:
 		return "[SPACE] Swing up over the enemies"
 	if below:
-		return "[V] Kick the enemy off" if untold("kick") else ""
+		return "[V] Kick the enemy off" if untold("boots off") else ""
 	var w := in_reach()
 	if w and untold("ankle" if w.stands else "arm"):
 		return w.offer()

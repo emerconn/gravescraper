@@ -124,6 +124,7 @@ func hold_on(delta: float) -> void:
 
 # The parasite is off. grabbing: the player's hands are still where the hands pulled.
 func take(leech: Node3D) -> void:
+	arena.hud.did("leech")
 	parasite = leech
 	how = "hold"
 	t = 0.0

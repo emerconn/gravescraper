@@ -361,6 +361,7 @@ func to_grab(at: Vector3, aimed: Vector3, reach: float) -> Array:
 
 # Your boot, or your hand. hard: over a parapet, if you're right in front of one.
 func kick_bomb(w: Warhead, hard: bool) -> void:
+	arena.hud.did("warhead")
 	var way: Vector3 = -arena.player.basis.z
 	var speed := way * (7.5 if hard else 5.2) + Vector3.UP * (2.6 if hard else 0.3)
 	for far: float in [0.8, 1.6, 2.4] if hard else []:

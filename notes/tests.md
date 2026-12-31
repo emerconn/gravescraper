@@ -93,7 +93,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `ring`, `down1` to `down3`, `real`, `trouble`, `again` | `test_waydown.gd` | The boss's bell. A bot runs down. Ten real towers. What can come between. Known floors |
 | `tower` | `test_tower.gd` | A phone plays against the player |
 | `signs`, `threads`, `lost` | `test_signs.gd`, `test_threads.gd`, `test_lost.gd` | No text lies on anything, and blood on the eyes is no bar. Work on other threads. No enemy gets lost |
-| `trials` to `trials3` | `test_trials.gd` | Every thing to try starts ([trials](trials.md)) |
+| `trials` to `trials3`, `lessons` to `lessons3`, `school` | `test_trials.gd`, `test_lessons.gd` | Every thing to try and every lesson starts |
 | `report`, `settings` | `test_report.gd`, `test_settings.gd` | The report a friend saves. Settings and menu pages |
 | `chaos`, `seams`, `snarl` | `test_chaos.gd` | A bot and the console do everything. `snarl`: ropes |
 | `climb`, `fight`, `join`, `down`, `stalls` | `coop` | Two climb together. Three fight. A friend joins. A friend goes down |

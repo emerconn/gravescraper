@@ -332,6 +332,7 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_pressed("jump") and is_on_floor() and holds.can_you(Holds.JUMP) and not hurdle.vault() and not edge.vault():
 			velocity.y = JUMP
 			edge.jumped = true
+			arena.hud.did("jump")
 			stamina -= 0.06 * float(sprinting)
 			body.speed.y -= 0.9 # knees bend first
 			arms.speed.y -= 1.1
@@ -348,6 +349,7 @@ func _physics_process(delta: float) -> void:
 		speed *= (1 - aim * 0.4) * (0.85 if climb > 0.5 else 1.0)
 		if move and Engine.get_physics_frames() % 4 == 0:
 			edge.sways(basis * Vector3(move.x, 0, move.y))
+		arena.hud.did("walk")
 	var flies := velocity
 	var flat := walk(basis * Vector3(move.x, 0, move.y) * speed, delta)
 	if dodging > 0:
@@ -551,6 +553,7 @@ func dodge(move: Vector2) -> void:
 	jarred.clear()
 	dodge_way = basis * Vector3(move.x, 0, move.y)
 	dodging = DODGE.time
+	arena.hud.did("dodge")
 	dodged = 0
 	stamina -= DODGE.cost * (0.7 if "feet" in perks else 1.0)
 	rested = 0
@@ -638,6 +641,7 @@ func sprint(delta: float, move: Vector2) -> void:
 	var was := sprinting
 	sprinting = wants and reloading <= 0
 	if sprinting and not was: # push off
+		arena.hud.did("sprint")
 		body.speed += Vector3(0, -0.5, -0.5)
 		neck.speed.x -= 0.5
 		arms.speed += Vector3(-0.3, -0.7, 0.4)
@@ -694,6 +698,8 @@ func take_aim(delta: float) -> void:
 	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not hands_full() and not weapon().has("away") and fall.armed() \
 		and (not one.alone() or one.about().has("sights") and not holds.has("throat") and not reach.clings())
 	aim = move_toward(aim, float(wants), delta / AIM_TIME)
+	if wants and aim == 1:
+		arena.hud.did("aim")
 	var to: float = Guns.SIGHTS[optic()].fov if optic() else minf(66.0, fov - 10) # a pair of pistols only pulls in close
 	camera.fov = lerpf(fov + smoothstep(0, 1, dash) * 8 * arena.hud.movement.value + ledge.wider() + arena.freefall.wider(), to, smoothstep(0, 1, aim))
 
@@ -701,6 +707,7 @@ func take_aim(delta: float) -> void:
 func lean_out(delta: float) -> void:
 	var to := 0.0 if arena.over or sprinting or fall.helpless() or edge.how else Input.get_axis("lean_left", "lean_right")
 	if to:
+		arena.hud.did("lean")
 		var from := global_position + Vector3.UP * EYES
 		var hit: Dictionary = arena.ray(from, from + basis.x * signf(to) * (LEAN.x + 0.25), Arena.WORLD)
 		if hit:

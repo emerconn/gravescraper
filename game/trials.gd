@@ -13,6 +13,8 @@ const ALL := [
 	[7, "TODAY", "Hard landing and penalty kick", "god;ammo;give rifle;floor 2;calm;perk slam;perk penalty;perk ice;go crate;spawn walker 9", 0, "Jump off a crate: enemies near fall. Kick a loose limb with V: the limb flies at an enemy. Dodge: ice stays behind. Strong and funny enough?"],
 	[7, "TODAY", "Hold still for one big shot", "god;ammo;give revolver;floor 2;calm;perk silence;perk rites;spawn walker 9", 0, "Stand still for two seconds: a ring closes around the crosshair, and the next shot does three times the damage. A kill with the last round loads the gun. Worth standing still for?"],
 	[84, "TODAY", "Ride a dead enemy", "god;ammo;give rifle;floor 2;calm;wait 1;sled", 861501, "Run with SHIFT, and SPACE onto the body. A and D lean, S brakes, SPACE jumps off. Shoot on the way, ride through enemies and down the stairs. Fast enough, and does the ride feel like weight?"],
+	[83, "TODAY", "School with the gravedigger", "school", 0, "A gravedigger climbs out in front of you. Do what the tag says, to the end, then once more and shoot the gravedigger. Would a friend who has never played understand every step?"],
+	[83, "TODAY", "How to play", "", 0, "Click HOW TO PLAY in the menu, then a move. Do what the tag says, and ENTER goes on. Is every move there that a new player needs, and is no surprise given away?"],
 	[89, "TODAY", "Hanged by the neck", "god;ammo;floor 4;calm;rope hang", 861501, "An enemy hangs by the neck and fights: hands at the noose, legs that run, weaker and weaker. Watch to the end, about ten seconds. Cruel enough, or too long?"],
 	[89, "TODAY", "Dying takes a moment", "god;ammo;give rifle;floor 1;sky clear;calm;spawn walker 9", 0, "Shoot enemies one by one and watch each on the floor: curled up, bent back, one leg runs on, and a last twitch some time later. Real? Too much?"],
 	[89, "TODAY", "Enemies fight the fall", "god;ammo;give grav;floor 1;sky clear;calm;spawn walker 9", 0, "Lift enemies with the gravity gun and throw some over the edge. In the air arms and legs row, and an enemy who falls outside turns to the wall and claws. Look down after the enemy."],
@@ -252,6 +254,7 @@ const ALL := [
 ]
 
 const Settings := preload("res://game/settings.gd")
+const Lessons := preload("res://game/lessons.gd") # begin the same way
 const FILE := "user://trials.cfg" # the verdicts, for Claude Code to read (notes/trials.md)
 const MARKS := {good = Color("ffc84a"), bad = Color("e2452f"), skip = Color("6d8ea3")}
 
@@ -293,7 +296,20 @@ static func next_after(i: int) -> int:
 
 # Whether the console has helped the player. Such a run is no record, and a run that began in the menu is.
 static func helps() -> bool:
-	return now >= 0 and ALL[now][3] != ""
+	return runs() != ""
+
+# The commands with which a game begins, of the thing to try or of the lesson, and the tower that the commands need.
+static func runs() -> String:
+	return Lessons.ALL[Lessons.now][Lessons.RUNS] if Lessons.now >= 0 else ALL[now][3] if now >= 0 else ""
+
+static func title() -> String:
+	return Lessons.ALL[Lessons.now][Lessons.TITLE] if Lessons.now >= 0 else ALL[now][2] if now >= 0 else ""
+
+static func goes() -> bool:
+	return now >= 0 or Lessons.now >= 0
+
+static func where() -> int:
+	return Lessons.tower(Lessons.now) if Lessons.now >= 0 else tower(now)
 
 static func groups() -> Array[String]:
 	var found: Array[String] = []

@@ -10,6 +10,7 @@ give <gun> [0-2]    takes the place of your first pistol, or else of the gun in 
 give drone          a gun drone for 3 or 4. Or: give kamikaze, give apache, give mech
 pap [0-2]           Black Forge the gun in your hands
 money [amount]      10000 if you don't say
+school                 the gravedigger teaches the first moves, on floor 1
 health [amount]     heals you, or adds this much, even past your most. health -90 leaves next to nothing
 ammo                endless ammo (again to turn off)
 perk <name|all>
@@ -19,7 +20,7 @@ box [rag, rounds, steel, wonder, machine, hair, wet, warm, breath or whole]
                     to the mystery box. The next player who reaches in finds that
 carry <what>        an enemy comes who wears a bomb, ammo or an axe
 drop <what>         puts loot in front of you: nuke (the warhead), ammo or axe
-spawn <enemy> [how many]   spawn heap 14: one, made of 14 pieces
+spawn <enemy> [how many]   spawn heap 14: one, made of 14 pieces. crawler: a walker without legs
 arm <whose>         an arm that came off, in front of you: arm brute, arm runner. arm necromancer: the necromancer's staff
 floor <number>      go straight to a floor. 7 hangs from a crane
 rig                 the next floor of this tower with an oil derrick, and with the job to blow up the rig. go valve: to the nearest valve. rig blow: the derrick blows up now
@@ -54,7 +55,7 @@ burn                sets fire to what the player looks at, or to whatever burns 
 shock [seconds]     what a generator does to every enemy near the generator when the generator starts. With no enemy here, some enemies come for the generator
 rope [edge|wall|crowd|hang]   HANGMAN'S ROPE, already tied: enemies in a chain at the edge, to a wall, a tripwire, or a gallows
 sky <weather>       clear, rain, storm, mist, snow, ember, or star for a shooting star
-ride                the iron coffin comes down, and the player climbs in
+ride                the iron coffin comes down, and the player climbs in. ride empty: only the coffin
 sled                a dead enemy lies ahead, with blood behind. Run with SHIFT, jump onto the body, and ride
 saddle              a brute kneels in front of the player, the back to the player. F climbs up
 sound <name>        plays a sound
@@ -72,10 +73,10 @@ haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a fri
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const HARMLESS := ["help", "tree", "lobby", "arrive", "sound", "fps", "dots", "vsync", "pause", "report", "crash", "try", "wait", "address", "haunt", "see", "boxes"] # a climb with one of the other commands brings no coffin nails (nails.gd)
-const COMMANDS := ["god", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
+const COMMANDS := ["god", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
-const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth"] # and everything else that `go` finds
+const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit"] # and everything else that `go` finds
 
 var arena: Node3D
 var out := Label.new()
@@ -161,7 +162,7 @@ func names(command: String) -> Array:
 		"box": return arena.Player.Reach.DARES
 		"carry": return arena.Carrier.ALL
 		"drop": return DROPS.keys()
-		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys() + Enemy.GIANTS.keys()
+		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys() + Enemy.GIANTS.keys() + ["crawler"]
 		"sound": return Sfx.all.keys()
 		"go": return SPOTS + PLACES.keys()
 		"die": return ["brute"]
@@ -265,6 +266,7 @@ func run(line: String) -> String:
 		"burn": return do_burn()
 		"worm": return arena.worm.calls() if words.size() < 2 else do_floor(arena.worm.next_one())
 		"collector": return arena.collector.calls()
+		"school": return do_school()
 		"slab": return do_slab(number)
 		"train": return do_train()
 		"topple": return "The skyscraper leans, and falls in some ten seconds" if arena.city.topple.goes() else "The skyscraper has fallen already."
@@ -274,7 +276,7 @@ func run(line: String) -> String:
 		"shock": return do_shock(number)
 		"rope": return do_rope(arg)
 		"sky": return do_sky(arg)
-		"ride": return do_ride()
+		"ride": return do_ride(arg)
 		"saddle": return "A brute with the back to you. F climbs up" if arena.player.grabs.Ride.brings(arena.player) else "Not now"
 		"sled": return arena.player.sled.brings()
 		"sound": return do_sound(arg)
@@ -459,7 +461,7 @@ func do_carry(arg: String) -> String:
 	return {bomb = "An enemy with a warhead on the back", ammo = "An enemy hung with ammo belts", axe = "An enemy with an axe in the skull"}[id] + " is coming"
 
 func do_spawn(arg: String, number: int) -> String:
-	var id := find(arg, Enemy.KINDS.merged(Enemy.FLIERS).merged(Enemy.GIANTS))
+	var id := find(arg, Enemy.KINDS.merged(Enemy.FLIERS).merged(Enemy.GIANTS).merged({crawler = {}}))
 	if not id:
 		return "Which zombie? " + ", ".join(names("spawn"))
 	if arena.next:
@@ -469,7 +471,11 @@ func do_spawn(arg: String, number: int) -> String:
 		arena.rest.out_of_nothing(count if number > 0 else randi_range(11, 17))
 		return "What you shot off"
 	for i in count:
-		arena.spawn_enemy(id)
+		var before := get_tree().get_nodes_in_group("enemies")
+		arena.spawn_enemy(id if id != "crawler" else "walker")
+		for e: Enemy in get_tree().get_nodes_in_group("enemies") if id == "crawler" else []:
+			if e not in before:
+				Enemy.Wounds.start_legless(e)
 	return "%d %s" % [count, id]
 
 func do_raise() -> String:
@@ -548,6 +554,14 @@ func do_rig(arg: String) -> String:
 	return "This tower has no rig up there"
 
 # In front of something on this floor, with the eyes on the thing.
+# The gravedigger who teaches the first moves (digger.gd).
+func do_school() -> String:
+	do_floor(1)
+	if arena.coop or arena.digger:
+		return "Not now"
+	arena.level.add_child(arena.Digger.new(arena))
+	return "The gravedigger comes"
+
 func do_go(words: Array) -> String:
 	var up: Vector3 = Vector3.UP * arena.floor_y(maxi(arena.wave, 1)) # before the first wave the player is on floor 0
 	if words.size() >= 2 and words[0].is_valid_int() and words[1].is_valid_int():
@@ -626,6 +640,10 @@ func places(what: String) -> Array:
 							all.append([foot - way * 0.7 + side * 0.96, side, 0.7, 1.2])
 					if what != "railing":
 						all.append([foot, way, 3.0] if what == "ramp" else [top, way, 0.0])
+		"medkit":
+			for p: Node3D in get_tree().get_nodes_in_group("pickups"):
+				if arena.level.is_ancestor_of(p):
+					all.append([ground.call(p.global_position), inside.call(p.global_position, Vector3.RIGHT if arena.map.get(arena.cell_of(p.global_position) + Vector2i(signi(int(centre.x - p.global_position.x)), 0), " ") == "." else Vector3.BACK), 3.0, 0.8])
 		"grave":
 			for s: Vector3 in arena.spawns:
 				all.append([s, inside.call(s, Vector3.RIGHT if arena.map.get(arena.cell_of(s) + Vector2i(signi(int(centre.x - s.x)), 0), " ") == "." else Vector3.BACK), 3.6, 0.2])
@@ -788,7 +806,8 @@ func do_sky(arg: String) -> String:
 		arena.city.now[key] = Color(arena.city.want[key]) if arena.city.want[key] is String else arena.city.want[key]
 	return "The weather is " + wanted
 
-func do_ride() -> String:
+# arg "empty": the coffin only stands there, and the player climbs in with F.
+func do_ride(arg: String) -> String:
 	var p = arena.player
 	if p.suit or p.last.how or p.edge.how:
 		return "Not now"
@@ -797,7 +816,8 @@ func do_ride() -> String:
 	arena.game.add_child(coffin)
 	coffin.comes_down(coffin.lands_at(before_you()))
 	p.kit.flying.append(coffin)
-	climbs_in(coffin)
+	if arg != "empty":
+		climbs_in(coffin)
 	return "The coffin is on the way down"
 
 func climbs_in(coffin: Variant) -> void:

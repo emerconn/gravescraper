@@ -105,6 +105,7 @@ func meets(shell: Node3D, at: Vector2i, door: Dictionary, delta: float) -> bool:
 	return true
 
 func opens(shell: Node3D, at: Vector2i, door: Dictionary, way: Vector3, fast: float) -> void:
+	arena.hud.did("door")
 	if door.held > 0:
 		shell.shoulder(at, door, -way.dot(door.along))
 	else:

@@ -200,9 +200,11 @@ func blow_lands() -> void:
 		e.hurt(int(MELEE.damage * sqrt(e.toughness(arena.wave)) * tired * (3 if stomp else 1)))
 		if stomp:
 			me.body.speed.y -= 2.2
+			arena.hud.did("crushes")
 		arena.hud.hit_marker(false)
 		found = true
 	if found:
+		arena.hud.did("hit")
 		arena.play("pistol_whip" if me.weapon().id in WHIPS else "buttstroke")
 		me.rattle(0.55)
 		me.kick.speed += Vector3(-1.5, 0.6, 1.2)

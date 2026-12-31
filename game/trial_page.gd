@@ -81,6 +81,7 @@ func starts(i: int) -> void:
 		opens(i)
 		return
 	Trials.now = i
+	Trials.Lessons.now = -1
 	arena.playing = Trials.ALL[i][3] != ""
 	arena.start_over()
 

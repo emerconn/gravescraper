@@ -85,6 +85,7 @@ func has_friends() -> bool:
 
 # Down, and the floor below gets ready meanwhile.
 func lets_slide() -> void:
+	arena.hud.did("tunnel")
 	waits = false
 	t = 0.0
 	me.edge.chosen = true

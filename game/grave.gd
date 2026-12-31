@@ -62,7 +62,6 @@ var held: Dictionary = {} # and the slider you're pulling at
 var go: MeshInstance3D # CLIMB OUT
 var go_said := ""
 var under: Label3D # the text under CLIMB OUT
-var hint: Label3D
 var crumbs := MultiMeshInstance3D.new()
 var falling: Array[Dictionary] = []
 var walls: Array[Transform3D] = [] # left, foot and right: where on the wall, up, and out of the wall towards the player
@@ -71,7 +70,7 @@ var stone_down := 0.0
 var waits := false # the grave lies there while the player comes down the front of the tower (wayout.gd)
 var pages: Pages # which page of the menu is on the walls
 var writing: Array[Node3D] = [] # everything written on the walls, on all pages
-var legend: Array[Node3D] = [] # the keys and the tower's number, where the photographs come to hang (album.gd)
+var legend: Array[Node3D] = [] # the keys, where the photographs come to hang (album.gd)
 var strewn: Strewn # the enemies the player threw off, who lie around the grave
 var from := Vector3.ZERO # where you died
 var slab: Node3D # the code, cut into the stone
@@ -359,12 +358,11 @@ func write_walls() -> void:
 	slider(0.34, 1.055, hud.movement, "VIEW MOVEMENT", func(v: float) -> String: return "%d%%" % roundi(v * 100), "coffin")
 	slider(0.34, 0.52, hud.volume, "VOLUME", func(v: float) -> String: return "%d%%" % roundi(v * 100), "skull")
 	slider(0.34, 0.79, hud.brightness, "BRIGHTNESS", func(v: float) -> String: return "%d%%" % roundi(v * 100), "candle")
-	hint = written("", 0.05, DIM)
-	put(1, Vector2(0 if not hud.trials else -0.5, 0.41), hint)
+	var before := writing.size()
 	for i in hud.LEGEND.size(): # three rows of four
 		var k: Array = hud.LEGEND[i]
 		cell(-1.14 + i % 4 * 0.6, 0.775 - i / 4 * 0.12, func() -> String: return hud.Keys.cap(k[0]), func() -> String: return k[1], Callable())
-	legend = writing.slice(writing.find(hint))
+	legend = writing.slice(before)
 	# On your right, what you can press.
 	button(-0.36, 1.38, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.066, 0.17)
 	button(-0.36, 1.23, join_says, func() -> void: no_code = -INF if arena.coop or arena.join() else clock, 0.05, 0.13)
@@ -376,8 +374,10 @@ func write_walls() -> void:
 	put(2, Vector2(-0.36, 0.805), written("BEST WITH HEADPHONES", 0.036, DIM))
 	button(-0.36, 0.67, func() -> String: return "FPS COUNTER: " + ("ON" if hud.fps.visible else "OFF"), func() -> void: hud.show_fps.button_pressed = not hud.show_fps.button_pressed, 0.055, 0.14)
 	button(-0.36, 0.53, func() -> String: return "FULL SCREEN: " + ("ON" if hud.is_full() else "OFF"), func() -> void: hud.settings.change("full", 0 if hud.is_full() else 1), 0.055, 0.14)
-	if hud.trials: # where the photographs hang after a death
-		button(0.7, 0.41, func() -> String: return "THINGS TO TRY" if how not in ["death", "out"] else "", func() -> void: hud.trials.opens(-1 if hud.trials.has_key() else hud.Trials.now), 0.066, 0.17, 1)
+	var there := func(what: String) -> String: return what if how not in ["death", "out"] else "" # where the photographs hang after a death
+	button(-0.7 if hud.trials else 0.0, 0.41, there.bind("HOW TO PLAY"), hud.moves.opens, 0.066, 0.17, 1)
+	if hud.trials:
+		button(0.7, 0.41, there.bind("THINGS TO TRY"), func() -> void: hud.trials.opens(-1 if hud.trials.has_key() else hud.Trials.now), 0.066, 0.17, 1)
 	pages.writes = ""
 	button(0.34, 0.39, func() -> String: return "QUIT", func() -> void: arena.quit(), 0.055, 0.14, 0)
 	pages.hang_tabs()
@@ -1414,7 +1414,6 @@ func react(delta: float) -> void:
 	elif over.get("about", ""):
 		under.text = over.about
 	under.pixel_size = minf(0.056, 0.056 * 2.45 / maxf(Letters.signs.get_string_size(under.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * 0.056 / (48 * 0.714), 0.1)) / (48 * 0.714)
-	hint.text = "after each floor, take an upgrade from a coffin" if how == "menu" else "tower %d" % arena.tower_seed
 
 # With friends the big word is about the bells.
 func says_friends() -> void:

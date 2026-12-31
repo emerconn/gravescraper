@@ -207,6 +207,7 @@ func begins(id: String, n: int) -> void:
 	arena.cash -= on.stake
 
 func takes(stand: Shop) -> void:
+	arena.hud.did("bet")
 	begins(stand.item, arena.wave + 1)
 	var p = arena.player
 	shaking = {stand = stand, t = 0.0, given = false}

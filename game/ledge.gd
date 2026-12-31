@@ -122,6 +122,7 @@ func step(delta: float) -> void:
 	show_pipe()
 	if before == 0 and over > 0:
 		me.arena.play("look_over")
+		me.arena.hud.did("lookover")
 		me.body.speed.y -= 0.8
 	elif before > 0 and over == 0:
 		me.body.speed.y -= 0.5

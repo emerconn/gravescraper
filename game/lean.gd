@@ -736,6 +736,7 @@ func take(at: Vector3) -> void:
 	var me: CharacterBody3D = arena.player
 	if not me.holds.take("rail", self):
 		return
+	arena.hud.did("rail")
 	me.limbs.hold_on(fist)
 	for key: String in MOVES:
 		if Input.is_action_pressed(key):

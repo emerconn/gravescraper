@@ -161,6 +161,7 @@ func step(delta: float) -> void:
 
 # The item leaves the player's hands, where the item is right now.
 func let_go(node: Node3D, speed: Vector3) -> void:
+	arena.hud.did("pocket")
 	node.arena = arena
 	node.velocity = me.velocity + speed
 	node.transform = prop.global_transform.orthonormalized()

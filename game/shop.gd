@@ -1008,6 +1008,7 @@ func use() -> void:
 		Bench.new(self)
 		return
 	arena.cash -= cost
+	arena.hud.did({pap = "forge", gun = "rack"}.get(kind, kind)) # coffin, ammo, heal, soda, way, kit
 	var p = arena.player
 	match kind:
 		"coffin":

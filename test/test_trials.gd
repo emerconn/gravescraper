@@ -34,12 +34,15 @@ func table() -> void:
 		titles[of[2]] = true
 	check(bad.is_empty(), "every line of the table has an issue, a group, a short title of the line's own, commands, a tower and what to look for %s" % [bad])
 
-func begins(i: int) -> void:
-	var of: Array = Trials.ALL[i]
+# lesson: a line of lessons.gd, which begins the same way.
+func begins(i: int, lesson := false) -> void:
+	var l: Array = Trials.Lessons.ALL[i] if lesson else []
+	var of: Array = Trials.ALL[i] if not lesson else [0, l[Trials.Lessons.GROUP], l[Trials.Lessons.TITLE], l[Trials.Lessons.RUNS], 0, l[Trials.Lessons.KNOW]]
 	if of[3] in ["", "friend"]:
 		return
 	var from := Time.get_ticks_msec()
-	Trials.now = i
+	Trials.now = i if not lesson else -1
+	Trials.Lessons.now = i if lesson else -1
 	var a: Node3D = load("res://game/arena.tscn").instantiate()
 	a.need_mouse = false
 	a.Gore.at_once = true
@@ -62,7 +65,7 @@ func begins(i: int) -> void:
 	check(no.is_empty() and most < 60 * 40, "%s: every command does something %s" % [of[2], no])
 	var p = a.player
 	var missing := []
-	if a.tower_seed != Trials.tower(i):
+	if a.tower_seed != Trials.where():
 		missing.append("tower %d" % a.tower_seed)
 	var goes: String = asked.get("back", asked.get("floor", ""))
 	if goes and a.wave != int(goes.get_slice(" ", 1)):
@@ -71,7 +74,7 @@ func begins(i: int) -> void:
 		missing.append("the stairs")
 	if asked.has("spawn") and not asked.has("kill") and get_node_count_in_group("enemies") == 0:
 		missing.append("enemies")
-	if asked.has("ride") and not p.suit:
+	if asked.has("ride") and not p.suit and "empty" not in asked.ride:
 		missing.append("the iron coffin")
 	if asked.has("lobby") and not (a.hud.grave and (a.hud.grave.lobby or a.arrival)):
 		missing.append("the lobby")

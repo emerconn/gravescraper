@@ -33,9 +33,11 @@ func update_gun(delta: float) -> void:
 		me.click = Player.CLICK
 	if Input.is_action_just_pressed("swap"):
 		me.loadout.equip((me.slot + 1) % me.guns.size())
+		arena.hud.did("swap")
 	for i in me.loadout.SLOTS:
 		if Input.is_action_just_pressed("slot%d" % (i + 1)) and i != me.slot:
 			me.loadout.equip(i)
+			arena.hud.did("swap")
 	var g := me.weapon()
 	var s: Dictionary = g.stats
 	if g.has("away"):
@@ -64,6 +66,7 @@ func update_gun(delta: float) -> void:
 	if g.ammo < s.mag and g.reserve > 0 and (load or me.one.again > 0) and not me.sprinting and not me.smith.roped() and not arena.ropes.held and (not alone or me.one.reloads(g)):
 		me.reload_time = s.reload * (0.5 if "hands" in me.perks else 1.0) * me.smith.reloads(g) * (me.one.LONGER if alone else 1.0) * (1.5 if me.down else 1.0)
 		me.reloading = me.reload_time
+		arena.hud.did("reload")
 	elif me.one.arrow():
 		if me.click > 0:
 			me.click = 0
@@ -107,6 +110,7 @@ func shoot(g: Dictionary) -> void:
 	var s: Dictionary = g.stats
 	me.knacks.fires()
 	var mode: String = s.get("mode", "bullet")
+	arena.hud.did("hangshot" if me.edge.hangs() else "shoot")
 	if mode == "well":
 		me.caught = me.caught.filter(func(e) -> bool: return is_instance_valid(e) and e.held > 0)
 	var off: Dictionary = me.flight.off_what() if mode == "well" else {} # what you kick yourself off
@@ -603,6 +607,8 @@ func fling(s: Dictionary) -> void:
 		goals = me.ledge.down(dir)
 		shot.wall = false
 	arena.rest.hurled(goals[0])
+	if me.caught:
+		arena.hud.did("fling")
 	me.caught.sort_custom(func(a, b) -> bool: return a.position.distance_squared_to(goals[0]) < b.position.distance_squared_to(goals[0]))
 	for i in me.caught.size():
 		me.get_tree().create_timer(i * 0.045, false).timeout.connect(me.caught[i].throw_to.bind(goals, s.damage, shot.wall, from))

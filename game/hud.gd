@@ -16,6 +16,8 @@ const Grave := preload("res://game/grave.gd")
 const Signs := preload("res://game/signs.gd")
 const Trials := preload("res://game/trials.gd")
 const TrialPage := preload("res://game/trial_page.gd")
+const MovePage := preload("res://game/move_page.gd")
+const Lessons := preload("res://game/lessons.gd")
 const BESIDE := 240.0 # how wide the text beside the menu may be; the tests check that everything fits
 const Settings := preload("res://game/settings.gd")
 const Keys := preload("res://game/keys.gd")
@@ -107,12 +109,14 @@ var told := "" # why the player plays alone again, for the player in the grave,
 var told_for := 0.0 # and for how many seconds
 var console := Console.new()
 var trials: TrialPage # the things to try, or null in an app from a store
+var moves := MovePage.new() # how to play
 static var config := Settings.file
 var settings: Settings # everything the player can set but the four sliders below
 var keep_best: Callable # saves the best result
 var outs := [] # the floors you've rung the bell on and got out from (collapse.gd), over all your games
 var keep_out: Callable
 var learn: Callable # and that you've done this once more
+var did_at := {} # when the player did each move last in this game, in ms
 var known := {} # how often you've done something the tags explain, over all your games
 var sensitivity := HSlider.new() # multiplies the player's base sensitivity
 var movement := HSlider.new() # how much of your body's movement the view follows, 0-1
@@ -176,12 +180,14 @@ func _ready() -> void:
 		trials = TrialPage.new()
 		trials.arena = arena
 		add_child(trials)
+	moves.arena = arena
+	add_child(moves)
 	add_child(console)
 	console.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 24)
 	if arena.need_mouse:
 		lie_down()
 		if arena.playing: # you've started again
-			if Trials.now < 0: # something to try begins at once
+			if not Trials.goes(): # a lesson or something to try begins at once
 				grave.climb()
 		else:
 			grave.open("menu")
@@ -249,6 +255,7 @@ func remember() -> void:
 	for what: String in config.get_section_keys("learnt") if config.has_section("learnt") else PackedStringArray():
 		known[what] = Settings.read("learnt", what, 0)
 	learn = func(what: String) -> void:
+		did_at[what] = Time.get_ticks_msec()
 		known[what] = learnt(what) + 1
 		if known[what] < 12 and DisplayServer.get_name() != "headless": # by then you do. And the tests all share one file
 			config.set_value("learnt", what, known[what])
@@ -282,6 +289,12 @@ func calls() -> bool:
 func is_loud() -> void:
 	var v: float = volume.value * (HUSHED if elsewhere and Settings.now.hush else 1.0)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v * v, 0.00001))) # squared, because ears work that way
+
+# The player has done one of the moves of the page MOVES (lessons.gd). Only the first time is written down.
+func did(what: String) -> void:
+	did_at[what] = Time.get_ticks_msec()
+	if learnt(what) == 0:
+		learn.call(what)
 
 # A tag tells you about something the first few times, and then you know.
 func learnt(what: String) -> int:
@@ -422,9 +435,9 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 		slate.queue_redraw()
 		sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
 
-# Whether the page with the things to try is open, which needs the mouse.
+# Whether HOW TO PLAY or the page with the things to try is open, which needs the mouse.
 func asks() -> bool:
-	return trials != null and trials.visible
+	return moves.visible or trials != null and trials.visible
 
 # Puts you in your grave and gets you out again. Returns whether you're there now.
 func lie() -> bool:
@@ -1000,23 +1013,35 @@ func paint_money() -> void:
 	var wide := text(Vector2(24, 52), "$" + thousands(arena.cash), 38, Color(AMBER if not arena.goal or arena.goal.purse > 0 or arena.next else ASH, lerpf(0.92, 1.0, seen))) # gray while the floor pays for no enemy
 	signs.takes("money", Rect2(20, 18, wide + 8, 40))
 
-# What the player tries right now (trials.gd), small under the money: the title, what to look for, and the key for the verdict.
+# What the player tries right now (trials.gd), or learns (lessons.gd), small under the money: the title, what to look for or to know, and a key for what comes next.
 func paint_trial() -> void:
-	if not trials or Trials.now < 0:
-		return
-	var of: Array = Trials.ALL[Trials.now]
+	if arena.digger:
+		paint_task("SCHOOL  %d OF %d" % [mini(arena.digger.step + 1, arena.Digger.STEPS.size()), arena.Digger.STEPS.size()], "Shoot the gravedigger, and school is over.", "", "", arena.digger.since)
+	elif Lessons.now >= 0:
+		var of: Array = Lessons.ALL[Lessons.now]
+		var i := Lessons.next_after(self, Lessons.now) if moves.learnt_at >= 0 else -1
+		paint_task(of[Lessons.TITLE], of[Lessons.KNOW], "" if moves.learnt_at < 0 else "ENTER", "back to the list" if i < 0 else "next: " + Lessons.ALL[i][Lessons.TITLE], moves.learnt_at)
+	elif trials and Trials.now >= 0:
+		paint_task(Trials.ALL[Trials.now][2], Trials.ALL[Trials.now][5], "T" if trials.has_key() else "", "good or bad?")
+
+# done: seconds since the player has done what the lesson wants, or -1. Then a red stamp comes down on the words.
+func paint_task(title: String, what: String, with: String, then: String, done := -1.0) -> void:
 	var at := Vector2(24, 82)
-	var lines := folded(Keys.says(of[5]), 14, 236)
-	var asks: bool = trials.has_key()
-	var area := Rect2(at - Vector2(8, 20), Vector2(256, 32 + lines.size() * 17 + 28 * int(asks)))
+	var lines := folded(Keys.says(what), 14, 236)
+	var area := Rect2(at - Vector2(8, 20), Vector2(256, 32 + lines.size() * 17 + 28 * int(with != "")))
 	strip(area, Color(INK, 0.6))
-	text(at, of[2], fitting(of[2], 236, [20, 17, 14]), AMBER, -1, plain, 0)
+	text(at, title, fitting(title, 236, [20, 17, 14]), AMBER, -1, plain, 0)
 	for line in lines:
 		at.y += 17
 		text(at + Vector2(0, 3), line, 14, BONE, -1, plain, 0)
 	at.y += 12
-	if asks:
-		text(at + Vector2(key(at, "T", 14) + 8, 17), "good or bad?", 14, DIM_BONE, -1, plain, 0)
+	if with:
+		text(at + Vector2(key(at, with, 14) + 8, 17), then, 14, DIM_BONE, -1, plain, 0)
+	if done >= 0:
+		var lands := 1 + 2.2 * pow(maxf(1 - done / 0.16, 0), 2)
+		ink.draw_set_transform(area.position + Vector2(area.size.x - 36, 9), -0.16, Vector2.ONE * lands)
+		text(Vector2(0, 8), "DONE", 27, Color(Color("d2281c"), minf(done / 0.08, 1)), 0, heavy, 5)
+		ink.draw_set_transform(Vector2.ZERO)
 	signs.takes("trial", area)
 
 # What the player has just made, by the crosshair, all in one number that grows until the player stops for a second.

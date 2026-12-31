@@ -69,6 +69,7 @@ static func past(p: CharacterBody3D, all: Array, to: Vector3) -> void:
 	if not all:
 		return
 	p.slip = SLIP
+	p.arena.hud.did("sidestep")
 	var helped: bool = "dance" in p.perks # with the player's hand in the enemy's back the enemy flies, whatever the kind
 	var goes := room(p, to, 4.0)
 	for threat in all:

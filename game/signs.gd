@@ -27,6 +27,7 @@ const TAGS := {
 	throat = HAND,
 	over = HAND, # the edge
 	boot = HAND, # what crawls at your feet
+	lesson = HAND, # what the lesson wants (lessons.gd), as long as nothing else in reach says so
 	belt = NICE, # your axe is in there
 	arm = NICE, # a brute's arm, that the player could put on. Not in a fight: the player can't shoot meanwhile, and any blow stops the putting on
 	chain = NICE, # of the crane
@@ -36,6 +37,7 @@ const TAGS := {
 	kick = NICE, # the gravity gun
 }
 const ARROWS := {
+	lesson = NOW, # where the gravedigger sends the player
 	out = NOW, # the tower comes down
 	light = NOW, # the slab comes down
 	goal = WAY,
@@ -194,7 +196,7 @@ func first(all: Dictionary, prefix: String, most: int, delta := 0.0) -> Array:
 		if all[sign_name] > most:
 			break
 		var says: Array = call(prefix + sign_name)
-		if says and may(says[0], delta, all[sign_name]):
+		if says and (sign_name == "lesson" or may(says[0], delta, all[sign_name])): # a lesson stays until the player has done the move, also when a hint says the same words
 			return [sign_name, says]
 	return []
 
@@ -256,6 +258,7 @@ func forget(what: String) -> void:
 
 # --- The tags ---
 
+func tag_lesson() -> Array: return arena.digger.tag() if arena.digger else line(hud.Lessons.ALL[hud.Lessons.now][hud.Lessons.TAG]) if hud.Lessons.now >= 0 and hud.moves.learnt_at < 0 else []
 func tag_coffin() -> Array: return line(me.suit.over.says()) if me.suit else []
 func tag_held() -> Array: return me.holds.said(true)
 func tag_holding() -> Array: return me.holds.said(false)
@@ -288,6 +291,10 @@ func tag_throat() -> Array:
 	return me.grabs.said()
 
 # --- The arrows ---
+
+func arrow_lesson() -> Array:
+	var to: Array = arena.digger.arrow() if arena.digger else []
+	return at_least(to) if to else []
 
 func arrow_out() -> Array:
 	return pointed(arena.collapse.next_place(), hud.AMBER) if arena.collapse else []

@@ -516,6 +516,7 @@ func board() -> void:
 	from_pitch = me.camera.rotation.x
 	me.holds.take("suit")
 	me.suit = self
+	arena.hud.did("suit")
 	me.reloading = 0
 	me.draw = 0
 	me.held_for = 0

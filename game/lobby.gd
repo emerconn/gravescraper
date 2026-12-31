@@ -560,6 +560,7 @@ func does(what: int) -> void:
 	body.begins(what)
 	acts += 1
 	if what == Sitter.PULLS:
+		arena.hud.did("cord bell")
 		is_ready = not is_ready
 		held = 0.0
 

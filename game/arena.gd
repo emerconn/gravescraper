@@ -91,6 +91,7 @@ const Feud := preload("res://game/feud.gd")
 const Wounds := preload("res://game/wounds.gd")
 const Deaths := preload("res://game/deaths.gd")
 const Trials := preload("res://game/trials.gd")
+const Digger := preload("res://game/digger.gd")
 const Ropes := preload("res://game/ropes.gd")
 const Diary := preload("res://game/diary.gd")
 const Bets := preload("res://game/bets.gd")
@@ -271,6 +272,7 @@ var stage := Stage.new(self) # which part of a fight comes next
 var worm := Worm.new() # which eats through the floors (worm.gd)
 var bets := Bets.new() # what the player has wagered on this floor
 var collector := Collector.new() # who comes when a player stays too long (collector.gd)
+var digger: Digger # the gravedigger, while the gravedigger teaches
 var astray := Astray.new(self) # and the last enemies, if the player can't find the last enemies
 var need_mouse := true # the test turns this off
 static var goes_on := false # the next game starts at once, without the menu,
@@ -282,7 +284,7 @@ func _ready() -> void:
 	Epitaph.begins()
 	Nails.begins(self)
 	process_mode = PROCESS_MODE_ALWAYS
-	climbs_again = goes_on and need_mouse and not Net.us and Trials.now < 0 and not Arrival.off and not option("cmd") and not option("seed")
+	climbs_again = goes_on and need_mouse and not Net.us and not Trials.goes() and not Arrival.off and not option("cmd") and not option("seed")
 	playing = goes_on and not climbs_again # after dying and starting again
 	goes_on = false
 	if Net.us and Net.us.tower: # everybody started again
@@ -382,16 +384,17 @@ func _ready() -> void:
 		Haunt.of(self)
 	if Net.us or not hud.trials:
 		Trials.now = -1
-	if Trials.now >= 0:
-		hud.console.does(Trials.ALL[Trials.now][3])
-	for line in option("cmd").split(";") if Trials.now < 0 else []: # film.mjs puts the call of the scene in front of this line
+	if Net.us:
+		Trials.Lessons.now = -1
+	hud.console.does(Trials.runs())
+	for line in option("cmd").split(";") if not Trials.goes() else []: # film.mjs puts the call of the scene in front of this line
 		if line:
 			print(hud.console.run(line))
 
 # Gravescraper -- --seed=123456 on the command line, or any tower.
 func pick_seed() -> int:
 	if Trials.helps():
-		return Trials.tower(Trials.now)
+		return Trials.where()
 	var wanted := option("seed")
 	return int(wanted) if wanted.is_valid_int() and int(wanted) > 0 else randi_range(1, 999999)
 
@@ -883,6 +886,7 @@ func _physics_process(delta: float) -> void:
 			p.queue_free()
 			player.health = mini(player.health + HEAL, player.max_health)
 			play("heal")
+			hud.did("medkit")
 	if player.position.y < level.position.y - FLOOR_H * 2 and not player.dragged and not (arrival and arrival.carries()): # nobody should ever get there, but the fall would never end
 		player.position = by_stairs(0, 1.5) + Vector3.UP * (level.position.y + 0.05) # the iron coffin goes along with you
 		player.velocity = Vector3.ZERO
@@ -938,6 +942,8 @@ func _physics_process(delta: float) -> void:
 	elif alive == 0 and not is_awed() and (not goal or goal.lets_go()) and not rest.unfinished() and player.last.how != "falls": # the last one may have gone over with you
 		if wave == 0:
 			start_wave() # only the first wave; the other waves start when the player reaches the next floor
+			if Digger.wanted(self):
+				level.add_child(Digger.new(self))
 		elif not get_tree().get_node_count_in_group("bowing"): # a boss dies slowly
 			floor_cleared() # the last one died in this very step
 
@@ -1181,6 +1187,7 @@ func reached_next() -> bool:
 	return clear and player.is_on_floor() and player.position.y > floor_y(wave + 1) - 0.1
 
 func enter_next() -> void:
+	hud.did("stairs")
 	memory.leave()
 	player.last.leaves_enemies()
 	var site := Mason.site_of(next)
@@ -1477,8 +1484,10 @@ func make_enemy(kind: String) -> Enemy:
 	return e
 
 # An enemy only to look at: nobody can hit the enemy, and the enemy doesn't move alone.
-func make_puppet(kind: String, on: Node3D) -> Enemy:
+func make_puppet(kind: String, on: Node3D, look := -1) -> Enemy:
 	var e := make_enemy(kind)
+	if look >= 0:
+		e.look = look
 	e.process_mode = PROCESS_MODE_DISABLED
 	e.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
 	on.add_child(e)

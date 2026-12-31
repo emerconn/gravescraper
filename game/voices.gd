@@ -262,6 +262,7 @@ func packs(part: PackedVector2Array, many: int) -> void:
 		usual = clampf(lerpf(usual, loud, 0.03), 0.01, 0.3)
 	if voiced and speaking > 0:
 		spoken = mini(spoken + 1, 1500)
+		arena.hud.did("talked")
 		habit = clampf(lerpf(habit, loud, 1.0 / (spoken + 25)), 0.005, 0.3)
 	var force := minf(loud / habit, 6.0) if voiced and speaking > 0 else 0.0
 	strain = lerpf(strain, force, 0.04 / (LOUDER if force > strain else QUIETER))

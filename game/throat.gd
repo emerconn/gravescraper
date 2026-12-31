@@ -555,6 +555,7 @@ func catches(damage: int, at: Vector3) -> bool:
 		ripped_away(off)
 		return true
 	torn += 1
+	arena.hud.did("shield")
 	smarts()
 	take_apart(out)
 	if not over and captive.brood and torn >= OPENS and hatching < 0:
