@@ -793,7 +793,7 @@ func anywhere(a, p) -> void:
 			var ok: bool = ends != "?" and not inside and p.collision_mask == p.MEETS and (a.rig and [Vector3.ZERO, Vector3(0.4, 0, 0), Vector3(-0.4, 0, 0), Vector3(0, 0, 0.4), Vector3(0, 0, -0.4)].any(func(o: Vector3) -> bool: return a.rig.holds(p.position + o)) or a.map[cell] not in " #" and high > -0.2 and high < 1.8)
 			if not ok and not (ends != "feet" and high > -0.2 and high < 1.8): # hanging there you have no body up here
 				wrong.append("floor %d (%s), %s from %s: %s at %s (%s), %.1f m high%s %s %.1f s" % [n, kind, how, from, ends, p.position, a.map[cell], high, ", inside something" if inside else "", [p.flight.how, p.fall.how, p.velocity, a.next, a.ray(p.position + Vector3.UP * 0.3, p.position + Vector3.DOWN * 0.4, a.SOLID).get("collider")], went[2]])
-	check(wrong.is_empty(), "from everywhere and in every direction you end up on your feet, hanging or falling %s %s" % [said, wrong.size()])
+	check(wrong.is_empty(), "from everywhere and in every direction you end up on your feet, hanging or falling %s %s" % [said, wrong.slice(0, 3)])
 	for w: String in wrong.slice(0, 12):
 		print("  FAIL ", w)
 	a.go_to_floor(1)
