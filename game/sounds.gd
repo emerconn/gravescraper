@@ -448,6 +448,10 @@ func listen_room(delta: float, bridge: bool) -> void:
 		enclosed = arena.dry * 0.14
 	Sfx.move_room(target, enclosed, delta)
 
+# Count blocks actually removed, once per shot. Loose pieces land later.
+func chips(at: Vector3, blocks: int, wood: bool) -> void:
+	play("wood_bite" if wood else "brick_bite", at, randf_range(0.83, 1.16), lerpf(-6, 3, smoothstep(1, 14, blocks)))
+
 # One moving source for the whole wall. The parapet cuts the high layers until
 # the listener leans over the rim or the first bodies spill onto the floor.
 func swarm(h: Node3D, channel: Variant) -> AudioStreamPlayer3D:

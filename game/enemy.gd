@@ -531,7 +531,7 @@ func shamble(moved: float) -> void:
 	waited += delta
 	var ahead := maxf(moved * TAU / (1.75 * size if crawling else two_steps()), absf(turning) * 0.035)
 	if (not close or crawling) and far < 14 and rising <= 0 and sin(stride) * sin(stride + ahead) < 0:
-		arena.play("crawl" if crawling else "scramble" if kind == "runner" else "squelch" if arena.out_of_view(position) else "shuffle", position)
+		arena.play("hole_pull" if burrow and burrow.inside else "crawl" if crawling else "scramble" if kind == "runner" else "squelch" if arena.out_of_view(position) else "shuffle", position)
 	stride += ahead
 	flinch = move_toward(flinch, 0, 0.07)
 	jolt = jolt.lerp(Vector3.ZERO, 0.1)

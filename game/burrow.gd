@@ -75,6 +75,7 @@ func leads(delta: float) -> Variant:
 		return to.normalized()
 	inside = true
 	time = 0.0
+	arena.play("hole_knuckles", me.position, me.throat)
 	me.stoops(true)
 	return Vector3.ZERO
 
@@ -109,6 +110,7 @@ func step(delta: float) -> bool:
 		me.strike = 0.0
 		me.blow = randi() % 3
 		blows += 1
+		arena.play("hole_rake", me.position + way * 0.5)
 		arena.play(Arena.Sfx.Foley.STRIKE.get(me.kind, "snarl"), me.position + way + Vector3.UP * 0.4, me.throat)
 	if me.strike < me.wind_up + me.STRIKE:
 		var landing: bool = me.strike < me.wind_up + 0.06
@@ -117,6 +119,7 @@ func step(delta: float) -> bool:
 			me.slam(REACH)
 	if far >= ENDS or time > LONGEST + 3:
 		ends()
+		arena.play("hole_spill", me.position)
 		me.goes_limp()
 		me.shove(way * randf_range(1.8, 2.6) + Vector3.UP * 0.5)
 	return true

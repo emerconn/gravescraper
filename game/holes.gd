@@ -183,6 +183,8 @@ func hits(at: Vector3, big: float, way := Vector3.ZERO) -> int:
 			var cell := Vector2i(x, z)
 			if kind(cell):
 				var took := carves(cell, here, big)
+				if took and not out:
+					arena.sounds.chips(at, took, kind(cell) == "c")
 				out += took
 				if took: # an explosion throws every wall away from the middle of the explosion
 					stirred.erase(cell)
@@ -224,6 +226,7 @@ func picks(at: Vector3, most: int, way := Vector3.ZERO) -> int:
 		stirred.erase(cell)
 		out += 1
 	if out:
+		arena.sounds.chips(at, out, kind(cells[int(found[0].y) >> 10]) == "c")
 		shows_soon()
 	return out
 
@@ -639,6 +642,8 @@ func drops(cell: Vector2i, way: Vector3) -> bool:
 		if fell < 5:
 			lump(cell, (Vector3(at) + Vector3.ONE / 2) * 0.5, 0.42 if not holds[i] else 0.24, way)
 		fell += 1
+	if fell and way:
+		arena.play("wood_bite" if what == "c" else "blocks_drop", arena.cell_center(cell.x, cell.y) + Vector3.UP * (arena.level.global_position.y + 1), randf_range(0.77, 1.04), clampf(fell - 4, -3, 4))
 	stirs(cell, way, rims(holds))
 	return fell > 0
 
@@ -858,7 +863,7 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 		around = boxes.map(func(b: Array) -> AABB: return AABB(b[0].origin - b[1] / 2, b[1])).reduce(func(all: AABB, b: AABB) -> AABB: return all.merge(b))
 		boxes = chunks(boxes)
 	arena.breaks.crumble(boxes, middle + Vector3.UP, way, ground, arena.blaze.dark(cell))
-	arena.play("splinter", middle + Vector3.UP * (ground + 1))
+	arena.play("wall_sinks", middle + Vector3.UP * (ground + 1))
 	around.position.y += ground
 	arena.breaks.let_fall(around, way)
 	for k in 3:
@@ -1004,7 +1009,7 @@ func pit(at: Vector3) -> void:
 		down.tween_property(stone, "position:y", stone.position.y - 60, 3.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		down.parallel().tween_property(stone, "rotation", Vector3(randfn(0, 2), randfn(0, 2), randfn(0, 2)), 3.4)
 		down.tween_callback(stone.queue_free)
-		arena.play("splinter", at)
+		arena.play("floor_void", at)
 
 # Everything that is broken on the floor: [crates, holes, glass and doors, what was torn out of the floor and the parapet]. For a friend who comes later, and for the next floor
 # when the player falls down before the player has been up there (`keeps_upper` in arena.gd).

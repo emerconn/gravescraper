@@ -51,6 +51,12 @@ func _initialize() -> void:
 			a.tower_seed = 11
 		if scenes[i] in ["ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
+		if scenes[i] in ["blocks", "burrow"]:
+			for tower_seed in range(1, 200): # same long way round as the holes suite
+				var first: Dictionary = a.Floors.generate(tower_seed, 1)
+				if first.keys().filter(func(c: Vector2i) -> bool: return first[c] == "#" and first.get(c + Vector2i.LEFT) == "." and first.get(c + Vector2i.RIGHT) == ".").size() >= 8 and a.Floors.generate(tower_seed, 3).values().count("c") >= 4:
+					a.tower_seed = tower_seed
+					break
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
 		root.add_child(a)
@@ -1554,6 +1560,66 @@ func encounter(a, which: String) -> bool:
 			assert(h.gone >= 0 and "swarm_break" in a.heard)
 			await frames(430)
 			assert(not h.swarm and not has_group("playing_wall_swarm"))
+		"blocks", "burrow":
+			await frames(90)
+			var h = a.holes
+			var best := []
+			for cell: Vector2i in a.map:
+				for to: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+					if a.map[cell] == "#" and a.map.get(cell + to) == "." and a.map.get(cell - to) == "." and h.may_fall(cell):
+						var path: int = a.path(a.cell_center(cell.x + to.x, cell.y + to.y), a.cell_center(cell.x - to.x, cell.y - to.y)).size()
+						if not best or path > best[0]:
+							best = [path, cell, to]
+			assert(best and best[0] >= 7)
+			var c: Vector2i = best[1]
+			var way := Vector3(best[2].x, 0, best[2].y)
+			var middle: Vector3 = a.cell_center(c.x, c.y) + a.level.position
+			stand_at(a, p, middle + way * 2.1)
+			p.rotation.y = atan2(way.x, way.z)
+			p.god = true
+			if which == "burrow":
+				for k in 9:
+					for y in [0.25, 0.75]:
+						for z in [-0.25, 0.25]:
+							h.hits(middle + way * (k * 0.25 - 1) + Vector3(way.z, 0, way.x) * z + Vector3.UP * y, 0.2, way)
+				for k in 9:
+					h.hits(middle + way * (k * 0.25 - 1) + Vector3.UP * 0.5, 0.56, way)
+				await frames(54)
+				assert(c in h.tunnels)
+				var e = dummy(a, middle - way * 2.6)
+				e.speed = e.KINDS.walker.speed
+				await frames(630)
+				assert("hole_knuckles" in a.heard and "hole_pull" in a.heard and "hole_spill" in a.heard)
+			else:
+				for i in 3:
+					h.bullet(middle + way * 0.94 + Vector3.UP * 1.4, 1 << i, -way)
+					await frames(43)
+				assert("brick_bite" in a.heard)
+				a.heard.erase("brick_bite")
+				h.hits(middle + Vector3.UP * 2, 0.5)
+				assert("brick_bite" in a.heard)
+				await frames(48)
+				h.falls(c, -way)
+				await frames(135)
+				assert("wall_sinks" in a.heard)
+				a.go_to_floor(3)
+				await frames(130)
+				var crate: Vector2i = a.map.find_key("c")
+				var at: Vector3 = a.cell_center(crate.x, crate.y) + a.level.position
+				for d: Vector2i in a.Floors.WAYS:
+					if a.map.get(crate + d) == ".":
+						way = Vector3(d.x, 0, d.y)
+						break
+				stand_at(a, p, at + way * 2.1)
+				p.rotation.y = atan2(way.x, way.z)
+				a.holes.bullet(at + way * 0.65 + Vector3.UP * 0.6, 3, -way)
+				await frames(42)
+				a.breaks.break_crate(crate, -way)
+				await frames(94)
+				assert("wood_bite" in a.heard and "crate_snaps" in a.heard)
+				a.holes.pit(at)
+				await frames(133)
+				assert("floor_void" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

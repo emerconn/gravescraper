@@ -23,7 +23,7 @@ func break_crate(at: Vector2i, way: Vector3) -> void:
 	crumble(crates.get(at, []), middle, way, arena.level.position.y, arena.blaze.dark(at))
 	crates[at] = []
 	middle.y += arena.level.position.y
-	arena.play("charred_wood" if at in arena.blaze.cells else "splinter", middle)
+	arena.play("charred_wood" if at in arena.blaze.cells else "crate_snaps", middle)
 	let_fall(AABB(middle - Vector3(Arena.CELL / 2, 0, Arena.CELL / 2), Vector3(Arena.CELL, Arena.CRATE_H, Arena.CELL)), way)
 
 # The way is open where the crate stood, for a crate that broke and for a crate that a rope took away (ballast.gd).
