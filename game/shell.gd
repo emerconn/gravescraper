@@ -316,7 +316,7 @@ func parts(cell: Vector2i, a: Vector3, b: Vector3) -> Variant:
 
 # The cloth comes down: an explosion, or the frame has gone.
 func tears_veil(cell: Vector2i, way: Vector3, told := false) -> void:
-	if veils[cell].torn:
+	if veils[cell].torn or arena.holes.waits(tears_veil.bind(cell, way, told)): # while the floor is being dressed the strips are only about to hang there
 		return
 	veils[cell].torn = true
 	if arena.coop and told and not arena.quiet:

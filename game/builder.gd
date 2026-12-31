@@ -289,7 +289,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 		await hangs.hang(root, b)
 	if not b.how.has("dark"):
 		if inside:
-			lanterns(root, plan, look, floor_number, taken, inside, litter)
+			lanterns(root, look, floor_number, taken, inside, litter)
 		for l: Array in d.lights:
 			var small := Dressing.light(l)
 			root.add_child(small)
@@ -307,7 +307,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 		root.add_child(vents)
 
 # A lantern on the floor behind the cloth of each doorway. The light is low, so an enemy who comes from there throws a shadow on the cloth, the bigger the nearer to the lantern.
-func lanterns(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, taken: Dictionary, inside: Shell, litter: Dictionary) -> void:
+func lanterns(root: Node3D, look: Dictionary, floor_number: int, taken: Dictionary, inside: Shell, litter: Dictionary) -> void:
 	for cell: Vector2i in inside.veils:
 		var out: Vector3 = inside.veils[cell].out
 		var way := Vector2i(roundi(out.x), roundi(out.z)) * (1 if hash([arena.tower_seed, floor_number, cell, "lantern"]) % 2 else -1)
