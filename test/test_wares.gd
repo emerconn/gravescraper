@@ -313,6 +313,27 @@ func noises() -> void:
 	var room: AudioEffectReverb = AudioServer.get_bus_effect(1, 0)
 	check(room.wet > 0.02 and room.wet < 0.05 and room.room_size < 0.3 and sfx.shelter == 1.0, "the fallen offices have a short, quiet echo with outdoor reflections turned down")
 	clear(a)
+	a.go_to_floor(2)
+	a.timer = INF
+	a.alive = 100
+	await frames(90)
+	check(a.shell.look.wall == "arch" and room.wet > 0.06 and room.wet < 0.15, "the cathedral still answers by the stairs")
+	a.hud.console.run("edge")
+	await frames(100)
+	check(p.edge.hangs() and room.wet == 0, "no room echo while hanging outside the cathedral")
+	var phones: bool = sfx.headphones
+	sfx.output(not phones)
+	check(room.wet == 0, "changing output keeps the ledge dry")
+	sfx.output(phones)
+	for bus in [2, 4]:
+		var taps: AudioEffectDelay = AudioServer.get_bus_effect(bus, 0)
+		check(not taps.tap1_active and not taps.tap2_active, "no delayed shots outside on %s" % AudioServer.get_bus_name(bus))
+	p.edge.pull_up()
+	await frames(145)
+	check(p.edge.how == "" and room.wet > 0.02 and room.wet < 0.15, "the cathedral answers again after the climb")
+	for bus in [2, 4]:
+		var taps: AudioEffectDelay = AudioServer.get_bus_effect(bus, 0)
+		check(taps.tap1_active and taps.tap2_active, "the climb restores %s" % AudioServer.get_bus_name(bus))
 	a.free()
 
 func wares() -> void:

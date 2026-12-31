@@ -1808,18 +1808,21 @@ static func add_bus() -> void:
 const SKY := Vector4(0.44, 0.73, 0.009, 113)
 static var place := SKY
 static var shelter := 0.0
+static var reflections := 1.0
 
 # World survives a restart, so the next arena starts from the last return.
-static func move_room(target: Vector4, enclosed: float, delta: float) -> void:
-	if place == target and shelter == enclosed:
+static func move_room(target: Vector4, enclosed: float, delta: float, over_wall := false) -> void:
+	var gain := 0.0 if over_wall else 1.0
+	if place == target and shelter == enclosed and reflections == gain:
 		return
 	var blend := 1.0 - exp(-delta * 8.0)
 	place = target if place.is_equal_approx(target) else place.lerp(target, blend)
 	shelter = move_toward(shelter, enclosed, delta * 2.0)
+	reflections = move_toward(reflections, gain, delta * 5.0)
 	acoustics()
 
 static func room_wet() -> float:
-	return place.z * (1.375 if headphones else 1.0)
+	return place.z * reflections * (1.375 if headphones else 1.0)
 
 static func acoustics() -> void:
 	var room: AudioEffectReverb = AudioServer.get_bus_effect(1, 0)
@@ -1830,11 +1833,15 @@ static func acoustics() -> void:
 	# Across feeds Rooftop. Fade both sets of outdoor taps before the
 	# shared World return, leaving the dry sound and the rear cues alone.
 	var skyline: AudioEffectDelay = AudioServer.get_bus_effect(2, 0)
-	skyline.tap1_level_db = -19 - 18 * shelter
-	skyline.tap2_level_db = -23 - 18 * shelter
 	var outside: AudioEffectDelay = AudioServer.get_bus_effect(4, 0)
-	outside.tap1_level_db = -10 - 12 * shelter
-	outside.tap2_level_db = -15 - 12 * shelter
+	var fade := linear_to_db(maxf(reflections, 0.001))
+	skyline.tap1_level_db = -19 - 18 * shelter + fade
+	skyline.tap2_level_db = -23 - 18 * shelter + fade
+	outside.tap1_level_db = -10 - 12 * shelter + fade
+	outside.tap2_level_db = -15 - 12 * shelter + fade
+	for delay: AudioEffectDelay in [skyline, outside]:
+		delay.tap1_active = reflections > 0
+		delay.tap2_active = reflections > 0
 
 static func setup_buses() -> void:
 	add_bus()
@@ -1891,6 +1898,7 @@ static func setup_buses() -> void:
 	AudioServer.add_bus_effect(0, tone_control)
 	place = SKY
 	shelter = 0.0
+	reflections = 1.0
 	acoustics()
 	output(false)
 	var limit := AudioEffectHardLimiter.new()

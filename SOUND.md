@@ -22,6 +22,8 @@ Silence is the strongest sound you have. Something loud only frightens after som
 
 The cathedral keeps the long tail at half the original reverb level. The fallen skyscraper uses the short office echo. The shaft tail drowned the crowd and pipe sounds inside. Check `--fight=room_church,bridge_fight,room_worm`.
 
+The feet stay inside while hanging or leaning through a window. Follow the camera across the wall and fade the reverb and both tower delays to zero outside. On tower 1 try `god;ammo;floor 2;calm;give pistol;edge`, fire, climb back in and fire again.
+
 **Passing sounds.** `Flyby` in `game/sounds.gd` bends the pitch from the change in distance to the player. Ignore speeds under 8 m/s, a single bad step and jumps to a new floor. Use `passing` for short flights and `engine` for motors. The kamikaze scream already rises on the way in. Only bend the scream down on the way out.
 
 **Things that land** use the velocity at the contact point in `game/sounds.gd`. The speed across the floor adds nothing. Below 1.25 m/s the floor stays quiet. At 7.5 m/s use the hard take. A dozen lumps at once get one slap, nearest first.

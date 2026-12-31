@@ -457,6 +457,7 @@ func listen_room(delta: float, bridge: bool) -> void:
 	var at := p.position
 	var target := Sfx.SKY
 	var enclosed := 1.0
+	var over_wall := false
 	if p.suit:
 		target = CAB
 	elif bridge:
@@ -464,7 +465,10 @@ func listen_room(delta: float, bridge: bool) -> void:
 	elif arena.worm.gullet or p.last.how == "falls" and (p.last.through or p.last.well):
 		target = SHAFT
 	elif arena.shell and at.y <= arena.shell.top() and at.y >= arena.level.position.y - 0.5:
-		var cell := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+		# The feet stay inside while the player hangs or leans out of a window.
+		if p.edge.how or p.ledge.over > 0:
+			over_wall = arena.map.get(Arena.cell_at(p.camera.global_position), " ") == " "
+		var cell := Arena.cell_at(at)
 		if arena.map.get(cell, " ") != " ":
 			target = room_at(arena.shell.look.wall)
 			# Console arrivals stand under the open stairwell, still between walls.
@@ -479,7 +483,7 @@ func listen_room(delta: float, bridge: bool) -> void:
 	if target == Sfx.SKY:
 		enclosed = arena.dry * 0.14
 	target.z *= 1 - shadow * 0.9
-	Sfx.move_room(target, maxf(enclosed, shadow), delta)
+	Sfx.move_room(target, maxf(enclosed, shadow), delta, over_wall)
 
 # The mist already knows the nearest moving bodies. Only a physical crossing
 # parts the cloth audibly. Sight lines through the same opening stay silent.
