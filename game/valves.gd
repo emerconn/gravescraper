@@ -78,8 +78,10 @@ static func places(rig: Node3D, plan: Dictionary, taken: Dictionary, hole: Rect2
 		var list: Array = [up, beside, down][turn]
 		var best := []
 		var most := -INF
+		var many := 0
 		for d: Vector3i in Floors.shuffled(list, str(rng.randi())):
-			if b.tired(): await b.go
+			many += 1
+			if many % 24 == 0 and b.tired(): await b.go
 			var worth := 0.0
 			if turn == 2: # as far from the other two as the floor allows
 				for other: Array in found:
