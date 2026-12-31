@@ -126,6 +126,7 @@ static func join(e: Enemy, b: RigidBody3D, to: RigidBody3D, at: Vector3, bend: f
 	j.transform = Transform3D(Basis(along, side, along.cross(side)), at)
 	j.node_a = NodePath("../" + to.name) # all the joints hang on this zombie
 	j.node_b = NodePath("../" + b.name)
+	j.set_meta("straight", to.basis.orthonormalized().inverse() * b.basis.orthonormalized() * Vector3.UP) # from here the joint counts how far the limb turns (muscles.gd)
 	e.add_child(j)
 	e.joints.append(j)
 	return j
@@ -374,12 +375,14 @@ static func gather(e: Enemy) -> void:
 			piece.node.reparent(piece.home)
 			piece.erase("part")
 			piece.erase("link")
+			piece.erase("muscle")
 	for b in e.parts:
 		b.queue_free()
 	for j in e.joints:
 		j.queue_free()
 	e.parts.clear()
 	e.joints.clear()
+	e.sinews = null
 
 static func end_rouse(e: Enemy) -> void:
 	e.rouse.lets_go()

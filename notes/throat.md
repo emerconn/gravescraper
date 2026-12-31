@@ -23,6 +23,7 @@ F with a zombie right in front of the player: the player holds the zombie as a s
 - **The held zombie never collides** (`room`): `room` pulls the zombie in at walls and pushes the player back.
 - **The fist and forearm must always show** under the zombie's chin, which the fist and forearm force up, and the crosshair stays free beside the zombie. Held lower or nearer, the zombie only looked like a zombie standing too close.
 - **No shaking and no bent wrist** (the user): only the zombie's weight moves the player's arm.
+- **The zombie fights the fist** (`heave`, issue 89): now and then both hands push against the player's fist and the whole body goes back, and when the player drags the zombie along backwards, the zombie digs both heels in. The held zombie is posed and no ragdoll, so `muscles.gd` has nothing to do with that.
 - **The held zombie is on the layer `PLAYER`**, so the player's own shots go past the zombie and acid meets the zombie. Whatever picks zombies near the player asks `holds.keeps` first.
 - **Behind a shut door** (`way_to`) the player can only grab a zombie who hammers on that door, and the player's fist goes through the wood.
 

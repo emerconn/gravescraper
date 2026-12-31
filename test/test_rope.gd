@@ -477,7 +477,7 @@ func hanged(a, p) -> void:
 	var rope := strung(a, [one, 1], p.position + Vector3(0, 3.8, -7.5))
 	var highest := 0.0
 	var died := -1.0
-	for k in 60 * 12:
+	for k in 60 * 14:
 		await physics_frame
 		if not is_instance_valid(one):
 			break
@@ -488,7 +488,7 @@ func hanged(a, p) -> void:
 			var head: Vector3 = one.pieces[1].mesh.global_position
 			check(head.y > chest(one).y + 0.1 and chest(one).y > one.pieces[6].mesh.global_position.y and head.distance_to(chest(one)) < 0.8, "and the body hangs down from the neck")
 	check(highest > 1.0, "a rope to a beam lifts the enemy off the floor (%.1f m)" % highest)
-	check(died > 0 and died < 9, "and the noose strangles the enemy (%.1f s)" % died)
+	check(died > 7 and died < 12, "and the noose strangles the enemy, slowly (%.1f s)" % died)
 
 func with_fits(a, p) -> void:
 	var pair := [dummy(a, p.position + Vector3(-2, 0, -8)), dummy(a, p.position + Vector3(2, 0, -8))]

@@ -105,9 +105,8 @@ func hangs(delta: float) -> void:
 	torso.angular_velocity = foe.spin
 	for k in 2:
 		hand(k, cam, delta)
-		var shin: Dictionary = foe.pieces[7 + k * 2]
-		if shin.has("part") and notch < 3:
-			shin.part.linear_velocity = shin.part.linear_velocity.lerp(m.me.velocity + cam.basis * Vector3(0, 0.4, 3.4 * sin(t * 13 + k * PI)) * alive, 0.2)
+	if notch < 3:
+		foe.yanked = [Engine.get_physics_frames(), -1, alive] # the legs run (muscles.gd)
 	var head: Dictionary = foe.pieces[1]
 	if head.has("part"): # the enemy looks at the player, and in the end only up
 		var back := Basis(Vector3.RIGHT, [0.0, 0.25, 0.1, 0.65][notch] + 0.2 * sin(t * 12) * alive) * Basis(Vector3.UP, 0.35 * sin(t * 9) * alive)

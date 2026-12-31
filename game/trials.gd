@@ -6,6 +6,10 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[89, "TODAY", "Hanged by the neck", "god;ammo;floor 4;calm;rope hang", 861501, "An enemy hangs by the neck and fights: hands at the noose, legs that run, weaker and weaker. Watch to the end, about ten seconds. Cruel enough, or too long?"],
+	[89, "TODAY", "Dying takes a moment", "god;ammo;give rifle;floor 1;sky clear;calm;spawn walker 9", 0, "Shoot enemies one by one and watch each on the floor: curled up, bent back, one leg runs on, and a last twitch some time later. Real? Too much?"],
+	[89, "TODAY", "Enemies fight the fall", "god;ammo;give grav;floor 1;sky clear;calm;spawn walker 9", 0, "Lift enemies with the gravity gun and throw some over the edge. In the air arms and legs row, and an enemy who falls outside turns to the wall and claws. Look down after the enemy."],
+	[89, "TODAY", "A zombie who pushes your fist", "god;ammo;floor 1;sky clear;calm;spawn walker 3", 0, "F takes one by the throat. Walk backwards: both heels dig in. Now and then both hands push against your fist and the whole body goes back. Does your arm feel the weight?"],
 	[86, "TODAY", "Shadows on the cloth", "god;ammo;give rifle;floor 2;calm;wait 1;go cloth;spawn walker 6", 0, "In some doorways hangs cloth, with a lantern behind. Wait: enemies who come from there are black shadows on the cloth, and part the strips. Shoot through. Frightening? Too bright?"],
 	[86, "TODAY", "The Gravekeeper in the dark", "god;ammo;give rifle 2;floor 5", 0, "Shoot the bell off. From then on the light goes out around the boss, and later around half of the roof. Dark enough, or too dark to see the blows coming?"],
 	[86, "TODAY", "Doors that hang crooked", "god;ammo;give rifle;floor 2;calm;go door", 0, "Shoot at a door: first a hinge tears, then the door bursts. At some doors a torn piece stays on one hinge, swings and groans. Walk past close by. Real enough?"],

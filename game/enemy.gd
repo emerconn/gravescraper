@@ -23,6 +23,7 @@ const Blades := preload("res://game/blades.gd")
 const Ragdoll := preload("res://game/ragdoll.gd")
 const Deaths := preload("res://game/deaths.gd")
 const Revival := preload("res://game/revival.gd")
+const Muscles := preload("res://game/muscles.gd")
 # Pieces: chest, head, then left thigh, left upper arm, right thigh, right upper arm, then the hips, then what hangs
 # from the thighs and arms in the same order: shin with foot, forearm with hand. Slicing adds halves at the end.
 const HIPS := 6
@@ -180,6 +181,10 @@ var hull := CollisionShape3D.new() # used while walking
 var pieces: Array[Dictionary] = [] # what the parts are made from, torso first
 var parts: Array[RigidBody3D] = [] # empty unless the zombie is limp
 var joints: Array[Joint3D] = []
+var sinews: Muscles # while the zombie struggles off the feet
+var yanked := [] # by a rope: in which step, by which piece, and whether nothing is under the feet
+var wracked := false # the last cramp is over
+var plummets := false # fell off the tower alive, and falls all the way like that
 var spin := Vector3.ZERO # while held; everyone's is different
 var orbit := Vector3.ZERO
 var orbit_axis := Vector3.UP
@@ -1686,6 +1691,7 @@ func loses_hold(way: Vector3) -> void:
 func tumble(delta: float) -> void:
 	var torso := parts[0]
 	position = torso.position + Vector3.DOWN * 0.9 * size
+	Muscles.moves(self, delta)
 	if passes >= 0:
 		passes = maxf(passes - delta, 0)
 		if passes == 0 and Ragdoll.gets_out(self):

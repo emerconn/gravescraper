@@ -41,12 +41,14 @@ func _init(body: Node3D, at_base: Variant = null, turned := 0.0) -> void:
 		facing = turned
 	whirl = arena.play("spiral", base + Vector3.UP, 0.82)
 	Arena.rid_all(e.joints)
+	e.sinews = null
 	for i in e.pieces.size():
 		if e.pieces[i].has("part"):
 			from[i] = e.pieces[i].part.global_transform
 			e.pieces[i].part.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 			e.pieces[i].part.freeze = true
 			e.pieces[i].erase("link")
+			e.pieces[i].erase("muscle")
 	head_lost = e.pieces[1].has("gone") and not limbs().has(1)
 	mark = Bodies.prop("circlenecromancer", [])
 	mark.position = base + Vector3.UP * 0.05

@@ -58,7 +58,7 @@ The gun's numbers are the line `hangman` in `guns.gd` ([guns](guns.md)), and the
 ## No floor waits for a rope
 
 - **A living enemy on a wall** works loose after `FRAYS.wall` seconds, a brute or a boss after `FRAYS.heavy`, and any rope is gone after `LASTS`.
-- **Hanging in the air kills** (`strains`, `CHOKES`): twice as fast with the rope round the neck. So nobody hangs outside the tower alive.
+- **Hanging in the air kills** (`strains`, `CHOKES`): nine seconds by the neck, a little longer by a leg or an arm. So nobody hangs outside the tower alive. The enemy fights all that time, weaker and weaker ([thrown](thrown.md), muscles). Before, the noose killed in three seconds and the shins were pushed about.
 - **A long fall into the rope** (`jerks`) tears off the head, the arm or the leg that the rope is tied to.
 - **When an enemy is put somewhere else** (`goes_under`, `astray.gd`) the rope is far too short and tears (`FAR_OFF`). All ropes go with the floor (`floor_no`).
 

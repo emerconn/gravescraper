@@ -62,6 +62,8 @@ var next_snap := 0.7
 var snap := 9.0 # seconds since the zombie last lunged at the player's face
 var next_claw: float = CLAWS.first
 var claw := 9.0
+var next_heave := 1.6 # when both hands push against the player's fist
+var heave := 9.0 # and seconds since then
 var next_spit: float = SPITS.first
 var next_noise := 0.9
 var next_burn := 0.6
@@ -313,6 +315,7 @@ func step(delta: float) -> void:
 	clock += delta
 	snap += delta
 	claw += delta
+	heave += delta
 	if t - delta < CLOSES and t >= CLOSES:
 		closes()
 	turned = lerpf(turned, PI if back_to_you else 2.5 if by_leg else 0.0, 1 - exp(-delta * 9) if t > CLOSES else 0.0)
@@ -419,6 +422,13 @@ func struggle(delta: float) -> void:
 		me.body.speed += Vector3(0.05, -0.1, 0.35)
 		me.arms.speed += Vector3(0.1, -0.1, 0.3)
 		arena.play("nose_teeth", captive.mouth(), randf_range(0.8, 1.0), -2)
+	next_heave -= delta
+	if next_heave <= 0 and claw > CLAWS.over and next_claw > 0.7: # the zombie throws the whole body back, and the player's arm feels that
+		next_heave = randf_range(1.7, 3.6)
+		heave = 0.0
+		press.speed += Vector3(-1.5, 0.5, 0)
+		me.arms.speed += Vector3(-0.05, -0.12, -0.35)
+		me.body.speed += Vector3(0.03, -0.05, -0.25)
 	next_claw -= delta
 	if next_claw <= 0:
 		next_claw = randf_range(CLAWS.again[0], CLAWS.again[1])
@@ -488,9 +498,17 @@ func pose(_delta: float, moved: float) -> void:
 				captive.turn(8 + k * 2, 0.6 + 0.5 * sin(clock * 7.1 + k * 1.7), 0, 0, 0.3)
 			captive.turn(1, -0.1 + 0.15 * sin(clock * 5.7), sin(clock * 3.3) * 0.5, captive.tilt * 0.5, 0.25)
 		return
+	# Dragged along backwards the zombie digs both heels in.
+	var dragged := clampf(-(me.velocity * FLAT).dot(ahead() * FLAT) / 3.0, 0, 1) * (1 - hangs)
+	var heaves := sin(clampf(heave / 0.7, 0, 1) * PI)
+	if maxf(dragged, heaves) > 0.05:
+		for k in 2:
+			var digs := maxf(sin(clock * 8.3 + k * PI), 0) * dragged
+			captive.turn(2 + k * 2, 0.75 * maxf(dragged, heaves * 0.7) - 0.45 * digs, 0, (k * 2 - 1) * 0.16, 0.5 * maxf(dragged, heaves))
+			captive.turn(7 + k * 2, -0.12 - 0.7 * digs, 0, 0, 0.5 * maxf(dragged, heaves))
 	# The player's fist forces the zombie's chin up, and the chin comes down again to bite.
 	captive.turn(1, 0.85 - lunge * 1.0 * (1 - chin), sin(clock * 2.3) * 0.22 * (1 - lunge), captive.tilt * 0.35 + sin(clock * 1.7) * 0.12, 0.45)
-	captive.turn(0, -0.12 - lunge * 0.3 + captive.jolt.x, captive.jolt.y + sin(clock * 1.3) * 0.12, sin(clock * 1.9) * 0.06, 0.35)
+	captive.turn(0, -0.12 - lunge * 0.3 + 0.3 * dragged + 0.38 * heaves + captive.jolt.x, captive.jolt.y + sin(clock * 1.3) * 0.12, sin(clock * 1.9) * 0.06, 0.35)
 	var into: Transform3D = captive.body.global_transform.affine_inverse()
 	var eyes: Transform3D = me.camera.global_transform
 	if me.limbs.out > 0.5: # one hand round your forearm
@@ -502,6 +520,8 @@ func pose(_delta: float, moved: float) -> void:
 			captive.turn(8, 1.2, 0, 0, 0.35)
 		else:
 			captive.reach(3, into * (eyes * Vector3(lerpf(0.22, -0.16, clampf((claw - CLAWS.winds) / 0.18, 0, 1)), -0.04, -0.2)), Vector3(-0.7, -0.4, 0.2), 0.75)
+	elif heaves > 0.05 and me.limbs.out > 0.5: # the other hand pushes from under the player's forearm, and never covers the fist
+		captive.reach(3, into * (me.limbs.arms[1][1].global_transform * Vector3(0.05, -0.1, -0.06)), Vector3(-0.8, -0.9, 0.2), 0.5)
 	else: # feels for you, and never the same way twice
 		var gropes := eyes * Vector3(-0.05 + sin(clock * 3.7) * 0.08, -0.3 + sin(clock * 4.9 + 1) * 0.08 + lunge * 0.1, -0.5 + sin(clock * 5.7) * 0.06 + lunge * 0.14) # short of your gun, or you'd see nothing of that
 		captive.reach(3, into * gropes, Vector3(-0.8, -0.5, 0.2), 0.3)

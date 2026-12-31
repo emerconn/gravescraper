@@ -74,8 +74,8 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
 | `hand`, `hand2`, `arm`, `staff`, `ride` | `test_hand.gd`, `test_arm.gd`, `test_staff.gd`, `test_ride.gd` | Every pair of holds, one-handed guns, throats. Brute: arm, back |
 | `box`, `carry` | `test_box.gd`, `test_carriers.gd` | The mystery box. Zombies that wear what the player wants |
-| `crowds` | `test_crowds.gd` | A crowd walks from the graves to a far player, and everybody arrives. `-- crowds narrow 1:2-9` measures narrow passages |
-| `bulk` | `test_bulk.gd` | No body walks through another, and nobody is shut in |
+| `crowds` | `test_crowds.gd` | A crowd walks to a far player, and all arrive. `-- crowds narrow 1:2-9` measures narrow passages |
+| `bulk`, `struggles` | `test_bulk.gd`, `test_muscles.gd` | No body walks through another. Muscles |
 | `ram`, `hurler`, `climber`, `wheel` | `test_bosses.gd` | One boss each |
 | `rest`, `heap`, `fights`, `hunts`, `hunts2` | `test_heap.gd` | What crawls. What climbs out of the grave, against every gun. The heap finds the player on real floors |
 | `rush`, `lies`, `ends`, `turns`, `bell` | `test_rush.gd` | Tides. Feints, and tides of one kind. The last zombie. One big event at a time. The bell, and who waits over the stairs |

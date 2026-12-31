@@ -101,6 +101,7 @@ static func goes_over(e: Enemy) -> void:
 	if not e.arena.debt.caught(e): # or lands on a car
 		e.arena.city.street.takes(e)
 	if e.health > 0 and not e.arena.collapse:
+		e.plummets = true
 		e.kick = e.parts[0].linear_velocity if e.parts else e.velocity
 		var had := [e.arena.cash, e.arena.score, e.arena.best, e.arena.player.edge.owed, e.arena.crane.owed if e.arena.crane else 0]
 		var hangs: bool = e.arena.player.edge.how != "" # the player, from the edge: down there the player needs to see, and the player hears the zombie fall

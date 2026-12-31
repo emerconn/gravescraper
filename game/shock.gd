@@ -11,6 +11,7 @@ extends MultiMeshInstance3D
 const Arena := preload("res://game/arena.gd")
 const Bolt := preload("res://game/bolt.gd")
 const Brink := preload("res://game/brink.gd")
+const Muscles := preload("res://game/muscles.gd")
 const LASTS := 4.0 # seconds
 const REACH := 9.0 # metres from the source of the current
 const JUMPS := 4.6 # and from one to the next,
@@ -334,11 +335,13 @@ func twitch() -> void:
 		var at: Vector3 = e.parts.pick_random().position
 		strand(at, at + Vector3(randfn(0, 0.5), 0.15, randfn(0, 0.5)), 4, 0.03, 0.09, 0.8, 0.1)
 
+# Every limb goes stiff at once (muscles.gd), and that throws the body about.
 static func jerk(e: Node3D, much: float) -> void:
+	Muscles.shocks(e)
 	for b: RigidBody3D in e.parts:
 		if not b.freeze:
 			b.sleeping = false
-			b.apply_central_impulse((e.random_direction() * much + Vector3.UP * much * 0.5) * b.mass)
+			b.apply_central_impulse((e.random_direction() * much * (0.35 if e.sinews else 1.0) + Vector3.UP * much * 0.5) * b.mass)
 
 func noise(delta: float) -> void:
 	hums -= delta

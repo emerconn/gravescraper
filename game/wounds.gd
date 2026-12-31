@@ -490,6 +490,10 @@ static func vanish(e: Enemy, piece: Dictionary) -> void:
 		if piece.has("link"):
 			e.joints.erase(piece.link)
 			piece.link.queue_free()
+		if piece.has("muscle"):
+			e.joints.erase(piece.muscle)
+			piece.muscle.queue_free()
+			piece.erase("muscle")
 		piece.node.reparent(piece.home) # the node still gets moved after standing up, so the node can't go with the part
 		e.parts.erase(piece.part)
 		piece.part.queue_free()

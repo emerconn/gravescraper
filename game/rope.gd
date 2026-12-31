@@ -358,6 +358,10 @@ func drags(i: int, dir: Vector3, to: Vector3, speed: float, other: float) -> boo
 	var who: Node3D = e.who
 	var on: RigidBody3D = who.pieces[e.piece].part if who.pieces[e.piece].has("part") else who.parts[0]
 	var torso: RigidBody3D = who.parts[0]
+	if not who.yanked or Engine.get_physics_frames() % 6 == 0: # how the enemy fights against the rope (muscles.gd)
+		who.yanked = [0, e.piece, not arena.ray(torso.position, torso.position + Vector3.DOWN * 1.1, Arena.SOLID)]
+	who.yanked[0] = Engine.get_physics_frames()
+	who.yanked[1] = e.piece
 	var falls := -torso.linear_velocity.dot(dir)
 	if not winds and falls > JERK and other >= HEAVY.brute and tight < 0.1 and jerks(i, falls):
 		return true
@@ -487,11 +491,8 @@ func strains(heavy: Array[float]) -> void:
 		var in_air: bool = who.parts and not arena.ray(who.parts[0].position, who.parts[0].position + Vector3.DOWN * 1.1, Arena.SOLID)
 		if in_air:
 			who.limp_for = minf(who.limp_for, 6.0)
-			if ropes.first(who, 0.5): # legs that kick
-				chokes(who, 0.5 * (2.0 if ends[i].piece == 1 else 1.0))
-				for k: int in [7, 9]:
-					if who.pieces[k].has("part"):
-						who.pieces[k].part.linear_velocity += Vector3(randfn(0, 2.5), randf_range(0, 2), randfn(0, 2.5))
+			if ropes.first(who, 0.5): # nine seconds by the neck, and the enemy fights to the end (muscles.gd)
+				chokes(who, 0.5 * (0.7 if ends[i].piece == 1 else 0.6))
 		elif ends[i].piece == 1 and tight > 0.4 and ropes.first(who, 0.5):
 			chokes(who, 0.35)
 

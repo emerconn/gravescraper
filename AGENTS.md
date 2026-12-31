@@ -97,7 +97,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 **Enemies**
 - **zombies**: walking, losing the player, dying, getting up. `enemy` `deaths` `getup`
 - **wounds**: lost parts, blood, organs. `wounds` `blades` `gore` `gush` `innards`
-- **thrown**: ragdolls, throws. `ragdoll`
+- **thrown**: ragdolls, throws, struggling. `ragdoll` `muscles`
 - **bodies**: looks. `bodies` `faces` `tint`
 - **dodge**: dodged blows, crowds. `sidestep` `headlong` `bulk`
 - **brute**: `brute`

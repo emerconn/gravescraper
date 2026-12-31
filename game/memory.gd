@@ -679,7 +679,7 @@ func lay_body(body: PackedByteArray, here: Vector3) -> Enemy:
 			i = e.pieces.size()
 			var whole := e.pieces[half_of]
 			var half := whole.duplicate()
-			for key: String in ["cells", "cuts", "left", "box", "part", "link"]:
+			for key: String in ["cells", "cuts", "left", "box", "part", "link", "muscle"]:
 				half.erase(key)
 			var joint := Node3D.new()
 			e.body.add_child(joint)
@@ -752,6 +752,7 @@ func rain(site: Node) -> void:
 		notes[site.number] = pack(left)
 
 func wake_one(e: Enemy) -> void:
+	e.wracked = true # long dead, and no cramp any more (muscles.gd)
 	for piece in e.pieces:
 		if piece.has("on") and piece.has("part") and piece.on < e.pieces.size() and e.pieces[piece.on].has("part"):
 			piece.link = Ragdoll.join(e, piece.part, e.pieces[piece.on].part, piece.pivot, piece.bend)
