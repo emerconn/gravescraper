@@ -36,13 +36,13 @@ void fragment() {
 }
 """
 
-const JETS := { # box: half the size of the place where the blocks come out. speed: the slowest and the fastest. tumbles: degrees a second. least, most: how wide, high and deep a block is
-	puff = {amount = 110, secs = 2.6, box = Vector3(0.45, 0.04, 0.45), speed = Vector2(0.35, 0.95), tumbles = 50, least = Vector3.ONE * 0.08, most = Vector3.ONE * 0.27, steam = Color(1, 0.95, 0.9, 0.34), drift = Vector3(0.12, 0.25, 0.05)}, # what a grate breathes out all the time
-	hiss = {amount = 90, secs = 0.7, box = Vector3(0.45, 0.04, 0.45), speed = Vector2(2.5, 4.5), tumbles = 50, least = Vector3.ONE * 0.08, most = Vector3.ONE * 0.27, steam = Color(1, 0.95, 0.9, 0.34)}, # before the fire
-	wall = {amount = 90, secs = 0.95, box = Vector3(0.9, 0.1, 0.1), speed = Vector2(3.0, 5.5), tumbles = 50, least = Vector3.ONE * 0.08, most = Vector3.ONE * 0.43, steam = Color(1, 1.2, 1.3, 0.6)}, # out of a joint of the floor (haunt.gd)
+const JETS := { # box: half the size of the place where the jet comes out. speed: the slowest and the fastest. least, most: how wide, high and deep a splinter of fire is, or half as wide as a puff of steam is at first. tumbles: degrees a second
+	puff = {amount = 18, secs = 2.9, box = Vector3(0.42, 0.04, 0.42), speed = Vector2(0.4, 0.85), least = Vector3.ONE * 0.17, most = Vector3.ONE * 0.28, steam = 0.42, drift = Vector3(0.1, 0.16, 0.05)}, # what a grate breathes out all the time
+	hiss = {amount = 22, secs = 0.8, box = Vector3(0.42, 0.04, 0.42), speed = Vector2(2.4, 4.4), least = Vector3.ONE * 0.15, most = Vector3.ONE * 0.26, steam = 0.55}, # before the fire
+	wall = {amount = 30, secs = 1.1, box = Vector3(0.9, 0.1, 0.1), speed = Vector2(2.8, 5.2), least = Vector3.ONE * 0.2, most = Vector3.ONE * 0.36, steam = 0.7}, # out of a joint of the floor (haunt.gd)
 	flames = {amount = 150, secs = 0.7, box = Vector3(0.45, 0.04, 0.45), speed = Vector2(2.6, 7.5), tumbles = 420, least = Vector3(0.05, 0.18, 0.04), most = Vector3(0.21, 0.62, 0.17)}}
-# Steam and fire are hard little blocks, splinters and slabs that tumble round all three axes, and the graphics chip moves every block (GPUParticles3D).
-# The fire is white hot at the bottom, then yellow, orange and red, and goes block by block as soot. The steam glows over the grate and gets pale and thin.
+# The graphics chip moves every jet (GPUParticles3D). The fire is splinters and slabs that tumble round all three axes, white hot at the bottom, then yellow, orange and red, and
+# goes block by block as soot.
 const BLOCK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
@@ -58,26 +58,53 @@ void vertex() {
 	side = dot(normalize(MODEL_NORMAL_MATRIX * NORMAL), vec3(0.4, 0.6, 0.0));
 	float far = length(MODEL_MATRIX[3].xyz - CAMERA_POSITION_WORLD); // right before the player's eyes only small splinters fly, or one block would hide everything
 	VERTEX *= mix(0.4, 1.0, smoothstep(0.5, 1.6, far)) * smoothstep(0.15, 0.4, far);
-#ifdef STEAM
-	VERTEX *= 0.35 + 0.65 * u;
-#else
 	VERTEX *= smoothstep(-0.5, 0.25, u) * mix(1.0, 0.45, smoothstep(0.25, 0.9, u)) * smoothstep(1.0, 0.9, u);
-#endif
 }
 void fragment() {
 	float grain = fract(sin(dot(floor((cube + 0.5) * vec3(1.999, 3.999, 1.999)), vec3(12.9898, 78.233, 37.719)) + floor(dice * 97.0)) * 43758.5453);
-#ifdef STEAM
-	if (grain * 1.15 + 0.12 < u * u * 1.2) { discard; } // the block is eaten up, in smaller blocks
-	ALBEDO = to_light(COLOR.rgb * mix(vec3(1.0, 0.66, 0.4), vec3(0.92, 0.9, 0.88), smoothstep(0.0, 0.5, u)) * (0.85 + 0.15 * side));
-	ALPHA = clamp(COLOR.a * (0.75 + 0.5 * grain) * smoothstep(0.0, 0.2, u) * smoothstep(1.0, 0.3, u), 0.0, 1.0);
-#else
 	float heat = 1.05 - u * (0.9 + 0.5 * dice) + 0.13 * side, coal = 1.0 - smoothstep(0.05, 0.6, heat);
 	if (grain < coal * 0.95 - 0.45) { discard; } // half of the soot stays to the end, or nobody sees anything black
 	vec3 fire = mix(vec3(0.66, 0.17, 0.012), vec3(1.0, 0.4, 0.025), smoothstep(0.3, 0.55, heat));
 	fire = mix(mix(fire, vec3(1.0, 0.72, 0.24), smoothstep(0.6, 0.85, heat)), vec3(1.0, 0.9, 0.62), smoothstep(0.85, 1.05, heat));
 	fire *= smoothstep(0.08, 0.42, heat) * mix(1.0, 1.7, smoothstep(0.8, 1.05, heat));
 	ALBEDO = to_light(fire * (1.0 - coal * 0.6 * fract(grain * 7.0)) + vec3(0.02, 0.017, 0.015));
-#endif
+}
+"""
+# Steam is soft, no blocks (the user, 2026-12-30: "weird translucent white boxes ... doesn't look natural or immersive"). Each puff wells up, curls, gets wide and frays until nothing is left,
+# and shines only in the light of lamps and of the hot grate, or the steam looks like light.
+const VAPOUR := """
+shader_type spatial;
+#include "res://game/light.gdshaderinc"
+render_mode skip_vertex_transform, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled, vertex_lighting, diffuse_lambert_wrap; // lit at the corners only: each puff covers much of the screen
+uniform sampler2D swirls : repeat_enable, filter_linear_mipmap;
+uniform sampler2D depth : hint_depth_texture, repeat_disable, filter_nearest;
+varying flat float u; // how far through the life of the puff
+varying flat float dice;
+varying float much;
+void vertex() {
+	u = INSTANCE_CUSTOM.y;
+	dice = fract(float(INSTANCE_ID) * 0.618 + 0.1);
+	vec3 at = MODEL_MATRIX[3].xyz;
+	at.xz += vec2(sin(u * 4.6 + dice * 40.0), cos(u * 3.9 + dice * 29.0)) * 0.16 * u;
+	vec3 seen = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
+	float far = length(seen), wide = length(MODEL_MATRIX[0].xyz) * (0.6 + 2.4 * sqrt(u)), turn = dice * 6.283 + (dice - 0.5) * 2.6 * u;
+	much = smoothstep(0.0, 0.14, u) * pow(1.0 - u, 1.3) * smoothstep(0.35, 1.5, far);
+	wide *= step(0.001, much); // nothing is drawn right before the player's eyes
+	seen.xy += mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * VERTEX.xy * wide;
+	VERTEX = seen;
+	NORMAL = vec3(0.0, 0.0, 1.0);
+	ROUGHNESS = 1.0; // light goes nearly all the way round
+}
+void fragment() {
+	vec2 from = UV * 2.0 - 1.0, at = from * 0.17 + vec2(dice * 7.3, dice * 3.1);
+	float big = texture(swirls, at + vec2(0.0, u * 0.13)).r;
+	float fine = texture(swirls, at * 2.6 + (big - 0.5) * 0.3 - vec2(dice, u * 0.21)).r;
+	float thick = smoothstep(1.0, 0.1, length(from) + (big - 0.5) * 0.7) * smoothstep(0.24 + 0.3 * u, 0.8, big * 0.55 + fine * 0.45);
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth, SCREEN_UV).r, 1.0);
+	ALBEDO = vec3(1.3, 1.42, 1.5);
+	ROUGHNESS = 1.0;
+	EMISSION = to_light(vec3(1.0, 0.55, 0.28)) * 0.22 * exp(-u * 6.0); // lit by the hot grate from below
+	ALPHA = clamp(COLOR.a * much * thick * 2.0, 0.0, 1.0) * smoothstep(0.0, 0.3, VERTEX.z - behind.z / behind.w); // no hard line where the steam meets a wall
 }
 """
 
@@ -122,10 +149,19 @@ static func heat() -> ShaderMaterial:
 
 static func look(steams: bool) -> ShaderMaterial:
 	if steams not in looks:
-		looks[steams] = Arena.shaded(BLOCK if not steams else BLOCK.replace("shadows_disabled;", "shadows_disabled, depth_draw_never;\n#define STEAM"))
+		looks[steams] = Arena.shaded(VAPOUR, {swirls = swirls()}) if steams else Arena.shaded(BLOCK)
 	return looks[steams]
 
-# A jet of blocks that shoot up. All jets of one kind share one material, because a new material costs the main thread 4 ms.
+# Clouds in grey that go on without a seam.
+static func swirls() -> ImageTexture:
+	var clouds := FastNoiseLite.new()
+	clouds.frequency = 0.03
+	clouds.fractal_octaves = 4
+	var picture := clouds.get_seamless_image(128, 128)
+	picture.generate_mipmaps()
+	return ImageTexture.create_from_image(picture)
+
+# A jet that shoots up. All jets of one kind share one material, because a new material costs the main thread 4 ms.
 static func jet(kind: String) -> GPUParticles3D:
 	var k: Dictionary = JETS[kind]
 	if kind not in moves:
@@ -135,22 +171,27 @@ static func jet(kind: String) -> GPUParticles3D:
 		how.direction = Vector3.UP
 		how.spread = 10
 		how.gravity = k.get("drift", Vector3.ZERO)
-		how.color = k.get("steam", Color.WHITE)
+		how.color = Color(1, 1, 1, k.get("steam", 1.0))
 		how.initial_velocity_min = k.speed.x
 		how.initial_velocity_max = k.speed.y
-		how.use_rotation_3d = true
-		how.rotation_3d_min = Vector3.ONE * -180
-		how.rotation_3d_max = Vector3.ONE * 180
-		how.use_rotation_velocity_3d = true
-		how.rotation_velocity_3d_min = Vector3.ONE * -k.tumbles
-		how.rotation_velocity_3d_max = Vector3.ONE * k.tumbles
+		if k.has("tumbles"):
+			how.use_rotation_3d = true
+			how.rotation_3d_min = Vector3.ONE * -180
+			how.rotation_3d_max = Vector3.ONE * 180
+			how.use_rotation_velocity_3d = true
+			how.rotation_velocity_3d_min = Vector3.ONE * -k.tumbles
+			how.rotation_velocity_3d_max = Vector3.ONE * k.tumbles
 		how.use_scale_3d = true
 		how.scale_3d_min = k.least
 		how.scale_3d_max = k.most
 		moves[kind] = how
 	var all := GPUParticles3D.new()
 	all.process_material = moves[kind]
-	all.draw_pass_1 = Arena.box_mesh(Vector3.ONE)
+	if k.has("steam"):
+		all.draw_pass_1 = QuadMesh.new()
+		all.draw_pass_1.size = Vector2.ONE * 2
+	else:
+		all.draw_pass_1 = Arena.box_mesh(Vector3.ONE)
 	all.material_override = look(k.has("steam"))
 	all.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # or four lamps draw all shadows anew in every frame, also while no block flies (#58)
 	all.emitting = false
