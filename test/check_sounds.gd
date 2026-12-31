@@ -2252,6 +2252,28 @@ func encounter(a, which: String) -> bool:
 			else:
 				await frames(280)
 				assert(a.heard.lost_hand < a.heard.mock_coins and a.heard.mock_coins < a.heard.bet_lost)
+		"revolver_hip":
+			stand_at(a, p, Vector3(18, 0, 12))
+			p.endless = false
+			for fit: String in ["", "fanning"]:
+				p.guns.assign([a.Guns.make("revolver", 0, fit)])
+				p.loadout.equip(0)
+				await frames(44)
+				for aimed: bool in [false, true, false, true]:
+					p.aim = float(aimed)
+					assert(p.smith.fanning() == (not aimed and fit != ""))
+					var since: int = a.heard.get("gun_revolver", -1)
+					p.shots.shoot(p.weapon())
+					assert(a.heard.get("gun_revolver", -1) > since)
+					var shot = get_nodes_in_group("playing_gun_revolver").back()
+					assert(is_equal_approx(shot.volume_db, a.Sfx.LEVELS.gun_revolver))
+					await frames(60)
+			p.weapon().ammo = 6
+			Input.action_press("shoot")
+			await frames(42)
+			Input.action_release("shoot")
+			assert(p.weapon().ammo <= 1)
+			await frames(80)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

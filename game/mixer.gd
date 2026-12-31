@@ -81,7 +81,7 @@ static func group(sound: String) -> String:
 		for of: String in GROUPS:
 			if sound in GROUPS[of]:
 				found = of
-		if not found and (sound in Sfx.LATCH or Sfx.bus(sound) == "Reload" or sound.begins_with("gun_") and (sound in Sfx.REPORT or sound.trim_prefix("gun_") in ["bow", "crossbow", "slug", "choke", "fan", "switch", "pillow", "snow", "nail_gun", "freeze", "scythe", "reverse", "cleave", "reap", "gravity", "tesla"])):
+		if not found and (sound in Sfx.LATCH or Sfx.bus(sound) == "Reload" or sound.begins_with("gun_") and (sound in Sfx.REPORT or sound.trim_prefix("gun_") in ["bow", "crossbow", "slug", "choke", "switch", "pillow", "snow", "nail_gun", "freeze", "scythe", "reverse", "cleave", "reap", "gravity", "tesla"])):
 			found = "guns"
 		if not found and sound in Sfx.Foley.calls:
 			found = "enemies"

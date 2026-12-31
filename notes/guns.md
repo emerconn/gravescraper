@@ -64,6 +64,7 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 
 ## Aiming
 
+- **The Fanning Spur** changes the rate and recoil at the hip. The player and friends hear the full aimed revolver shot in both positions. Check `--fight=revolver_hip` with and without the spur, then a burst.
 - **Right click** (`move_weapon` in `player.gd`): brings the point to look through (`sight` on the model) to the middle of the view. The gun keeps moving with recoil, breath and steps, the reticle shows where the barrel points, and shots go there. **Never lock the reticle to the middle of the screen.**
 - **Iron sights** (`sights_of`, `add_irons` in `guns.gd`): most guns have a special kind (`IRONS`), and the sights must stand on the gun. Once forged, the guns in `OPTICS` get an optic.
 - **The reticle glows inside the glass** (`lens.gd`), at about real size, never on the HUD: the user found a reticle on the HUD flat and too big.

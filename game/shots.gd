@@ -120,8 +120,6 @@ func shoot(g: Dictionary) -> void:
 	var flinging: bool = mode == "well" and (not me.caught.is_empty() or me.smith.stone != null or me.flight.holding >= 0 or arena.rest.holds_some())
 	me.cooldown = s.delay * (lerpf(1.0, 0.4, minf(me.held_for / 2.5, 1)) if s.has("ramp") else 1.0) * (me.one.about().get("slow", 1.0) if me.one.alone() else 1.0) if not me.smith.fanning() else s.fan
 	var report: String = "gun_" + (g.fit if g.fit in ["slug", "pillow", "switch", "snow"] else "choke" if "sawed_off_choke" in g.get("extras", {}).values() else s.get("report", g.id))
-	if me.smith.fanning():
-		report = "gun_fan"
 	if flinging or off:
 		report = "repulse"
 	if mode == "swing":

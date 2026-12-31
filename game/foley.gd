@@ -171,8 +171,6 @@ static func guns(r: Dictionary) -> void:
 		blow(0, 0.13, 0.74, 1300, 98), ticks(0.02, 0.17, 0.38, 3580, 11, 1.0)]))
 	r.gun_switch = take("gun_pistol", mix([blow(0, 0.054, 1.3, 2730, 96), blow(0.03, 0.026, 0.54, 6800, 310),
 		ring(0.034, 0.047, 0.38, 1330)]), 1.42)
-	r.gun_fan = take("gun_revolver", mix([ticks(0, 0.029, 0.8, 1670, 2), blow(0.006, 0.086, 1.6, 2190, 85),
-		sweep(0.037, 0.16, 0.57, 1600, 370)]), 1.1)
 	r.gun_slug = take("gun_sawed_off", mix([blow(0, 0.16, 1.65, 1620, 52), blow(0, 0.017, 1.0, 9800, 248),
 		sweep(0.04, 0.34, 0.45, 1710, 340), ring(0.013, 0.12, 0.27, 730)]), 1.35)
 	r.gun_slug.body.echo = [[0.14, 0.27], [0.35, 0.14]]
