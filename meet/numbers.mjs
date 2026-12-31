@@ -1,4 +1,4 @@
-// Asks Cloudflare the question of the purse (`asks_use` in worker.js) with the real key, because the Worker itself says nothing when the answer is wrong. KEY=... ACCOUNT=... node numbers.mjs
+// Asks Cloudflare the question of the purse (`asks_use` in worker.js) with the real key, because the Worker says nothing when the answer is wrong. KEY=... ACCOUNT=... node numbers.mjs
 import {readFileSync} from 'node:fs';
 
 const query = readFileSync('worker.js', 'utf8').match(/query: '([^']+)'/)[1], day = ms => new Date(ms).toISOString().slice(0, 10);

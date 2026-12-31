@@ -979,7 +979,7 @@ func with_room(n: int) -> int:
 
 # An ordinary floor, from this one on.
 func plain(n: int) -> int:
-	while a_goal(n) or n % 5 == 0 or load("res://game/floors.gd").plan_of(1, n) in ["crane", "bowels", "rift"] or load("res://game/floors.gd").slabbed(1, n):
+	while a_goal(n) or n % 5 == 0 or load("res://game/floors.gd").plan_of(1, n) in ["crane", "bowels", "rift", "shaft"] or load("res://game/floors.gd").slabbed(1, n):
 		n += 1
 	return n
 

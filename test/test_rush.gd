@@ -579,11 +579,11 @@ func where_bells_hang() -> void:
 	var wrong := []
 	var far := 0
 	var floors := 0
-	for of: Array in [[1, 1], [2, 1], [3, 2], [1, 3], [2, 3], [3, 3], [4, 6], [4, 7], [2, 8], [3, 8], [4, 9], [2, 9], [3, 9], [3, 11], [5, 13], [5, 14], [3, 14], [1, 16], [3, 16], [6, 7], [7, 8], [8, 9], [9, 11], [2, 6], [4, 11], [6, 11], [7, 13], [9, 14], [8, 12], [5, 17]]:
+	for of: Array in [[1, 1], [2, 1], [3, 2], [1, 3], [2, 3], [3, 3], [4, 6], [4, 7], [2, 8], [3, 8], [4, 9], [2, 9], [3, 9], [3, 11], [5, 13], [5, 16], [3, 13], [2, 17], [6, 16], [7, 16], [8, 17], [1, 16], [3, 16], [6, 7], [7, 8], [8, 9], [9, 11], [2, 6], [4, 11], [6, 11], [7, 13], [9, 14], [8, 12], [5, 17]]:
 		a.tower_seed = of[0]
 		a.Floors.made.clear()
 		a.Floors.picked.clear()
-		if of[1] % 5 == 0 or a.Goals.of(of[0], of[1]) or a.Floors.plan_of(of[0], of[1]) in ["crane", "bowels", "rift"] or a.Floors.slabbed(of[0], of[1]):
+		if of[1] % 5 == 0 or a.Goals.of(of[0], of[1]) or a.Floors.plan_of(of[0], of[1]) in ["crane", "bowels", "rift", "shaft"] or a.Floors.slabbed(of[0], of[1]):
 			continue
 		clear(a)
 		a.go_to_floor(of[1])
