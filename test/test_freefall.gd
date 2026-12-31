@@ -450,28 +450,34 @@ func played(which: Array) -> void:
 		var long := {} # how many milliseconds the steps took in which something changed
 		var how: String = f.how
 		var clock := Time.get_ticks_usec()
-		for i in 60 * 420:
-			await physics_frame
-			if f.how != how:
-				long["%s to %s" % [how, f.how]] = snappedf((Time.get_ticks_usec() - clock) / 1000.0, 0.1)
-				how = f.how
-			clock = Time.get_ticks_usec()
-			p.god = f.how == "" # a bot is no good at dodging
-			if p.health < 50 and p.god:
-				saved += 1
-				p.health = p.max_health
-			if f.how == "falls":
-				air.steps += 1
-				air.least = mini(air.least, p.health)
-				air.held += int(not f.clinging().is_empty())
-				if i % 25 == 0 and f.clinging():
-					p.blow = 9.0
-					f.hit()
-				if f.t > f.FALLS - 3 and i % 40 == 0 and not f.under():
-					f.use()
-			if a.over or a.wave > n:
+		for tries in 2: # a floor may be cleared before enough enemies are close. Then the moment comes on the next ordinary floor (`fits`)
+			for i in 60 * 420:
+				await physics_frame
+				if f.how != how:
+					long["%s to %s" % [how, f.how]] = snappedf((Time.get_ticks_usec() - clock) / 1000.0, 0.1)
+					how = f.how
+				clock = Time.get_ticks_usec()
+				p.god = f.how == "" # a bot is no good at dodging
+				if p.health < 50 and p.god:
+					saved += 1
+					p.health = p.max_health
+				if f.how == "falls":
+					air.steps += 1
+					air.least = mini(air.least, p.health)
+					air.held += int(not f.clinging().is_empty())
+					if i % 25 == 0 and f.clinging():
+						p.blow = 9.0
+						f.hit()
+					if f.t > f.FALLS - 3 and i % 40 == 0 and not f.under():
+						f.use()
+				if a.over or a.wave > n:
+					break
+				play(a, i)
+			if f.done or a.over:
 				break
-			play(a, i)
+			while not f.fits() and n < 40:
+				n += 1
+				a.go_to_floor(n)
 		for key: String in ["shoot", "forward", "jump", "use", "melee"]:
 			Input.action_release(key)
 		check(f.done and air.steps > 1100, "tower %d: the floor %d breaks without being asked (%s, tide %d of %d)" % [tower, n, trouble(a), a.rush.tide, a.rush.tides])
