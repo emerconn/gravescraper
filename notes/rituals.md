@@ -45,3 +45,5 @@ Try friendly zombies out with `raise` in the console.
 ## Sound
 
 - The high breath and ring in a friendly voice come from the staff. Keep `friend_voice` out of `APPROACH` (`sfx.gd`) so the player can still tell when an enemy comes up behind.
+
+`--fight=staff` checks the short answering cry after friendly fire. An enemy landing a hit keeps the other hurt sound.

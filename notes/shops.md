@@ -91,3 +91,5 @@ When a floor is cleared, `open_market` in `yard.gd` brings up one yard in front 
 - PATCH UP plays `bandage` only on purchase. A packet tears, the strip pulls free and the player presses the dressing down twice. `--fight=patch_up,market` checks purchase, refusal at full health and the other shop sounds.
 - `--fight=shelf,market` checks the glove, the scrape across the shelf and the clink over the lip starting at `GRABS * PULLS` (0.34 s). Only a can from the machine makes the scrape.
 - The target's planks knock low on a body hit (`lid_body`) and split high at the head (`lid_skull`). Both sounds follow the shot by 85 ms, replacing the usual wall hit.
+
+`--fight=shelf` checks the three buckles in order, the toss and the separate contact with the ground.

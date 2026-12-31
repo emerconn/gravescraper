@@ -427,7 +427,7 @@ func shot(amount: int) -> void:
 	life -= LIFE * 0.5 * amount / usual
 	e.jolt += Vector3(0.25, randf_range(-0.3, 0.3), 0)
 	if randf() < 0.4:
-		e.arena.play_for_all("friend_hurt", e.middle())
+		e.arena.play_for_all("ally_shot", e.middle())
 
 # Whatever held the friendly zombie together lets go.
 func falls() -> void:

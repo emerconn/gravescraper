@@ -967,7 +967,7 @@ func hauls(h: Dictionary, on: float, back: float) -> void:
 	var slam := smoothstep(0.2, 0.32, on)
 	if slam > 0.6 and not h.slams:
 		h.slams = true
-		arena.play("rush_palm", h.at, randf_range(0.7, 0.95), -2)
+		arena.play("rush_knuckles", h.at, randf_range(0.78, 1.08))
 		arena.burst(h.at + h.way * h.deep, Color("6a665e"), 5, 0.05)
 	var pulls := pow(maxf(sin(on * 3.4 + h.up * 9), 0), 2) * slam * (1 - back)
 	var wrist: Vector3 = h.at + h.way * (h.deep - 0.05 * sin(on * 1.7 + h.up * 5) * slam) + Vector3.UP * 0.15

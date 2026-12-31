@@ -165,7 +165,7 @@ static func drink(kit: RefCounted, delta: float) -> void:
 		give(kit)
 	for k in 3:
 		if kit.once(BUCKLES[k]):
-			arena.play("crumple", null, 1.13 - k * 0.13, k * 1.5 - 2)
+			arena.play(["tin_fold", "crumple", "tin_flat"][k], null, 1.13 - k * 0.13)
 			me.neck.speed += Vector3(-0.35, randf_range(-0.15, 0.15), 0)
 			me.body.speed.z -= 0.12
 			me.rattle(0.18 + k * 0.05)

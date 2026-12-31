@@ -88,3 +88,5 @@ The user, beside a ramp of a rig: "i cant jump over the stairs when [the stairs 
 
 - A suppressed burst can hide behind the hit sounds. Let impacts follow the bolt at 40 ms and use the attachment's `hushed` gain (`land` in `shots.gd`). Keep the usual timing and level on other guns.
 - `brass.out` owns the sound of spent cases. Never schedule another one from the trigger.
+
+The vault reads the surface just inside the hand at first grip. Listen to `--fight=crate_hand` for a hollow board, `go railing` for steel and a broken window for grit.

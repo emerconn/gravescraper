@@ -116,14 +116,14 @@ func hits(shell: Node3D, at: Vector2i, fast: float) -> void:
 	opens(shell, at, d, into, fast)
 	match how:
 		"hand":
-			arena.play("glove", null, 0.95, 3)
+			arena.play("wood_glove")
 			me.body.speed += back * 0.4
 			me.neck.speed += Vector3(-0.15, -0.2, 0.25)
 			me.torso.speed.y -= 0.8
 			me.arms.speed += Vector3(0.15, -0.25, 0.3)
 			me.wrist.speed += Vector3(0.7, -0.4, -0.6)
 		"back":
-			arena.play("barge", null, 1.1, -7)
+			arena.play("back_wood")
 			me.body.speed += back * 0.9
 			me.neck.speed += Vector3(-back.z, 0, back.x) * 0.5
 		"shoulder":

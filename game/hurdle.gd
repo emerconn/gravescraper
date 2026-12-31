@@ -293,9 +293,9 @@ func pose() -> void:
 	if there and not gripped:
 		gripped = true
 		if wide == 0.0:
-			arena.play("rail")
-		else: # wood and stone: borrowed, until there is a separate sound
-			arena.play("hand_creep", null, 1.2)
+			arena.play("rail_palm")
+		else:
+			arena.play("crate_palm" if arena.map.get(arena.cell_of(bar + out * 0.12)) == "c" else "sill_palm")
 		if not fist:
 			me.limbs.hold_on(grip, "fist")
 	elif gripped and not there and u > over and me.limbs.place.is_valid():

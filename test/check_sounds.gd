@@ -460,6 +460,13 @@ func encounter(a, which: String) -> bool:
 				ally.attack = i * 0.21
 			await frames(151)
 			assert("friend_voice" in a.heard and "friend_blows" in a.heard)
+			var shot = get_nodes_in_group("allies")[0]
+			for i in 24:
+				shot.feud.shot(1)
+				if "ally_shot" in a.heard:
+					break
+			assert("ally_shot" in a.heard)
+			await frames(55)
 			for ally in get_nodes_in_group("allies"):
 				ally.feud.falls()
 				await frames(11)
@@ -1995,7 +2002,7 @@ func encounter(a, which: String) -> bool:
 			await frames(167)
 			r.relent()
 			await frames(123)
-			assert("fist_earth" in a.heard and "fist_recedes" in a.heard)
+			assert("fist_earth" in a.heard and "fist_recedes" in a.heard and "rush_knuckles" in a.heard)
 		"brute_drag":
 			a.go_to_floor(2)
 			a.timer = INF
@@ -2045,6 +2052,50 @@ func encounter(a, which: String) -> bool:
 			p.edge.drops()
 			await frames(310)
 			assert("well_fall" in a.heard and "shaft_draft" not in a.heard)
+		"door_hands":
+			a.go_to_floor(2)
+			a.timer = INF
+			a.alive = 100
+			await frames(90)
+			var doors: Array = a.shell.doors.values()
+			for i in 2:
+				var d: Dictionary = doors[i]
+				p.position = d.node.global_position - d.along * 3.0 + Vector3.UP * 0.05
+				p.rotation.y = atan2(-d.along.x, -d.along.z)
+				p.camera.rotation = Vector3.ZERO
+				p.velocity = Vector3.ZERO
+				p.stamina = 1.0
+				await frames(50)
+				Input.action_press("forward")
+				if i:
+					Input.action_press("sprint")
+				await frames(86)
+				Input.action_release("forward")
+				Input.action_release("sprint")
+				await frames(58)
+				assert(not d.shut)
+			assert(a.heard.wood_glove < a.heard.barge)
+		"crate_hand":
+			a.Floors.picked.clear()
+			a.tower_seed = 126785
+			a.go_to_floor(4)
+			a.timer = INF
+			a.alive = 100
+			await frames(90)
+			var crates: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "c" and [-2, -1, 1, 2].all(func(k: int) -> bool: return a.map.get(c + Vector2i(k, 0)) == "."))
+			p.position = a.cell_center(crates[0].x, crates[0].y) + a.level.position + Vector3(-1.5, 0.05, 0)
+			p.rotation.y = -PI / 2
+			p.velocity = Vector3.ZERO
+			await frames(10)
+			Input.action_press("forward")
+			await frames(3)
+			Input.action_press("jump")
+			await frames(1)
+			Input.action_release("jump")
+			await frames(68)
+			Input.action_release("forward")
+			await frames(60)
+			assert("crate_palm" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9
@@ -2969,7 +3020,8 @@ func encounter(a, which: String) -> bool:
 			assert("can_tray" in a.heard and "can_tab" not in a.heard)
 			await frames(212)
 			assert("skull" in p.perks and a.heard.can_tray < a.heard.can_tab and a.heard.can_tab < a.heard.drink)
-			assert(a.heard.last_drop < a.heard.crumple and a.heard.crumple < a.heard.toss_can)
+			assert(a.heard.last_drop < a.heard.tin_fold and a.heard.tin_fold < a.heard.crumple)
+			assert(a.heard.crumple < a.heard.tin_flat and a.heard.tin_flat < a.heard.toss_can)
 		"market":
 			a.cash = 99999
 			p.kit.drink(a.Shop.Soda.sold()[0])
