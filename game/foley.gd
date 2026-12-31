@@ -4703,3 +4703,8 @@ static func teeth_sounds(r: Dictionary) -> void:
 	r.dice_stone = mix([blow(0, 0.081, 1.22, 2791, 252), ticks(0.016, 0.34, 1, 2111, 22), ticks(0.176, 0.322, 0.81, 1467, 9)]).merged({rate = 22050, drive = 1.87, loud = 0.93})
 	r.joints_roll = mix([ticks(0, 0.129, 0.89, 1284, 13), blow(0.101, 0.093, 1.01, 1742, 147), blow(0.191, 0.092, 1.02, 2175, 211),
 		blow(0.275, 0.081, 1.02, 1498, 174), blow(0.344, 0.123, 1.11, 2587, 237), blow(0.472, 0.147, 1.24, 1412, 127)]).merged({rate = 22050, drive = 1.95, loud = 0.93})
+
+static func flag_sounds(r: Dictionary) -> void:
+	r.banner_slap = mix([sweep(0, 0.344, 1, 315, 1791, 0.47), blow(0.089, 0.148, 0.91, 1514, 147), blow(0.179, 0.137, 0.54, 871, 177),
+		ticks(0.11, 0.21, 0.37, 1497, 9)]).merged({rate = 22050, drive = 1.59, loud = 0.93})
+	r.tape_rustle = mix([sweep(0, 0.201, 1, 1043, 4167, 0.57), ticks(0.041, 0.19, 0.61, 2173, 17), sweep(0.157, 0.243, 0.78, 2479, 644, 0.37)]).merged({rate = 22050, drive = 1.4, loud = 0.93})

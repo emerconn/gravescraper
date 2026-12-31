@@ -22,6 +22,7 @@ var breath := 0.0 # seconds until the next breath behind the player
 var pursuer: Enemy # whose breath is heard next
 var city_power: AudioStreamPlayer
 var gust_due := 0.0
+var answered_front := 2147483647
 var shadow := 0.0
 var lungs := 0.0
 var wet_metal := 0.0
@@ -626,6 +627,19 @@ func clots(at: Vector3, up: float, power: float) -> void:
 		play("clot_drips", at, randf_range(0.76, 1.24), lerpf(-3, 2, weight))
 
 # Pick the nearest live nail, never a detached strip or an empty peg.
+# First component of rnd in dice.gdshaderinc, down to the low 16 bits.
+static func gust_luck(front: int) -> float:
+	var x := (front * 1664525 + 1013904223) & 0xffffffff
+	var y := (((front * 747796405 + 2891336453) & 0xffffffff) * 1664525 + 1013904223) & 0xffffffff
+	var z := (((front ^ 277803737) & 0xffffffff) * 1664525 + 1013904223) & 0xffffffff
+	x = (x + y * z) & 0xffffffff
+	y = (y + z * x) & 0xffffffff
+	z = (z + x * y) & 0xffffffff
+	x ^= x >> 16
+	y ^= y >> 16
+	z ^= z >> 16
+	return float((x + y * z) & 65535) / 65535.0
+
 # Follow the gust front in Flutter, including the pull under a rotor.
 func gust(delta: float) -> void:
 	gust_due -= delta
@@ -637,6 +651,7 @@ func gust(delta: float) -> void:
 	if force < 0.15 or arena.lights_out or arena.over or arena.gloom > 0.4 or arena.rush.hush > 0.3 or arena.danger.quiet > 0:
 		return
 	var nearest_nail := 9.0 * 9.0
+	var heavy := false
 	var at := Vector3.ZERO
 	var cue := ""
 	for patch: MultiMeshInstance3D in arena.clings.hung():
@@ -653,15 +668,30 @@ func gust(delta: float) -> void:
 			if d < nearest_nail:
 				nearest_nail = d
 				at = nail
+				heavy = absf(part[3].a) > 1.9 or part[3].g < 0.48
 				var material: float = part[2].a
 				cue = "loose_links" if is_equal_approx(material, Arena.Flutter.IRON) else "wind_tape" if is_equal_approx(material, Arena.Flutter.PLASTIC) else "wind_rag"
 	if cue:
-		var way := Arena.Flutter.WAY
+		var way := Arena.Flutter.WAY.normalized()
 		var pos := Vector2(at.x, at.z)
 		var u := (pos.dot(way) - wind.run) / 34.0 + 0.13 * sin(pos.dot(Vector2(-way.y, way.x)) * 0.14)
-		var past := 1.0 - fposmod(u, 1.0)
-		var hard := force * (0.45 + 2.3 * smoothstep(0, 0.05, past) * exp(-past * 3.6))
-		play(cue, at, randf_range(0.8, 1.16), clampf(linear_to_db(hard), -14, 4))
+		var front := floori(u)
+		var since := (1.0 - fposmod(u, 1.0)) * 4.86
+		var strength := lerpf(0.3, 1.0, gust_luck(front))
+		var hard := force * (0.3 + 2.6 * strength * smoothstep(0, 0.24, since) * exp(-since * 0.81))
+		var gain := clampf(linear_to_db(hard), -17, 4)
+		if cue != "loose_links":
+			# Catch the same strip at the end of the swing. Only one answer per gust.
+			var peak := 0.91 if heavy else 0.48
+			if front != answered_front and since >= peak and since < peak + 0.46:
+				answered_front = front
+				play("banner_slap" if heavy else "tape_rustle", at, randf_range(0.87, 1.1), gain)
+				return
+			if since < peak or since > 3.6:
+				gust_due = minf(gust_due, 0.24)
+				if since > 0.19:
+					return
+		play(cue, at, randf_range(0.8, 1.16), gain - 3 if cue != "loose_links" else gain)
 
 func in_shadow(delta: float) -> void:
 	var boss := arena.boss

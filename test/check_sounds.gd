@@ -1777,6 +1777,10 @@ func encounter(a, which: String) -> bool:
 				var fixture = a.level.get_child(-1)
 				a.danger.quiet = 0
 				a.flutter.strong = 1.3
+				var nail = a.level.to_global(start)
+				var pos = Vector2(nail.x, nail.z)
+				var way = a.Flutter.WAY.normalized()
+				a.flutter.run = pos.dot(way) + 0.73 + 4.42 * sin(pos.dot(Vector2(-way.y, way.x)) * 0.14)
 				a.sounds.gust_due = 0
 				a.sounds.gust(0.1)
 				assert(material in a.heard)
@@ -2859,6 +2863,25 @@ func encounter(a, which: String) -> bool:
 			await frames(78)
 			for cue in ["gun_bone", "gun_shin", "gun_spit", "gun_teeth", "gun_humerus", "gun_flint", "gun_bladder", "gun_staff", "acid_flesh", "teeth_pour", "knuckle_cup", "joints_roll"]:
 				assert(cue in a.heard, cue + str(a.heard.keys()))
+		"flag":
+			assert(is_equal_approx(a.sounds.gust_luck(-5), 10062.0 / 65535.0))
+			assert(is_equal_approx(a.sounds.gust_luck(1), 59970.0 / 65535.0))
+			var at = a.level.to_local(p.position) + Vector3.UP * 2.7
+			var way = a.Flutter.WAY.normalized()
+			for heavy in [false, true]:
+				var hangs = a.Flutter.Hangs.new(171)
+				hangs.strip(at, Vector3.RIGHT, 0.43, 2.4 if heavy else 1.3, ["957458"], 0.32 if heavy else 1.0)
+				await hangs.hang(a.level)
+				var fixture = a.level.get_child(-1)
+				var pos = Vector2(p.position.x, p.position.z)
+				a.flutter.run = pos.dot(way) + 34.0 * (2.97 if heavy else 0.97) + 4.42 * sin(pos.dot(Vector2(-way.y, way.x)) * 0.14)
+				a.danger.quiet = 0
+				a.sounds.gust_due = 0
+				a.flutter.strong = 1.1
+				await frames(208)
+				assert(("banner_slap" if heavy else "tape_rustle") in a.heard, str(a.heard.keys()))
+				fixture.queue_free()
+				await frames(6)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

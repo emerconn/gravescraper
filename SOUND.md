@@ -16,6 +16,8 @@ The player should be afraid before anything attacks, feel a racing heart, feel u
 
 Silence is the strongest sound you have. Something loud only frightens after something quiet.
 
+**Wind on cloth.** `gust_luck` follows the shader's first random value. A light strip rustles around 0.48 seconds after the front and a long or heavy banner slaps around 0.91 seconds. Check `--fight=flag,gusts`.
+
 **One room follows the player.** `listen_room` in `game/sounds.gd` reads the shell, ceiling and nearby wall holes. `Sfx.move_room` slides the World reverb and fades both outdoor delays inside. Keep the hand sounds dry and the rear delay separate. The stairs have an open roof even in the cathedral, but the lobby walls still answer. Try `--fight=room_roof,room_church,room_tile,room_club,room_worm`.
 
 **Passing sounds.** `Flyby` in `game/sounds.gd` bends the pitch from the change in distance to the player. Ignore speeds under 8 m/s, a single bad step and jumps to a new floor. Use `passing` for short flights and `engine` for motors. The kamikaze scream already rises on the way in. Only bend the scream down on the way out.
