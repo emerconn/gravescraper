@@ -949,6 +949,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"bell": hear_bell(v)
 		"above": hear_above(v)
 		"unpress": hear_unpress(from, v)
+		"bet": arena.bets.hear(v)
 		"carry": arena.carriers.hear(from, v) # what a carrier brought, and where the load is now
 		"pull": hear_pull(v)
 		"catches": hear_catches(v)

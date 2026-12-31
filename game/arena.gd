@@ -88,6 +88,7 @@ const Deaths := preload("res://game/deaths.gd")
 const Trials := preload("res://game/trials.gd")
 const Ropes := preload("res://game/ropes.gd")
 const Diary := preload("res://game/diary.gd")
+const Bets := preload("res://game/bets.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -260,6 +261,7 @@ var flock := Flock.new() # every crow
 var debt := Debt.new() # the enemies the player threw off, who climb back up
 var stage := Stage.new(self) # which part of a fight comes next
 var worm := Worm.new() # which eats through the floors (worm.gd)
+var bets := Bets.new() # what the player has wagered on this floor
 var astray := Astray.new(self) # and the last enemies, if the player can't find the last enemies
 var need_mouse := true # the test turns this off
 static var goes_on := false # the next game starts at once, without the menu,
@@ -323,6 +325,8 @@ func _ready() -> void:
 	game.add_child(carriers)
 	rush.arena = self
 	game.add_child(rush)
+	bets.arena = self
+	game.add_child(bets)
 	album.arena = self
 	game.add_child(album)
 	game.add_child(stains.splats)
@@ -1674,6 +1678,7 @@ func enemy_died(e: Enemy) -> void:
 		if not city.kaboom.sweeping() and Time.get_ticks_msec() - heard.get("knell", -1000) > 100:
 			play("knell", null, 0.73 if e.boss else 1.0)
 		player.smith.killed(e)
+		bets.died(e)
 		Epitaph.kills(self, e)
 	var bodies := get_tree().get_nodes_in_group("bodies")
 	if bodies.size() > (BODIES if not crane or not crane.keeps() else BODIES * 3 / 2) and bodies[0].parts and not city.kaboom.sweeping(): # bodies with parts are still flying

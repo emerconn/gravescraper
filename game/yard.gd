@@ -12,6 +12,7 @@ const Mason := preload("res://game/mason.gd")
 const Memory := preload("res://game/memory.gd")
 const Toll := preload("res://game/toll.gd")
 const Target := preload("res://game/target.gd")
+const Bets := preload("res://game/bets.gd")
 
 const ALTAR := Vector2(0.5, 5.2) # where the middle coffin stands: metres beside the way to the steps, and in front of the first step. Coffins, shovel, pocket item and sodas stand in front of the stairs in an arc and face the stairs (the user), and the stairs' corner and the stands along the side of the stairs close the yard
 
@@ -29,7 +30,7 @@ func _init(from: Arena) -> void:
 # the sodas. The other stands are along the side of the stairs.
 # left: how many you hadn't taken yet when you fell from here.
 func open_market(left := -1) -> void:
-	picks = (2 if arena.wave % Arena.BOSS_EVERY == 0 else 1) + int(arena.twist() == "restless") + int(arena.rush.won) if left < 0 else left
+	picks = (2 if arena.wave % Arena.BOSS_EVERY == 0 else 1) + int(arena.twist() == "restless") + int(arena.rush.won) + arena.bets.settles() if left < 0 else left
 	deals = 0
 	coffins.clear()
 	if picks:
@@ -47,6 +48,8 @@ func open_market(left := -1) -> void:
 		market.append([stands[i], Guns.for_floor(arena.wave + 1, rng) if stands[i] == "gun" else "", arena.by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(arena.by_stairs(1, 0).x - arena.by_stairs(0, 0).x), 1.0 + i * 0.15])
 	if picks:
 		market.append(["redeal", ""] + beside_stairs(ALTAR.x + 2.35, ALTAR.y - 0.45, 0.3) + [1.4])
+	if arena.wave >= Bets.FROM and not Floors.one_way(arena.wave + 1) and not arena.memory.note(arena.wave + 1): # at the other end of the coffins, looking at the same place
+		market.append(["bet", Bets.offer(arena, arena.wave + 1)] + beside_stairs(ALTAR.x - 3.35, ALTAR.y - 1.25, -0.75) + [1.3])
 	market.append(["kit", Player.Kit.for_floor(arena.wave, rng)] + beside_stairs(ALTAR.x + 4.4, ALTAR.y - 0.5, 0.25) + [1.5])
 	if arena.wave in Player.Kit.UNLOCKS:
 		arena.get_tree().create_timer(3.4, false).timeout.connect(says_new.bind(arena.wave)) # once the floor's own announcement has been read

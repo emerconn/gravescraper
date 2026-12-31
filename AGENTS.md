@@ -142,6 +142,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **rope**: enemies tied together. `ropes` `rope` `ballast` `lifeline`
 - **attachments**: `fits` `sets` `extras` `torch` `bench` `rack` `smith` `ice` `lob`
 - **shops**: money, coffins. `shop` `yard` `perks` `soda` `target` `gunrack`
+- **bets**: the gravestone that bets. `bets`
 - **pockets**: drones, Judgement, Apache. `kit` `quad` `dart` `pit` `judge` `gunship` `flare`
 - **mech**: `mech` `mech_look` `vise` `pane` `overboard`
 

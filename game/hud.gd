@@ -654,6 +654,7 @@ func paint() -> void:
 		paint_floor()
 		paint_money()
 		paint_trial()
+		arena.bets.paint(self)
 		paint_boss()
 		if not arena.player.last.how:
 			paint_goal()

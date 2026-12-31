@@ -56,7 +56,7 @@ func update_gun(delta: float) -> void:
 	if not trigger:
 		me.heat = maxf(me.heat - delta * 0.4, 0)
 	var alone := me.one.alone()
-	var load: bool = Input.is_action_just_pressed("reload") or g.ammo == 0 or me.axe != null and me.axe.loading > 0
+	var load: bool = Input.is_action_just_pressed("reload") or g.ammo == 0 and not arena.bets.is_dry() or me.axe != null and me.axe.loading > 0
 	if alone and me.axe and me.holds.has("axe") and load and g.ammo < s.mag and g.reserve > 0 and not me.one.reloads(g):
 		me.axe.lends_a_hand()
 	elif alone and Input.is_action_just_pressed("reload") and not me.one.reloads(g) and s.mag:
@@ -424,6 +424,7 @@ func bullets(s: Dictionary) -> void:
 
 # What a deadly headshot sets off. e is still standing, and dies right after this.
 func took_head(e) -> void:
+	arena.bets.did("heads")
 	trophies = mini(trophies + 1, TROPHIES) if "trophies" in me.perks else 0
 	if "chill" in me.perks:
 		arena.burst(e.middle(), Color("a8f0ff"), 40, 0.09)

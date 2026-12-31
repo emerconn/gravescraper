@@ -17,12 +17,12 @@ const GunRack := preload("res://game/gunrack.gd")
 const NEAR := 1.35 # metres from the front of the shop, for F to be about the shop at all (`before_you`)
 const ASIDE := 0.3 # and so far past the shop's sides the player may stand and look
 # Half as wide as each shop is, how far the shop's front is from the shop's middle, and how high the shop is.
-const FRONTS := {gun = [0.9, 0.27, 2.4], heal = [0.9, 0.27, 2.4], redeal = [0.5, 0.3, 1.9], ammo = [0.9, 0.27, 1.3], bench = [1.15, 0.42, 2.7], box = [0.98, 0.32, 1.3], pap = [0.98, 0.39, 2.6], soda = [1.18, 0.42, 2.7], way = [0.77, 0.16, 2.2], kit = [0.62, 0.68, 2.0], coffin = [0.48, 0.25, 2.1]}
+const FRONTS := {gun = [0.9, 0.27, 2.4], heal = [0.9, 0.27, 2.4], redeal = [0.5, 0.3, 1.9], ammo = [0.9, 0.27, 1.3], bench = [1.15, 0.42, 2.7], box = [0.98, 0.32, 1.3], pap = [0.98, 0.39, 2.6], soda = [1.18, 0.42, 2.7], way = [0.77, 0.16, 2.2], kit = [0.62, 0.68, 2.0], bet = [0.58, 0.34, 1.9], coffin = [0.48, 0.25, 2.1]}
 const BOX_PRICE := 950
 const PAP_PRICES := [5000, 10000]
 
 const PERKS := Perks.ALL
-const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a", way = "e8e0c8", bench = "ffb46a"}
+const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a", way = "e8e0c8", bench = "ffb46a", bet = "a8ff62"}
 const TITLES := {pap = "BLACK FORGE", redeal = "DIG AGAIN"} # ammunition, bandages and the gunsmith need no name (the user, 2026-12-30)
 const RACK := 2.1 # how wide the gunsmith's wall is
 const BOARDS := -0.143 # and where the front of the boards is
@@ -143,6 +143,9 @@ func build() -> void:
 		return
 	if kind == "way":
 		build_way()
+		return
+	if kind == "bet":
+		arena.bets.builds(self)
 		return
 	if kind == "kit":
 		build_plinth(color)
@@ -860,7 +863,7 @@ func price() -> int:
 		"ammo": return 200 + 50 * arena.wave
 		"heal": return 300 + 50 * arena.wave
 		"soda": return PERKS[item].price / (2 if arena.twist() == "infested" else 1)
-		"way": return 0
+		"way", "bet": return 0
 		"bench": return 0 # each part has a price (bench.gd)
 		"redeal": return 250 << mini(arena.yard.deals - 1, 6) # twice as much each time
 	return Guns.ALL[item].price if kind == "gun" else Kit.ALL[item].price if gifted or arena.twist() != "blackout" and Kit.UNLOCKS.get(arena.wave) != item else 0
@@ -891,6 +894,7 @@ func blocked() -> String:
 		"heal":
 			if p.health >= p.max_health:
 				return "You're not hurt"
+		"bet": return arena.bets.refuses()
 		"redeal":
 			if arena.yard.picks == 0:
 				return "You took what was yours"
@@ -932,6 +936,7 @@ func prompt() -> String:
 		"ammo": what = "Ammo for all your guns"
 		"heal": what = "Back to full health"
 		"redeal": what = "Three other coffins"
+		"bet": what = "Shake hands on the bet"
 		"kit": what = Kit.ALL[item].name
 		"bench": what = "Work on your %s" % arena.player.weapon().stats.name
 		"soda": what = PERKS[item].name
@@ -952,6 +957,8 @@ func details() -> Array[String]:
 		return ["one more try, and you've paid already" if dark and dark.heads else "once more, and the thing in there comes out" if dark and dark.snaps >= dark.PATIENCE else "the thing in there sleeps less deeply now" if dark and dark.snaps else "you've paid already"]
 	if kind == "way" and offers and not blocked():
 		return [Floors.TWISTS[offers.twist].bad + ", but " + Floors.TWISTS[offers.twist].good]
+	if kind == "bet" and not blocked():
+		return ["the dead hold the money. Win, and the money comes back with one more coffin"]
 	if kind == "soda" and not blocked():
 		return [PERKS[item].what]
 	if kind == "bench" and not blocked():
@@ -1031,6 +1038,8 @@ func use() -> void:
 			cans[k].hide()
 		"way":
 			arena.choose_way(offers)
+		"bet":
+			arena.bets.takes(self)
 		"kit":
 			gifted = true
 			p.kit.add(item)

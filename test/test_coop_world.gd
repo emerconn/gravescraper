@@ -4,6 +4,7 @@ extends "res://test/test_coop.gd"
 # Notes who's suddenly somewhere else on the screen: friends, and zombies that hunt friends. A friend or zombie that is behind goes eight times the missing way in a
 # second, and up to 14 metres may be missing (`catch_up` in mate.gd). Everybody has moved for as long as the frame before this frame took, and frames are uneven on a busy machine.
 const HURRIES := 14.0 * 8
+const Bets := preload("res://game/bets.gd")
 
 class Ears extends Logger: # what the engine complains about
 	var heard: Array[String] = []
@@ -726,6 +727,17 @@ func shows() -> void:
 	if who == 0:
 		p.guns.assign([a.Guns.make("pistol")])
 		p.loadout.equip(0)
+	# A bet: the stone of ONE breaks out of the floor for TWO as well, and costs TWO nothing
+	var stones := func() -> int: return a.game.get_children().filter(func(n: Node) -> bool: return n is Bets.Scene and n.how == "won").size()
+	if who == 0:
+		a.cash = 1000
+		a.bets.begins("clean", a.wave)
+		a.bets.ends("won")
+		check(stones.call() == 1 and a.cash == 1000, "ONE has won a bet, and the stone breaks out of the floor")
+	else:
+		var had: int = a.cash
+		check(await until(func() -> bool: return stones.call() == 1, 5) and a.bets.on.is_empty() and a.cash == had, "TWO sees the stone of ONE, and has no bet and no money of ONE")
+	await all_at("bet")
 	# The iron coffin: all parts of the coffin, wherever the parts are, and nobody standing in the coffin.
 	var suit = null
 	if who == 0:

@@ -28,6 +28,7 @@ back [number]       a floor you've been on, just as you left that floor, in the 
 tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
 raise               three friendly zombies, as with the necromancer's staff
 kill                kills every zombie
+bet [name, won or lost]   a bet with the dead, on this floor from now on. Won or lost: how the bet you have ends
 calm                nobody comes on this floor unless you send for enemies (again to turn off)
 thrown [how many]   so many of the enemies you threw off climb back up
 see                 every enemy, through walls, and what the floor still waits for (again to turn off)
@@ -65,9 +66,9 @@ address <1.2.3.4>    where friends find you on the internet, when you have opene
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
-const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
+const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
 const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth"] # and everything else that `go` finds
 
 var arena: Node3D
@@ -148,6 +149,7 @@ func put(line: String) -> void:
 func names(command: String) -> Array:
 	match command:
 		"give": return Guns.ALL.keys() + Shop.Kit.ALL.keys() + Guns.FITS.keys()
+		"bet": return arena.Bets.ALL.keys() + ["won", "lost"]
 		"perk": return ["all"] + Shop.PERKS.keys()
 		"box": return arena.Player.Reach.DARES
 		"carry": return arena.Carrier.ALL
@@ -267,6 +269,7 @@ func run(line: String) -> String:
 		"address": return do_address(arg)
 		"kill": return do_kill()
 		"calm": return do_calm()
+		"bet": return do_bet(arg)
 		"fps": return do_fps(arg)
 		"dots": return do_dots()
 		"vsync": return do_vsync(arg)
@@ -788,6 +791,19 @@ func do_kill() -> String:
 	return "Done"
 
 # Until the next floor, or until the player types the command again.
+func do_bet(arg: String) -> String:
+	var id: String = find(arg, arena.Bets.ALL.merged({won = "", lost = ""})) if arg else arena.Bets.offer(arena, arena.wave)
+	if not id:
+		return "Which bet? " + ", ".join(names("bet"))
+	if id in ["won", "lost"]:
+		if not arena.bets.on or arena.bets.on.stage in ["won", "lost"]:
+			return "There is no bet to end"
+		arena.bets.ends(id)
+		return "The bet is " + id
+	arena.cash = maxi(arena.cash, arena.Bets.stake(arena))
+	arena.bets.begins(id, arena.wave)
+	return "%s: %s" % [arena.Bets.ALL[id].name, arena.Bets.words(id, arena.bets.on.need)]
+
 func do_calm() -> String:
 	var calm: bool = arena.timer < 1e6
 	arena.timer = 1e9 if calm else 1.0
