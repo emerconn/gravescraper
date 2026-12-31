@@ -76,12 +76,12 @@ func _physics_process(delta: float) -> void:
 	if arrival.pull(on) > 0.5 and not falls:
 		since += delta
 		if since > CLIMBS and since - delta <= CLIMBS:
-			arena.play("scream", zombie.global_position, 0.9)
-			arena.play("snatch_ankle", zombie.global_position)
+			arena.play("waker_howl", zombie.global_position, 0.9, 17)
+			arena.play("rope_latch", zombie.global_position)
 			if on == arrival.mine():
 				arrival.me.shake = 1.0
 		if arrival.t > arrival.ROOF - 2.4: # the edge of the roof takes the zombie
-			arena.play("rim_slap", zombie.global_position)
+			arena.play("rope_scrape", zombie.global_position)
 			lets_go(true)
 	if falls:
 		speed.y -= 9.8 * delta
@@ -116,7 +116,7 @@ func hurls(from: Vector3, to: Vector3, at_zombie: bool) -> void:
 	add_child(bone)
 	var home: Transform3D = arrival.now.affine_inverse()
 	bones.append({node = bone, from = home * from, to = home * to, t = 0.0, at_zombie = at_zombie})
-	arena.play("cast", from, 1.1)
+	arena.play("bone_sails", from, 1.1, 10)
 
 func middle() -> Vector3:
 	return zombie.global_position + zombie.global_basis.y * 1.2
@@ -126,8 +126,8 @@ func is_hit() -> void:
 		return
 	hits += 1
 	jerk = 1.0
-	arena.play("club_bone", zombie.global_position, 0.9 + 0.1 * hits, 3)
-	arena.play("snarl" if hits < HITS else "scream", zombie.global_position, 1.1)
+	arena.play("bone_chips", zombie.global_position, 0.9 + 0.1 * hits, 15)
+	arena.play("waker_bark" if hits < HITS else "waker_howl", zombie.global_position, 1.1, 16)
 	bleeds(18)
 	if hits >= HITS:
 		lets_go(false)

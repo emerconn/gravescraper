@@ -80,7 +80,7 @@ func step(delta: float) -> void:
 	if says[0] + says[1] != said:
 		if said:
 			swing = 1.0
-			lobby.noise("board_fall", global_position + Vector3.UP * 1.6)
+			lobby.noise("sign_sways", global_position + Vector3.UP * 1.6)
 		said = says[0] + says[1]
 	big.text = says[0]
 	small.text = says[1]
@@ -106,7 +106,7 @@ func takes(event: InputEventKey) -> bool:
 	if digit >= 0 and digit < 10 and (typed or digit > 0):
 		typed = (typed + str(digit)).left(DIGITS) if typed.length() < DIGITS else str(digit)
 		typed_for = 0.0
-		lobby.noise("chisel", global_position + Vector3.UP * 1.8, 1.1)
+		lobby.noise("sign_digit", global_position + Vector3.UP * 1.8, 1.1)
 		return true
 	if event.keycode == KEY_BACKSPACE and typed:
 		typed = typed.left(-1)

@@ -62,7 +62,7 @@ func rises(d: Dictionary, delta: float) -> void:
 	if not e.visible:
 		e.show()
 		lobby.thumps(lobby.to_global(d.at), 0.5)
-		lobby.noise(["groan", "snarl", "scream"].pick_random(), lobby.to_global(d.at), randf_range(0.8, 1.1), 2.0)
+		lobby.noise(["waker_growl", "waker_bark", "waker_howl"].pick_random(), lobby.to_global(d.at), randf_range(0.8, 1.1), 2.0)
 	if d.up - before > 0.002 and randf() < delta * 26:
 		lobby.throws_dirt(lobby.to_global(d.at), 6, 3.0)
 	var prey: Node3D = null

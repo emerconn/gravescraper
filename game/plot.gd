@@ -213,7 +213,8 @@ func carve(says: Array) -> void:
 func rings(hard := 1.0) -> void:
 	swinging += (3.6 + randf()) * hard * (1 if swing <= 0 else -1)
 	glow = maxf(glow, 0.6 + 0.4 * hard)
-	lobby.noise("coffin_bell", bell.global_position, (0.94 + 0.06 * (who & 3)) * randf_range(0.99, 1.01), 0.0 if hard > 0.4 else -8.0)
+	var pitch := (0.86 + 0.1 * (who & 3)) * randf_range(0.995, 1.005)
+	lobby.noise("cord_bell", bell.global_position, pitch, -13.0 if lobby.wakes >= 0 else -7.0 if hard <= 0.4 else 0.0)
 
 func step(delta: float) -> void:
 	clock += delta
@@ -258,7 +259,7 @@ func opens(delta: float) -> void:
 	stone.position.y = STONE.y - (1 - out) * (HIGH + 0.3)
 	stone.rotation.z = sin(opened * 31) * 0.05 * float(out > 0 and out < 1)
 	if before < RISES[0] and opened >= RISES[0]:
-		lobby.noise("tomb_weight", stone.global_position)
+		lobby.noise("stone_rises", stone.global_position)
 	if before < RISES[1] and opened >= RISES[1]:
 		lobby.thumps(stone.global_position, 1.0)
 	body.visible = opened > OPENS * 0.7 and leaves < 0.6

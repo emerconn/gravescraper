@@ -144,7 +144,7 @@ func targets(by: int) -> Array:
 			var head := p.where() * p.body.eyes()
 			all.append([head * Vector3(0, -0.02, 0.07), HEAD, "head", id])
 			if p.earth < 0.75:
-				all.append([head * Vector3(0, -0.45, 0.15), CHEST, "chest", id])
+				all.append([head * Vector3(0, -0.45, 0.15), CHEST, "bonk_ribs", id])
 		all.append([p.transform * (p.bell.position + Vector3.DOWN * 0.2), 0.24, "bell", id])
 	for i in crows.size():
 		if crows[i].gone < 0:
@@ -182,7 +182,7 @@ func scatters(by: int, from: Vector3, speed: Vector3, dice: int) -> void:
 	var rng := Arena.seeded(dice)
 	for i in LOAD:
 		flies(by, CLOD, from + Vector3(rng.randf_range(-0.15, 0.15), rng.randf_range(-0.1, 0.1), rng.randf_range(-0.15, 0.15)), speed * rng.randf_range(0.92, 1.08) + Vector3(rng.randfn(0, 0.5), rng.randfn(0, 0.4), rng.randfn(0, 0.5)), true)
-	lobby.noise("dig_out", lobby.to_global(from), 1.1, -3.0)
+	lobby.noise("spade_flings", lobby.to_global(from), 1.1, -3.0)
 
 func target_of(by: int) -> Vector3:
 	var others: Array = lobby.plots.keys().filter(func(id: int) -> bool: return id != by and lobby.plots[id].body.up > 0.5)
@@ -202,7 +202,7 @@ func flies(by: int, kind: int, from: Vector3, speed: Vector3, load := false) -> 
 	add_child(on)
 	flights.append({node = on, kind = kind, at = from, speed = speed, spin = Vector3(randfn(0, 7), randfn(0, 5), randfn(0, 7)), by = by, t = 0.0, load = load})
 	if kind != CAP and not load:
-		lobby.noise("cast", lobby.to_global(from), randf_range(0.9, 1.15), -4.0)
+		lobby.noise(["bone_sails", "skull_sails", "clod_sails"][kind], lobby.to_global(from), randf_range(0.9, 1.15), -4.0)
 
 # --- Every frame ---
 
@@ -229,7 +229,7 @@ func step(delta: float) -> void:
 		hatless -= delta
 		if hatless <= 0:
 			lobby.body.hat = true
-			lobby.noise("glove", lobby.body.global_position)
+			lobby.noise("cap_back", lobby.body.global_position)
 
 # Whether the thing in the air hits something on this machine. What follows from a hit only the machine of the player who has thrown the thing says.
 func meets(f: Dictionary, before: Vector3) -> bool:
@@ -280,7 +280,7 @@ func lands(f: Dictionary) -> bool:
 	var floor_here: float = DEEP + 0.03 if whose < 0 else 0.1 + lobby.plots[whose].heaped * (DEEP + Plot.FULL)
 	if f.at.y > floor_here:
 		return false
-	lobby.noise("thud" if f.kind in [CLOD, CAP] else "club_stone", lobby.to_global(f.at), randf_range(0.9, 1.2), -6.0 if not f.load else -13.0)
+	lobby.noise(["bone_turf", "skull_turf", "clod_pats", "cap_back"][f.kind], lobby.to_global(f.at), randf_range(0.9, 1.2), -6.0 if not f.load else -13.0)
 	if f.kind == CLOD:
 		bursts(CLOD, f.at)
 		f.node.queue_free()
@@ -314,7 +314,7 @@ func bursts(kind: int, at: Vector3) -> void:
 			bits.slowest = 1.0
 			bits.fastest = 4.0)
 	if kind in [BONE, SKULL]:
-		lobby.noise("club_bone", lobby.to_global(at), 1.2 if kind == BONE else 0.85)
+		lobby.noise("bone_chips" if kind == BONE else "skull_chips", lobby.to_global(at))
 
 # --- What a hit does ---
 
@@ -325,7 +325,7 @@ func struck(id: int, way: Vector3, kind: int, head: bool, load: bool) -> void:
 	var p: Plot = lobby.plots[id]
 	p.body.is_hit(way, (1.0 if head else 0.45) * (0.35 if load else 1.0))
 	var there: Vector3 = p.where() * p.body.eyes().origin
-	lobby.noise("chest" if not head else "thud", lobby.to_global(there), randf_range(0.85, 1.05), 2.0 if not load else -6.0)
+	lobby.noise("clod_pats" if load else "bonk_ribs" if not head else "bonk_brow", lobby.to_global(there), randf_range(0.85, 1.05), 2.0 if not load else -6.0)
 	if head and kind in [BONE, SKULL] and p.body.hat:
 		loses_hat(p, way)
 	if id == lobby.me:
@@ -339,7 +339,7 @@ func loses_hat(p: Plot, way: Vector3) -> void:
 	p.body.hat = false
 	var from: Vector3 = p.where() * (p.body.eyes() * Vector3(0, 0.12, 0.05))
 	flies(p.who, CAP, from, p.transform.basis * (way * 2.5) + Vector3(randfn(0, 0.7), 4.2, randfn(0, 0.7)))
-	lobby.noise("sleeve", lobby.to_global(from), 1.2, 3.0)
+	lobby.noise("cap_flips", lobby.to_global(from), 1.2, 3.0)
 	if p.who == lobby.me:
 		hatless = HATLESS
 	elif p.who in lobby.pretends:
@@ -366,7 +366,7 @@ func crow_falls(i: int, way: Vector3) -> void:
 	c.gone = 0.0
 	c.dead = true
 	c.speed = way * 3.5 + Vector3.UP * 3.0
-	lobby.noise("squawk", c.node.global_position, randf_range(0.9, 1.1), 3.0)
+	lobby.noise("crow_tumbles", c.node.global_position, randf_range(0.9, 1.1), 3.0)
 	arena.untold(func() -> void:
 		for k in 2:
 			var feathers = arena.burst(c.node.global_position + Vector3.UP * 0.25, Color(["101014", "26262e"][k]), 22, [0.07, 0.045][k])
@@ -384,7 +384,7 @@ func scares(k: int) -> void:
 	crows[k].gone = 0.0
 	crows[k].dead = false
 	crows[k].speed = Vector3(randfn(0, 2.5), 4.0, randfn(0, 2.5) - 2)
-	lobby.noise("caw", crows[k].node.global_position, randf_range(0.9, 1.1))
+	lobby.noise("crow_flees", crows[k].node.global_position, randf_range(0.9, 1.1))
 
 func moves(c: Dictionary, delta: float) -> void:
 	c.phase += delta

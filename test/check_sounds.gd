@@ -1471,6 +1471,46 @@ func encounter(a, which: String) -> bool:
 				if p.holds.has("ride"):
 					ride.thrown()
 				await frames(94)
+		"bell_pull", "grave_play":
+			a.wave = 0
+			a.need_mouse = true # keep the grave menu open in the headless game
+			a.hud.console.run("lobby 3")
+			var yard = a.hud.grave.lobby
+			yard.stands(true)
+			await frames(168)
+			assert(yard.plots.size() == 4 and yard.body.up > 0.8)
+			if which == "bell_pull":
+				for plot in yard.plots.values():
+					plot.rings()
+					await frames(57)
+				yard.pulls()
+				await frames(96)
+				assert(yard.is_ready)
+				yard.goes(true)
+				await frames(80)
+			else:
+				var friend = yard.pretends.front()
+				for kind in 3:
+					yard.body.holds = kind
+					yard.pelt.throws(yard.me)
+					await frames(46)
+				yard.pelt.flings(yard.me)
+				await frames(54)
+				yard.pelt.struck(friend, Vector3.FORWARD, 1, true, false)
+				await frames(48)
+				yard.fills(yard.me, 1.0)
+				assert(yard.is_buried())
+				await frames(44)
+				for i in 10:
+					if yard.is_buried():
+						yard.digs()
+					await frames(16)
+				assert(not yard.is_buried())
+				yard.pretends.erase(friend)
+				for id in yard.pretends:
+					yard.people[id].looks_at = yard.me
+					yard.people[id].next = 9.0
+				await frames(110)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

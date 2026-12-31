@@ -67,3 +67,5 @@ To try alone: `lobby 3` in the console, in the menu, with three pretended friend
 
 - **Suites:** `gathers` (ready, start, die, start again), `parts` (throwing, burying, leaving, coming late), `deserted` (the host leaves), `picks` (another tower, on a bad line), `restless` (four friends on a bad line do everything at the same moment, and the host leaves while the dead wake up; `ROUNDS=5` for more climbs), `latecomer` (a friend comes while the helicopter flies, goes and comes again), and `test/friends.mjs` goes through the lobby with real apps ([host](host.md)).
 - **Pictures:** `lobby 3` in a scene for `film.mjs`, and `Lobby.seat` for the eyes of another player. Set `wave = 0` first, because the first floor may have begun, and give every wait an end.
+
+The four bells keep separate pitches. Only the mass ringing at wake-up drops 13 dB. The grave plays straight to Master like the menu, with at most 3 dB of extra gain close to the ear. The ankle grab and blows on the rope use the game mixer. `bell_pull,grave_play` in the sound check cover the cemetery.

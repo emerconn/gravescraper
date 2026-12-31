@@ -212,7 +212,7 @@ func meets() -> void:
 			if recalled and clock < 6: # the friend was here before the game built another tower
 				one.opened = 99.0
 				continue
-			noise("soil_caves", one.global_position, 0.9)
+			noise("sod_heaves", one.global_position, 0.9)
 			grave.shock = maxf(grave.shock, 0.7)
 			grave.crumble(26, 1.2)
 		elif plots[id].leaves >= 0:
@@ -220,7 +220,7 @@ func meets() -> void:
 	for id: int in plots:
 		if id != me and not people.has(id) and plots[id].leaves < 0:
 			plots[id].leaves = 0.0
-			noise("soil_caves", plots[id].global_position, 0.75, 3.0)
+			noise("plot_sinks", plots[id].global_position, 0.75, 3.0)
 
 # --- The line ---
 
@@ -412,7 +412,7 @@ func show_friend(p: Plot, says: Dictionary, delta: float) -> void:
 	b.holds = says.holds
 	if says.earth < p.earth - 0.25 and p.earth > 0.3: # the friend breaks out of the earth
 		throws_dirt(p.global_position + Vector3.UP * DEEP, 50, 6.5)
-		noise("unearth", p.global_position + Vector3.UP * DEEP, 1.15)
+		noise("soil_scatters", p.global_position + Vector3.UP * DEEP, 1.15)
 	p.earth = says.earth
 	p.ready_now = says.ready
 	p.is_dark = says.get("silent", false)
@@ -464,7 +464,7 @@ func breaks_open(id: int) -> void:
 	if p.opened < 0.15 and p.opened > 0.05 and not p.has_meta("bang"):
 		p.set_meta("bang", true)
 		thumps(p.global_position + Vector3.UP * DEEP, 1.4)
-		noise("unearth", p.global_position)
+		noise("soil_scatters", p.global_position)
 		throws_dirt(p.global_position + Vector3.UP * DEEP, 26, 5.0)
 		yard.sweep(p.global_position + Vector3.UP * DEEP, 4.5)
 
@@ -539,7 +539,7 @@ func stands(on: bool) -> void:
 	if wants_up == on:
 		return
 	wants_up = on
-	noise("soil", body.global_position, 1.05)
+	noise("grave_stir", body.global_position, 1.05)
 	grave.crumble(12, 0.8)
 	if on: # with the eyes on the middle of the circle, or on the only friend
 		body.yaw = 0.0
@@ -574,7 +574,7 @@ func works() -> void:
 		elif b.act == Sitter.SHOVELS and b.t >= Sitter.BITES and not b.get_meta("bitten", false):
 			b.set_meta("bitten", true)
 			var before: Vector3 = plots[id].where() * (b.eyes() * Vector3(-0.05, -0.45, -1.1))
-			noise("dig", to_global(before), randf_range(0.8, 0.95), -2.0)
+			noise("spade_bites", to_global(before), randf_range(0.8, 0.95), -2.0)
 			throws_dirt(to_global(Vector3(before.x, DEEP + 0.05, before.z)), 10, 2.6)
 		elif b.act == Sitter.SHOVELS and b.t >= Sitter.FLINGS and not done:
 			b.set_meta("done", true)
@@ -643,21 +643,21 @@ func fills(id: int, much: float) -> void:
 	plots[me].earth = minf(plots[me].earth + much, 1)
 	grave.crumble(3, 0.8)
 	if is_buried() and not before:
-		noise("buried_crush", body.global_position + Vector3.UP * 2)
+		noise("soil_overhead", body.global_position + Vector3.UP * 2)
 		grave.shock = 1.0
 
 # With both hands, back up into the air.
 func digs() -> void:
 	does(Sitter.DIGS)
 	plots[me].earth = maxf(plots[me].earth - 0.09, 0)
-	noise("dig", body.global_position + Vector3.UP * 2, randf_range(0.9, 1.2))
+	noise("earth_claw", body.global_position + Vector3.UP * 2, randf_range(0.9, 1.2))
 	throws_dirt(to_global(Vector3(randfn(0, 0.4), DEEP + 0.5, randfn(0, 0.4))), 10, 3.5)
 	if not is_buried(): # the rest of the earth flies out with the player, and nobody can bury the player again at once
 		plots[me].earth = 0.0
 		fresh = FRESH
 		grave.shock = 0.8
 		throws_dirt(to_global(Vector3(0, DEEP + 0.3, 0)), 50, 6.5)
-		noise("air_back", body.global_position + Vector3.UP * 2)
+		noise("surface_gasp", body.global_position + Vector3.UP * 2)
 
 # --- The climb begins ---
 
@@ -672,9 +672,8 @@ func goes(by_air: bool) -> void:
 		if plots[id].earth > 0.05:
 			throws_dirt(plots[id].global_position + Vector3.UP * DEEP, 40, 6.0)
 		plots[id].earth = 0.0
-	arena.play("tide_in")
 	dead.wake()
-	noise("awaken", global_position + Vector3(0, DEEP, -ROUND), 0.8)
+	noise("grave_choir", global_position + Vector3(0, DEEP, -ROUND))
 
 # A player who looks at another app stays in the grave, and comes up with one click later.
 func leaves() -> void:
@@ -707,16 +706,18 @@ func noise(what: String, at: Vector3, pitch := 1.0, louder := 0.0) -> void:
 		return
 	var out := AudioStreamPlayer3D.new()
 	out.stream = Sfx.pick(what)
-	out.pitch_scale = pitch * randf_range(0.96, 1.04)
+	out.pitch_scale = pitch if what == "cord_bell" else pitch * randf_range(0.96, 1.04)
 	out.volume_db = Sfx.LEVELS.get(what, 0.0) + louder
 	out.unit_size = 7
+	# A shovel or a handful of dirt can pass within centimetres of the ear.
+	out.max_db = out.volume_db + 3.0
 	out.finished.connect(out.queue_free)
 	add_child(out)
 	out.global_position = at
 	out.play()
 
 func thumps(at: Vector3, hard: float) -> void:
-	noise("headstone", at, 0.85, 2.0)
+	noise("stone_seats", at, 0.85, 2.0)
 	grave.shock = maxf(grave.shock, hard * smoothstep(16, 3, at.distance_to(grave.eye.global_position)))
 	throws_dirt(at, 22, 4.0)
 
