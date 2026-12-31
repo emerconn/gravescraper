@@ -93,7 +93,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `trials` to `trials3` | `test_trials.gd` | Every thing to try starts ([trials](trials.md)) |
 | `report`, `settings` | `test_report.gd`, `test_settings.gd` | The report a friend saves. Settings and menu pages |
 | `chaos`, `seams`, `snarl` | `test_chaos.gd` | A bot and the console do everything. `snarl`: ropes |
-| `climb`, `fight`, `join`, `down`, `stalls` | `coop` | Two climb together. Three do everything at once. A friend joins. A friend goes down. A computer stalls |
+| `climb`, `fight`, `join`, `down`, `stalls` | `coop` | Two climb together. Three at once. A friend joins. A friend goes down |
 | `kinds`, `wings`, `faces`, `chiefs` | `coop` | Special enemies, fliers, parasites and bosses, the same for both players |
 | `shows`, `walls`, `bang` | `coop` | Whatever one player does, breaks or blows up, the friend sees |
 | `storm`, `amid3`, `amid4` | `coop` | Three break everything. A friend joins amid lightning or the worm |

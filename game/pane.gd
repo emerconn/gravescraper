@@ -53,6 +53,7 @@ uniform vec3 gauges = vec3(0.0); // both needles, and whether the eyes are shut
 uniform vec2 sway = vec2(0.0);
 uniform float heading = 0.0; // which way the player looks
 uniform float wrecked = 0.0; // 0 to 1
+uniform sampler2D outside_there : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 
 const vec2 SIZE = vec2(260.0, 122.0);
 const float CELL = 0.005;
@@ -81,6 +82,10 @@ void fragment() {
 	float outside = shines(lamp, p), fire = shines(blaze, p);
 	vec3 light = lamp_color * outside + vec3(1.0, 0.72, 0.35) * fire;
 	vec4 all = vec4(0.0);
+	// Whatever is bright out there, an explosion, a glowing grate, a fire, lights up the dirt on the glass right before the bright spot (the user's pick, point 106 of issue 86).
+	vec3 there = textureLod(outside_there, SCREEN_UV, 5.0).rgb;
+	float dazzles = smoothstep(0.35, 1.8, max(there.r, max(there.g, there.b))); // not the haze of a bright room, or the whole glass would always be dusty
+	vec3 glare = to_screen(min(there, 3.0)) * dazzles;
 
 	// The glass: hardly there in the middle, and greener the more glass the player looks through. At the edge the player sees how thick the glass is.
 	float deep = smoothstep(0.16, 0.0, edge);
@@ -96,11 +101,12 @@ void fragment() {
 	float sheen = (band > 0.36 && band < 0.45 ? 1.0 : band > 0.48 && band < 0.505 ? 0.8 : 0.0) * (0.75 + 0.5 * n4);
 	over(all, vec3(0.62, 0.74, 0.74) * (0.35 + 0.4 * lit) + light * 0.8, sheen * (0.075 + 0.04 * smoothstep(0.25, 0.0, edge) + 0.12 * (outside + fire)));
 	// Dirt in the corners and along the bottom, and what a sleeve left when the glass was wiped.
-	over(all, vec3(0.32, 0.29, 0.24) * (0.3 + 0.5 * lit) + light * 0.5, was.r * (0.8 + 0.4 * n));
-	over(all, vec3(0.5, 0.56, 0.55) * (0.2 + 0.4 * lit) + light, was.b * (0.35 + outside + fire));
+	over(all, vec3(0.32, 0.29, 0.24) * (0.3 + 0.5 * lit) + light * 0.5 + glare * (0.7 + 0.6 * n), was.r * (0.8 + 0.4 * n));
+	over(all, vec3(0.5, 0.56, 0.55) * (0.2 + 0.4 * lit) + light + glare, was.b * (0.35 + outside + fire + 1.6 * dazzles));
+	over(all, glare * 1.1, step(0.93, n) * dazzles * (0.12 + 0.24 * n4)); // and fine dust everywhere, which nobody sees in the dark
 	// Scratches: the player only sees scratches when something shines on the glass.
-	float cut = was.g * (0.05 + 0.1 * lit + outside * 1.6 + fire * 1.9);
-	over(all, vec3(0.75, 0.85, 0.82) * 0.6 + light * 1.4, min(cut, 0.85));
+	float cut = was.g * (0.05 + 0.1 * lit + outside * 1.6 + fire * 1.9 + dazzles * 0.9);
+	over(all, vec3(0.75, 0.85, 0.82) * 0.6 + light * 1.4 + glare, min(cut, 0.85));
 
 	// Rain, on the outside: every drop is a small lens, dark at the top and bright below, and the drop lets the player see through.
 	if (is.a > 0.02) {
@@ -121,7 +127,7 @@ void fragment() {
 		float left = max(texture(now, UV - vec2(px.x, 0.0)).r, texture(now, UV - vec2(px.x, 0.0)).g);
 		vec3 stuff = is.r >= is.g ? mix(vec3(0.3, 0.012, 0.012), vec3(0.42, 0.0, 0.004), thick) : mix(vec3(0.2, 0.25, 0.03), vec3(0.46, 0.62, 0.1), thick);
 		float bump = (above < 0.03 ? 0.5 : 0.0) + (left < 0.03 ? 0.2 : 0.0); // the blood's upper edge catches the light
-		vec3 wet = stuff * (0.55 + 0.5 * n + bump) * (0.45 + 0.55 * lit) + stuff * light * 1.2;
+		vec3 wet = stuff * (0.55 + 0.5 * n + bump) * (0.45 + 0.55 * lit) + stuff * (light + glare * (2.2 - 1.4 * thick)) * 1.2; // light comes through where the blood is thin
 		if (thick > 0.45 && n > 0.965) {
 			wet += vec3(0.5) * (0.3 * lit + outside + fire); // a glint
 		}
