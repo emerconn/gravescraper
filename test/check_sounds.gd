@@ -2693,6 +2693,32 @@ func encounter(a, which: String) -> bool:
 				await physics_frame
 			await frames(108)
 			assert("fin_cough" in a.heard and "warhead_stop" in a.heard and not is_instance_valid(wind))
+		"horizon":
+			a.tower_seed = 25
+			var c = a.city.colossus
+			c.calls(3)
+			a.timer = INF
+			clear(a)
+			c.t = c.BLOCKS * c.PACE + 3.0
+			c.gaze = 1.0
+			for i in 640:
+				if is_instance_valid(c.hand) and c.hand.act == "feels":
+					break
+				await physics_frame
+			var hand = c.hand
+			p.position = hand.spot(12, 12, 0.1)
+			await frames(56)
+			hand.picks("hears", hand.within(hand.spot(7, 0, 0)))
+			await frames(147)
+			for n in 3:
+				hand.hurts(n, 1.0)
+				await frames(20)
+			for i in 1500:
+				if "skyline_hit" in a.heard:
+					break
+				await physics_frame
+			await frames(187)
+			assert("palm_warn" in a.heard and "skyline_hit" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

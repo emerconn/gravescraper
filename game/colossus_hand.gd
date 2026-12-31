@@ -240,7 +240,7 @@ func comes(before: float) -> void:
 	if passes(2.35, before):
 		arena.only_here(func() -> void: breaks_edge(true))
 		thud(spot(1, 0, 0), 1.0)
-		arena.play("handhold", spot(1, 0, 1), 0.62, 5)
+		arena.play("giant_rim", spot(1, 0, 1))
 	if t > TIMES.comes and leads():
 		picks("feels", wanders())
 
@@ -305,8 +305,8 @@ func feels() -> void:
 	aims(goal + Vector3.UP * (DEEP.low + 0.25 * absf(sin(clock * 5.2))), 0.12, 0.42, 5.0, clampf(-aside_of(goal) * 0.03, -0.3, 0.3))
 	if int(clock * 3.3) != int((clock - 1.0 / 60) * 3.3):
 		var tip: Vector3 = joints[4 + 3 * (int(clock * 3.3) % 4)].global_position
-		arena.play("finger_drag", tip, randf_range(0.55, 0.7), -2)
-		arena.play("palm_stone", tip, randf_range(1.1, 1.35), -12)
+		arena.play("giant_drag", tip, randf_range(0.86, 1.17))
+		arena.play("stone_finger", tip, 0.78 + (int(clock * 3.3) % 4) * 0.13)
 		arena.player.rattle(0.12)
 	if t > TIMES.feels and leads():
 		if age > STAYS or arena.next:
@@ -329,7 +329,7 @@ func hears(before: float) -> void:
 	else: # down, and shut
 		aims(goal + Vector3.UP * 1.9, 0.1, 0.9, 520)
 	if passes(0.2, before):
-		arena.play("arm_wind", at, 0.6, 2)
+		arena.play("palm_warn", at)
 	if t > TIMES.hears + 0.2:
 		grips()
 
@@ -341,7 +341,7 @@ func takes_in(e: Node3D) -> bool:
 # The hand shuts. Every machine looks after the enemies and the player of that machine.
 func grips() -> void:
 	thud(goal, 1.4)
-	arena.play("palm_stone", goal, 0.62, 5)
+	arena.play("stone_clap", goal)
 	begin("takes")
 	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies"):
 		if arena.is_ours(e) and takes_in(e) and ((e.position - goal) * Vector3(1, 0, 1)).length() < GRIP:
@@ -361,7 +361,7 @@ func grips() -> void:
 		has_you = true
 		had = taken()
 		me.shake = 1.6
-		arena.play("jaw", null, 0.6)
+		arena.play("fist_bone")
 		tells("holds", goal)
 
 static func scattered(much: float) -> Vector3:
@@ -388,7 +388,7 @@ func takes(before: float) -> void:
 	if passes(0.8, before): # the blood comes out between the fingers
 		for n in 4:
 			arena.gush.pour(joints[3 + n * 3].global_position, Vector3.DOWN + scattered(0.3), 1.6, "jet", Vector3.ZERO)
-		arena.play("meat", at, 0.6, 3)
+		arena.play("fist_mash", at)
 	if t > TIMES.takes and leads():
 		picks("feels", wanders())
 
@@ -408,7 +408,7 @@ func holds(before: float) -> void:
 	if int(t / SQUEEZE.every) != int(before / SQUEEZE.every) and t < TIMES.holds:
 		me.hurt(SQUEEZE.hurts, at)
 		me.rattle(1.0)
-		arena.play("bent_girder", at, 1.3, -6)
+		arena.play("fist_hide", at, randf_range(0.92, 1.14))
 	if taken() - had > FREE or me.down or arena.over or t > TIMES.holds:
 		let_go()
 		me.velocity = -site.out * 8 + Vector3.UP * 3
@@ -447,7 +447,7 @@ func leaves(before: float) -> void:
 	else:
 		aims(spot(-16, 0, -22), 0.9, 0.5, 9)
 	if passes(0.4, before) or passes(1.2, before):
-		arena.play("finger_drag", at, 0.5, 4)
+		arena.play("giant_drag", at, 0.62, 5)
 		arena.player.rattle(0.5)
 	if t > TIMES.leaves:
 		giant.hand_is_gone(beaten_off)
@@ -475,7 +475,7 @@ func shows_shade() -> void:
 	shade.scale = Vector3(2, 1, 2)
 	arena.game.add_child(shade)
 	shade.create_tween().tween_property(shade, "scale", Vector3(GRIP * 1.7, 1, GRIP * 1.7), TIMES.hears)
-	arena.play("shade", goal + Vector3.UP * 5, 0.8)
+	arena.play("palm_inhale", goal + Vector3.UP * 5)
 
 # Nobody stands where the hand lies.
 func sweeps_aside() -> void:
@@ -526,7 +526,7 @@ func hurts(n: int, share: float) -> void:
 func shot(what: Object, where: Vector3, damage: float, dir: Vector3) -> void:
 	var i := piece_of(what)
 	arena.spray(where, -dir + Vector3.UP * 0.3, clampf(0.7 + damage / 160.0, 0.7, 2.4))
-	arena.play("meat", where, randf_range(0.75, 0.9), -4)
+	arena.play("fist_mash", where, randf_range(1.18, 1.41), -6)
 	arena.hud.hit_marker(i > 1)
 	if i >= 0:
 		feels_hit(i, where, damage)
@@ -563,7 +563,7 @@ func loses(n: int) -> void:
 			arena.spray(m.global_position, Vector3.UP + scattered(0.6), 3.0)
 	var stump := Arena.mesh_box(Vector3(1.9, 1.9, 0.3), Arena.matte(Color("5a0c0a")), Vector3(0, 0, -PARTS.root[0].z * LONG[n] + 0.1))
 	joints[2 + n * 3].add_child(stump)
-	arena.play("rip", joints[2 + n * 3].global_position, 0.6, 5)
+	arena.play("finger_rip", joints[2 + n * 3].global_position)
 	if not arena.quiet:
 		arena.earn(150, true)
 	beaten_off = off.count(true) >= ENOUGH

@@ -54,3 +54,5 @@ A dead giant as tall as a skyscraper, with a cemetery on the back, comes nearer 
 ## What the giant costs
 
 Measured on 2026-12-31 on an empty open floor at 1728x1080x2: 403 frames a second without the giant, 386 with the giant beside the tower, 346 to 358 with the hand on the floor, 378 with the dead giant outside. Nothing is compiled on the way (`sample` in `warmup.gd`).
+
+`horizon` records the hand and the fall. The three distances have separate steps. The tower at the knees follows the same speed of sound as the feet. The wind starts at the howl and the skyline hit waits for the delayed blow.

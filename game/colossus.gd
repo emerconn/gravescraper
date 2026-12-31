@@ -455,6 +455,8 @@ func crush(u: float, delta: float, silent := false) -> void:
 		if o.since > 3.0 or u < o.at - 0.4:
 			continue
 		if o.since < 0 and not silent:
+			var across: Vector3 = o.tower.at - arena.player.position
+			arena.player.soon(across.length() / SOUND, arena.play.bind("tower_knees", arena.player.camera.global_position + across.normalized() * 12, randf_range(0.89, 1.04), -13 if visit == 0 else -3))
 			for k in 5:
 				lump(Vector3(o.tower.at.x, lerpf(city.STREET + 10, minf(o.top, city.STREET + 120), k / 4.0), o.tower.at.z) + scattered(9), randf_range(12, 24), scattered(14) + Vector3.UP * randf_range(-4, 12))
 		o.since = maxf(o.since, 0.0) + delta
@@ -573,7 +575,7 @@ func elbow() -> Vector3:
 func howls(much: float) -> void:
 	howl = 1.6
 	var at: Vector3 = joints.head.global_position
-	arena.play("abyss", arena.player.camera.global_position + (at - arena.player.camera.global_position).normalized() * 12, 0.44, 4 * much)
+	arena.play("horizon_howl", arena.player.camera.global_position + (at - arena.player.camera.global_position).normalized() * 12, 1.0, much * 4)
 	arena.player.rattle(much)
 
 func hand_is_gone(beaten: bool) -> void:
@@ -603,6 +605,7 @@ func topples(delta: float) -> void:
 	shines(maxf((1 - smoothstep(hit + 1, hit + 5, falls)) * (0.3 + 0.7 * float(sin(falls * 31) * sin(falls * 17) > -0.3)), 0.001))
 	if before < 0.1 and falls >= 0.1:
 		howls(1.0)
+		arena.play("skyline_wind", arena.player.camera.global_position + SIDE * 10)
 	if before < hit and falls >= hit:
 		var there: Vector3 = joints.chest.global_position
 		blows.append([falls + there.distance_to(arena.player.position) / SOUND, 1.4, there])
@@ -632,9 +635,14 @@ func shakes(much: float, from: Vector3) -> void:
 	var me: CharacterBody3D = arena.player
 	var way := ((from - me.position) * Vector3(1, 0, 1)).normalized()
 	var near: Vector3 = me.camera.global_position + way * 9 + Vector3.DOWN * 3
-	arena.play("below", near, lerpf(0.52, 0.66, minf(much, 1)), lerpf(-15, 4, minf(much, 1)))
-	if much > 0.35:
-		arena.play("fault", near, 0.5, lerpf(-18, 0, minf(much, 1)))
+	if falls > 0:
+		arena.play("skyline_hit", near)
+	elif visit == 0:
+		arena.play("distant_foot", near, randf_range(0.89, 1.1))
+	elif visit == 1:
+		arena.play("city_foot", near, randf_range(0.93, 1.08))
+	else:
+		arena.play("tower_foot", near, randf_range(0.91, 1.07))
 	me.rattle(0.12 + 0.9 * much * much)
 	me.neck.speed += Vector3(-0.9, randf_range(-0.3, 0.3), 0) * much * much * arena.hud.movement.value
 	quake = maxf(quake, much)
@@ -648,7 +656,7 @@ func shakes(much: float, from: Vector3) -> void:
 		if not g.freeze:
 			g.apply_central_impulse(Vector3(randfn(0, 0.3), randf_range(0.8, 2.0), randfn(0, 0.3)) * g.mass)
 	if arena.shell:
-		arena.play("facade_glass", near + way * 3, randf_range(1.1, 1.3), lerpf(-20, -8, minf(much, 1)))
+		arena.play("pane_shiver", near + way * 3, randf_range(0.91, 1.14), lerpf(-9, 1, minf(much, 1)))
 	arena.only_here(sheds.bind(much))
 
 # The panes shiver, and the water in the puddles (quake in paint.gd).
@@ -686,7 +694,7 @@ func stares(rest: float, before: float) -> void:
 		arena.rush.looks = 5.0
 		arena.rush.listen_to(at, 3.5)
 	if passes.call(5.2):
-		arena.play("abyss", arena.player.camera.global_position + (at - arena.player.camera.global_position).normalized() * 14, 0.5, 2 if visit == 2 else -9)
+		arena.play("tower_exhale", arena.player.camera.global_position + (at - arena.player.camera.global_position).normalized() * 14, 1.0, 2 if visit == 2 else -9)
 		if visit == 2:
 			arena.player.rattle(1.1)
 			for k in 12: # the breath of the giant
