@@ -28,7 +28,7 @@ The suites are `throws` (`test_loose.gd`) and, with a friend, `loose` (`test_coo
 ## On the floor
 
 - **The mason lays the things out** (`lays`, called at the end of `dress` in `mason.gd`), with dice from the tower's seed, so the number of a thing is the same for every friend. Never on the stairs or in the lane before the stands (`kept_clear`), mostly beside walls and crates.
-- **Frozen until touched** (`wakes`). From then on a thing is in the group `gibs`, and every blast, wind and brute throws the thing about like a loose limb.
+- **Frozen until touched** (`wakes`). From then on a thing is in the group `gibs`, and every blast, wind and brute throws the thing about like a loose limb. The thing also moves from the floor's node to `arena.game`: all loops over loose limbs compare `position` with places in the world, and on the floor's node no blast reached a thing from floor 2 on.
 - **`looks_at_one`** asks one thing in each step whether the floor is still there, and whether an enemy walks into the thing.
 - **Heads of the dead** (`is_head`) are found among the gibs, also while a head waits to crawl off ([strays](strays.md)).
 

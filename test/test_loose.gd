@@ -711,6 +711,13 @@ func handed_on() -> void:
 	a.loose.hear(["throw", 1, "nothing"])
 	a.loose.hear([5])
 	check(places(a).size() == now.size(), "and nonsense does nothing")
+	# A thing that lies loose counts in the world like every loose limb, on a floor high up too
+	var rang: RigidBody3D = a.loose.things[4711]
+	check(rang.position.distance_to(rang.global_position) < 0.01 and rang.position.y > a.level.position.y, "a loose thing stands in the world where the thing is seen")
+	var at: Vector3 = rang.global_position
+	a.go_to_floor(6)
+	await frames(300)
+	check(not is_instance_valid(rang), "and goes with the floor")
 	a.free()
 
 func places(a) -> Dictionary:

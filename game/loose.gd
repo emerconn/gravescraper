@@ -183,6 +183,10 @@ func lays(root: Node3D, plan: Dictionary, wall: String, number: int, taken: Dict
 
 # The player is on another floor.
 func moves_in() -> void:
+	for b: Variant in things.values(): # what was thrown about on the old floor goes with that floor
+		if is_instance_valid(b) and b.get_parent() == arena.game:
+			var goes_soon: Tween = b.create_tween()
+			goes_soon.tween_callback(b.queue_free).set_delay(4.0)
 	things.clear()
 	flights.clear()
 	leaks.clear()
@@ -273,6 +277,7 @@ func wakes(b: RigidBody3D) -> void:
 	if not b.freeze:
 		b.sleeping = false
 		return
+	b.reparent(arena.game) # where all loose things are: every blast and every stamp compares `position` with a place in the world, and on the floor's own node the place was a storey off for each floor
 	b.freeze = false
 	b.set_meta("worth", true) # no loose limb pushes the thing out (gib_body in arena.gd)
 	b.add_to_group("gibs") # what every blast, wind and boot of a brute throws about
@@ -283,7 +288,7 @@ func wakes(b: RigidBody3D) -> void:
 func throws(number: int, kind: String, code: int, from: Transform3D, speed: Vector3, spin: Vector3, mine: bool) -> RigidBody3D:
 	var b := made(kind, code)
 	b.set_meta("number", number)
-	arena.level.add_child(b)
+	arena.game.add_child(b)
 	b.global_transform = from.orthonormalized()
 	b.reset_physics_interpolation()
 	b.freeze = true # `wakes` does the rest
