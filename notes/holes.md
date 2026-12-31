@@ -21,6 +21,7 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 
 ## The rules here
 
+- **A hedge has half the health of other walls** (`soft`; the user, 2026-12-31: leaves are no wood, stone or steel): a bullet takes twice as many blocks, and a hole from anything else is that much bigger.
 - **Smaller holes never change a path**, so no enemy gets stuck: enemies walk by the map, but see and strike through holes. The map only changes when a whole cell falls.
 - **Never use `TIME` in the two shaders for holes**, and draw as little as possible with a shader that writes `DEPTH`. The reasons are in [light](light.md) (`TIME`) and [speed](speed.md) (`DEPTH`). `with_holes` (`paint.gd`) replaces every `TIME` with `now`, which only moves while something burns.
 - **After a change to the blocks call `shows_soon`**, and `shows` for a cell that falls: the pictures go to the graphics chip once per step, and lamps draw shadows again only when something has moved.

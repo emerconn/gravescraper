@@ -177,6 +177,7 @@ func hits(at: Vector3, big: float, way := Vector3.ZERO) -> int:
 	if not is_instance_valid(arena.level) or waits(hits.bind(at, big, way)):
 		return 0
 	var here: Vector3 = at - Vector3.UP * arena.level.global_position.y
+	big *= pow(soft(cell_at(here + way.normalized() * 0.3)), 1 / 3.0)
 	var low := cell_at(here - Vector3(big, 0, big))
 	var high := cell_at(here + Vector3(big, 0, big))
 	var out := 0
@@ -194,6 +195,10 @@ func hits(at: Vector3, big: float, way := Vector3.ZERO) -> int:
 	if out:
 		shows_soon()
 	return out
+
+# How much more of the wall every hit takes: leaves are no stone, and a hedge has half the health of other walls (the user).
+func soft(cell: Vector2i) -> float:
+	return 2.0 if kind(cell) == "#" and Arena.Floors.theme(arena.tower_seed, arena.wave).wall == "hedge" else 1.0
 
 # A bullet takes the blocks nearest to the place that the bullet hit, so many and no more. A bullet that meets a lump without a front half still finds a block that way.
 func picks(at: Vector3, most: int, way := Vector3.ZERO) -> int:
@@ -967,7 +972,7 @@ func bullet(at: Vector3, much: float, way: Vector3) -> void:
 	var cell := cell_at(here)
 	if not kind(cell) or is_frame(cell) and air(cell)[number_of(cell, here)]: # the leaf of the door, or the parapet
 		return
-	owed += much
+	owed += much * soft(cell)
 	var most := int(owed)
 	owed -= most
 	var out := picks(at, most, way) if most else 0
