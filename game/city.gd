@@ -87,6 +87,7 @@ const TOWERS := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
 render_mode unshaded;
+uniform float streetlight = 1.0; // how much of the glow over the streets the player sees: all of the glow from the tower, next to nothing from among the graves (`goes_down`)
 uniform vec3 moon = vec3(0.3, 0.6, 0.7);
 uniform float stares = 0.0; // the windows go out until only pairs of eyes are left
 varying vec3 at;
@@ -250,8 +251,8 @@ void fragment() {
 		float lick = noise(vec2(q.x * 0.55, q.y * 0.32 - TIME * 3.2)) + 0.35 * hash(q + floor(TIME * 8.0));
 		color = lick > 0.95 ? vec3(3.0, 1.9, 0.6) : lick > 0.6 ? vec3(2.3, 0.85, 0.1) : lick > 0.35 ? vec3(1.1, 0.26, 0.03) : vec3(0.12, 0.03, 0.02);
 	}
-	color *= mix(0.25, 1.0, smoothstep(street - 5.0, street + 130.0, there.y));
-	color += vec3(0.55, 0.26, 0.08) * exp(-(there.y - street) / 20.0) * 0.8 * power_on; // the glow of the streets
+	color *= mix(0.25, 1.0, smoothstep(street - 5.0, street + 130.0, there.y)) * mix(0.6, 1.0, streetlight);
+	color += vec3(0.55, 0.26, 0.08) * exp(-(there.y - street) / 20.0) * 0.8 * power_on * streetlight; // the glow of the streets
 	color = mix(color, vec3(0.2, 0.09, 0.05) + blaze(normalize(vec3(to_us.x, 0.0, to_us.y))) * 0.25, dust * passed(at.xz) * exp(-(at.y - street) / 42.0));
 	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = there - eye;
 	ALBEDO = through_air(color, eye, normalize(to), length(to));
@@ -731,6 +732,11 @@ func gust() -> Vector3:
 # Whether you look at all this from your grave, where the light is always the same and your eyes are always clear.
 func is_below() -> bool:
 	return arena.hud and arena.hud.grave and arena.hud.grave.is_in()
+
+# From the tower the streets glow far down there. A player who stands down there sees no glow on the walls, only dim windows (yew.gd). much: how far the player is there, 0-1.
+func goes_down(much: float) -> void:
+	for ink: ShaderMaterial in [towers.material_override, shaft.material_override]:
+		ink.set_shader_parameter("streetlight", 1 - 0.96 * much)
 
 func apply() -> void:
 	var below := is_below()

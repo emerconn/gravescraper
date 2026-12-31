@@ -234,7 +234,7 @@ func hides_words(at: Transform3D, size: Vector3, room := 0.0) -> bool:
 func plant() -> void:
 	var rng := Arena.seeded(21)
 	var d: RefCounted = arena.Dressing.new({}, 6)
-	for at: Vector3 in [Vector3(-7.5, DEEP, -9), Vector3(9.5, DEEP, -12), Vector3(-15, DEEP, -17), Vector3(6.5, DEEP, 4)]:
+	for at: Vector3 in [Vector3(-7.5, DEEP, -9), Vector3(9.5, DEEP, -12), Vector3(-15, DEEP, -17), Vector3(13.5, DEEP, 1)]:
 		limb(d, rng, at, Vector3(rng.randf_range(-0.15, 0.15), 1, rng.randf_range(-0.1, 0.1)), rng.randf_range(1.5, 2.1), 0.34, 5)
 	Arena.batch(around, d.boxes)
 

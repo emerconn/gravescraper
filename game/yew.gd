@@ -1,7 +1,7 @@
 extends Node3D
 # The dead tree behind the player's grave: the player climbs out, turns round and stands before the tree. On the branches hangs what the player can nail there
 # with coffin nails (nails.gd): one branch for each build, one for guns, coffins, sodas and ways up, and the kits stand at the foot. Around the tree stands a
-# gravestone for each climb. What the player owns has a colour and a flame, everything else is a black shape with the price in nails.
+# gravestone for each climb. What the player owns has a colour and a flame, everything else hangs there pale in the moonlight with the price in nails.
 # grave.gd opens the place (the tab THE DEAD TREE) and asks `step` in every frame. The tree is only built and drawn while the player is here.
 
 const Arena := preload("res://game/arena.gd")
@@ -12,15 +12,17 @@ const Soda := preload("res://game/soda.gd")
 const Guns := preload("res://game/guns.gd")
 const Epitaph := preload("res://game/epitaph.gd")
 const TAB := "THE DEAD TREE"
-const STANDS := Vector3(0, 0, 15.5) # where the tree is, from the middle of the grave
+const STANDS := Vector3(0, 0, 6.4) # where the tree is, from the middle of the grave: behind the player's head. The player looks back at the tree from the far side, so the tower, the sky and the moon stand behind the tree
 const AWAY := 7.7 # metres from the tree to the player,
 const TALL := 1.65 # and how high the player's eyes are
 const SEES := 60.0 # degrees from top to bottom
-const WALKS := 2.0 # seconds from the grave to the tree
+const WALKS := 2.6 # seconds from the grave to the tree
 const LOOKS_AT := 3.3 # metres over the ground
 const NEAR := 0.62 # metres from the thing the mouse is on
 const HITS := 0.14 # seconds from nail to nail
 const WORDS := 330.0 # how wide the words on the display may be
+# [where, colour, reach, how bright]: the moon behind the crown draws a cold edge around the wood and whatever hangs there, a little light comes from the front, and the lantern stands by the nails.
+const LIGHTS := [[Vector3(-4.0, 6.6, -1.6), "9cc4ff", 8.0, 7.0], [Vector3(4.2, 6.6, -1.6), "9cc4ff", 8.0, 7.0], [Vector3(-3.6, 2.9, -1.6), "8fb8ff", 5.5, 4.5], [Vector3(4.4, 3.0, -1.6), "8fb8ff", 5.5, 4.5], [Vector3(-3.6, 4.4, 4.4), "8fb0f0", 8.0, 1.8], [Vector3(3.8, 4.4, 4.4), "8fb0f0", 8.0, 1.8], [Vector3(1.32, 0.62, 2.25), "ff9a40", 2.6, 1.6]]
 const CHOPS := 3 # blows with the axe until the tree is bare
 # Where everything hangs, as the player sees the tree: metres to the right of the trunk, and over the ground.
 const HANGS := {
@@ -48,7 +50,7 @@ var hud: CanvasLayer
 var wants := false # whether the player wants to be here
 var up := 0.0 # 0 in the grave, 1 before the tree
 var clock := 0.0
-var things := {} # id: {on: what swings, own: in colour, dark: the black shape, tag: the price, swing, speed, warm, at}
+var things := {} # id: {on: what swings, own: in colour, dark: the shape in moonlight, tag: the price, swing, speed, warm, at}
 var stones: Array[Dictionary] = [] # {on, of: the climb, at, rises}
 var over := "" # what the mouse is on: an id, "axe", "stone 3", or nothing
 var lamp: OmniLight3D # goes to what the mouse is on
@@ -106,7 +108,6 @@ func _exit_tree() -> void:
 
 func builds() -> void:
 	position = STANDS + Vector3.UP * grave.DEEP
-	rotation.y = PI # the player comes from the grave
 	var rng := Arena.seeded(77)
 	var d := Dressing.new({}, 77)
 	d.stuff = "worn"
@@ -125,13 +126,13 @@ func builds() -> void:
 	stands_there()
 	lamp = OmniLight3D.new()
 	lamp.omni_range = 3.4
-	lamp.light_color = Color("ffc27a")
+	lamp.light_color = Color("dfe8ff")
 	lamp.add_to_group("bare")
 	add_child(lamp)
-	for at: Vector3 in [Vector3(-3.2, 1.7, 2.6), Vector3(2.4, 2.2, 3.0), Vector3(0, 5.2, 3.2)]: # as if the moon came through the clouds: the wood has to be seen
-		var pale := Arena.lamp_of(Color("9ab4dc"), 6.5, 0.9, at)
-		pale.add_to_group("bare")
-		add_child(pale)
+	for of: Array in LIGHTS:
+		var light := Arena.lamp_of(Color(of[1]), of[2], of[3], of[0])
+		light.add_to_group("bare")
+		add_child(light)
 	bits = MultiMeshInstance3D.new()
 	bits.multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE), 90, "colors", 0)
 	bits.material_override = Arena.coat
@@ -182,7 +183,7 @@ func plank(at: Vector3, text: String, color: Color) -> void:
 		add_child(Arena.mesh_box(Vector3(0.03, 0.03, 0.02), Arena.matte(Color("8a8f92")), at + Vector3(x, 0.07, 0.03)))
 	add_child(Arena.mesh_box(Vector3(0.08, 0.3 if text != "KITS" else 1.0, 0.34 if text != "KITS" else 0.06), Arena.matte(Color("241b14")), at - Vector3(0, 0.0 if text != "KITS" else 0.5, 0.19 if text != "KITS" else 0.05))) # what holds the plank
 
-# One thing on the tree, twice: in colour with a flame, and as a black shape with a price.
+# One thing on the tree, twice: in colour with a flame, and grey with a price.
 func hangs(id: String) -> void:
 	var of: Dictionary = Nails.ALL[id]
 	var color := Color(Nails.BRANCHES[of.on].color)
@@ -198,7 +199,7 @@ func hangs(id: String) -> void:
 	on.add_child(own)
 	var dark := own.duplicate()
 	for part: GeometryInstance3D in dark.find_children("*", "GeometryInstance3D", true, false):
-		part.material_override = Arena.matte(Color("0f0c0a"))
+		part.material_override = Arena.matte(Color("5b6578"))
 	on.add_child(dark)
 	if free: # a little flame where the cord ends
 		own.add_child(Arena.mesh_box(Vector3(0.05, 0.09, 0.05), Arena.glow(Color("ffb050"), 4.0), Vector3(0, 0.32, 0.04)))
@@ -218,7 +219,7 @@ func hangs(id: String) -> void:
 	var tag := Node3D.new()
 	tag.position = own.position + Vector3(0.33 if of.on != "kits" else 0.2, -0.24 if of.on != "kits" else 0.16, 0.26)
 	tag.rotation.z = -0.12
-	tag.add_child(Arena.mesh_box(Vector3(0.21, 0.22, 0.015), Arena.matte(Color("cdbf98"))))
+	tag.add_child(Arena.mesh_box(Vector3(0.21, 0.22, 0.015), Arena.glow(Color("cdbf98"), 0.35)))
 	var price: Label3D = grave.written(str(of.price), 0.15, grave.INK, Letters.heavy)
 	price.position = Vector3(0, 0, 0.012)
 	tag.add_child(price)
@@ -268,8 +269,8 @@ func coffin_things(root: Node3D, id: String) -> void:
 
 # A crow on the branch. The crows of what the player owns have bright eyes.
 func crow(root: Node3D, color: Color) -> void:
-	boxes(root, [[Vector3(0, 0.02, 0), Vector3(0.2, 0.3, 0.2), "2a2c34", 0.12], [Vector3(0.1, -0.05, 0.02), Vector3(0.08, 0.3, 0.18), "1f2128", 0.3], [Vector3(-0.03, 0.22, 0.03), Vector3(0.17, 0.16, 0.17), "2a2c34"], [Vector3(-0.15, 0.2, 0.05), Vector3(0.12, 0.05, 0.05), "8a7a58"],
-		[Vector3(0.14, -0.2, -0.02), Vector3(0.1, 0.2, 0.12), "1f2128", 0.35], [Vector3(-0.03, -0.17, 0.05), Vector3(0.03, 0.12, 0.03), "8a7a58"], [Vector3(0.05, -0.17, 0.05), Vector3(0.03, 0.12, 0.03), "8a7a58"]])
+	boxes(root, [[Vector3(0, 0.02, 0), Vector3(0.2, 0.3, 0.2), "4a5064", 0.12], [Vector3(0.1, -0.05, 0.02), Vector3(0.08, 0.3, 0.18), "383d4e", 0.3], [Vector3(-0.03, 0.22, 0.03), Vector3(0.17, 0.16, 0.17), "4a5064"], [Vector3(-0.15, 0.2, 0.05), Vector3(0.12, 0.05, 0.05), "8a7a58"],
+		[Vector3(0.14, -0.2, -0.02), Vector3(0.1, 0.2, 0.12), "383d4e", 0.35], [Vector3(-0.03, -0.17, 0.05), Vector3(0.03, 0.12, 0.03), "8a7a58"], [Vector3(0.05, -0.17, 0.05), Vector3(0.03, 0.12, 0.03), "8a7a58"]])
 	root.add_child(Arena.mesh_box(Vector3(0.05, 0.05, 0.03), Arena.glow(color, 3.5), Vector3(-0.05, 0.24, 0.12)))
 
 # A child's coffin with the kit's things: open for the kit the player takes along.
@@ -290,7 +291,10 @@ func stands_there() -> void:
 		d.add(Vector3(0.018, 0.2, 0.018), Vector3(TIN.x + cos(a) * 0.012 * k, 0.32, 1.9 + sin(a) * 0.012 * k), d.paint("a4aaae"), Vector3(sin(a) * 0.35, 0, cos(a) * 0.35))
 	d.add(Vector3(0.6, 0.42, 0.6), Vector3(AXE.x + 0.05, 0.2, 1.5), d.paint("3a2a1c"), Vector3(0, 0.3, 0))
 	d.add(Vector3(0.52, 0.03, 0.52), Vector3(AXE.x + 0.05, 0.42, 1.5), d.paint("8a6a44"), Vector3(0, 0.3, 0))
+	for part: Array in [[Vector3(0.2, 0.05, 0.2), Vector3(0, 0.03, 0)], [Vector3(0.2, 0.04, 0.2), Vector3(0, 0.3, 0)], [Vector3(0.1, 0.07, 0.1), Vector3(0, 0.355, 0)], [Vector3(0.02, 0.24, 0.02), Vector3(-0.085, 0.165, -0.085)], [Vector3(0.02, 0.24, 0.02), Vector3(0.085, 0.165, -0.085)], [Vector3(0.02, 0.24, 0.02), Vector3(-0.085, 0.165, 0.085)], [Vector3(0.02, 0.24, 0.02), Vector3(0.085, 0.165, 0.085)]]:
+		d.add(part[0], Vector3(1.34, 0, 2.2) + part[1], d.paint("2b2620"))
 	Arena.batch(self, d.boxes)
+	add_child(Arena.mesh_box(Vector3(0.08, 0.13, 0.08), Arena.glow(Color("ffb050"), 4.0), Vector3(1.34, 0.13, 2.2)))
 	axe = Node3D.new()
 	axe.position = Vector3(AXE.x, 0.44, 1.5)
 	boxes(axe, [[Vector3(0, 0.06, 0), Vector3(0.24, 0.16, 0.05), "9aa2a8"], [Vector3(-0.13, 0.06, 0), Vector3(0.05, 0.2, 0.03), "d3d8d8"], [Vector3(0.3, 0.26, 0), Vector3(0.05, 0.7, 0.05), "7a5230", 0.95]])
@@ -341,6 +345,7 @@ func step(delta: float) -> void:
 	up = float(wants) if grave.still() else move_toward(up, float(wants), delta / WALKS)
 	if up <= 0:
 		over = ""
+		arena.city.goes_down(0.0)
 		hide()
 		if words.get_parent():
 			words.get_parent().remove_child(words)
@@ -349,6 +354,9 @@ func step(delta: float) -> void:
 	if int(was * 6) != int(up * 6) and up > 0.3 and up < 0.98:
 		grave.noise("soil", randf_range(1.1, 1.3), -14)
 	looks()
+	arena.city.goes_down(up)
+	for l: Dictionary in grave.letters: # the name of the game goes up into the dark on the ropes, or the letters would hang in the crown
+		l.node.get_parent().position = l.home + Vector3.UP * 16 * smoothstep(0.0, 0.45, up)
 	points()
 	hammer(delta)
 	for id: String in things:
@@ -362,7 +370,7 @@ func step(delta: float) -> void:
 	axe.rotation.z = lerpf(axe.rotation.z, -0.35 * float(over == "axe"), 1 - exp(-delta * 9))
 	var spot: Vector3 = things[over].at if over in things else stones[int(over)].at if over.is_valid_int() else Vector3(0, 2.6, 0.6)
 	lamp.position = lamp.position.lerp(spot + Vector3(0, 0.35, 0.95), 1 - exp(-delta * 10))
-	lamp.light_energy = lerpf(lamp.light_energy, (2.4 if over else 0.7) + 0.12 * sin(clock * 13), 0.2)
+	lamp.light_energy = lerpf(lamp.light_energy, 1.8 * float(over != ""), 0.2)
 	grave.lamp.light_energy *= 1 - up
 	if up > 0.9:
 		counts(delta)
@@ -373,11 +381,12 @@ func step(delta: float) -> void:
 func looks() -> void:
 	var eye: Camera3D = grave.eye
 	var s := smoothstep(0, 1, up)
-	var stood := Vector3(0, grave.DEEP + TALL, STANDS.z - AWAY)
-	var at := Vector3(0, grave.DEEP + TALL + 0.05, 1.2).lerp(stood, smoothstep(0.28, 1.0, up))
+	var u := smoothstep(0.12, 1.0, up)
+	var high: float = grave.DEEP + TALL
+	var at := Vector3(0, high, 1.2).bezier_interpolate(Vector3(-9.0, high, 1.5), Vector3(-10.0, high, STANDS.z + AWAY), Vector3(0, high, STANDS.z + AWAY), u) # around the tree, past the outer branches
 	at.y += sin(up * TAU * 3) * 0.035 * smoothstep(0.3, 0.5, up) * smoothstep(1.0, 0.85, up) * hud.movement.value
 	var pitch: float = lerpf(grave.UP, atan2(LOOKS_AT - TALL, AWAY), smoothstep(0.1, 0.75, up)) - grave.look.y * 0.035
-	var yaw: float = PI * smoothstep(0.1, 0.68, up) - grave.look.x * 0.045
+	var yaw: float = -1.75 * smoothstep(0.08, 0.5, up) * (1 - smoothstep(0.5, 1.0, up)) - grave.look.x * 0.045 # with the eyes on the tree
 	var shock: float = grave.shock * hud.Settings.now.shaking
 	var there := Transform3D(Basis.from_euler(Vector3(pitch + shock * sin(clock * 60) * 0.02, yaw, shock * sin(clock * 47) * 0.02)), at)
 	eye.transform = eye.transform.interpolate_with(there, smoothstep(0, 0.3, up))
