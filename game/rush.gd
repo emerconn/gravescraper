@@ -87,7 +87,8 @@ var breath := 1.0 # how long the breath is,
 var began := 0.0 # and when the breath began
 var spots: Array = [] # what stirs then: [how, where, which way is out]
 var halves := {} # [look, side, half]: a fist or a forearm out of the model of a hand
-var hands: Array[Dictionary] = [] # and gets hold of an edge, or comes out of the earth (reach_up)
+var hands: Array[Dictionary] = [] # and comes out of the earth, or slaps against a window (reach_up)
+var climbers := [] # enemies who hang at an edge and wait for the tide (sends_up)
 var dark := false # a side of the floor has no lamps
 var dusk := 0.0 # how dark the floor is, 0-1: a cloud before the moon
 var hush := 0.0 # how still
@@ -283,6 +284,7 @@ func lead(delta: float) -> void:
 		"breath":
 			prove()
 			keep_up()
+			hold_on()
 			if t >= breath and feint:
 				feint = false
 				feints += 1
@@ -295,6 +297,9 @@ func lead(delta: float) -> void:
 				comes()
 		"feint":
 			keep_up()
+			hold_on()
+			if climbers and int(t * 5) != int((t - delta) * 5): # and one after the other slips off
+				slips(climbers.pop_back())
 			if t >= lasts: # and now all at once
 				comes(true)
 		"tide":
@@ -387,6 +392,7 @@ func breathe_in(many: int, secs := BREATH, anywhere := false) -> void:
 		secs = BREATH
 	if flavour == "horde":
 		return
+	climbers.clear()
 	ways = choose(all, side, many if not other_side else ceili(many / 2.0))
 	if other_side:
 		ways.append_array(choose(all, other_side, many / 2).filter(func(w: Dictionary) -> bool: return w not in ways))
@@ -394,7 +400,7 @@ func breathe_in(many: int, secs := BREATH, anywhere := false) -> void:
 	unproven = ways.duplicate()
 	used = 0
 	looked = clock
-	var stirs := (ways + all.filter(func(w: Dictionary) -> bool: return w not in ways and is_ahead(w.at, SIDE) and w.how in ["edge", "window", "grave"] and ways.all(func(o: Dictionary) -> bool: return o.at.distance_to(w.at) > APART)).slice(0, maxi(9 - ways.size(), 0))).slice(0, 14).map(stirs_at) # more hands than will come
+	var stirs := (ways + all.filter(func(w: Dictionary) -> bool: return w not in ways and is_ahead(w.at, SIDE) and w.how in ["window", "grave"] and ways.all(func(o: Dictionary) -> bool: return o.at.distance_to(w.at) > APART)).slice(0, maxi(9 - ways.size(), 0))).slice(0, 14).map(stirs_at) # more hands than will come
 	if arena.coop:
 		arena.coop.net.tell("breath", [arena.wave, from, side, other_side, secs, flavour, stirs])
 	inhale(from, side, other_side, secs, flavour, stirs)
@@ -463,7 +469,11 @@ func comes(suddenly := false) -> void:
 	t = 0.0
 	quiet_for = 0.0
 	tide += 1
-	crowd = left_in
+	crowd = left_in + climbers.size()
+	for e: Variant in climbers:
+		if is_instance_valid(e):
+			e.peeks = randf() * 0.8
+	climbers.clear()
 	arena.timer = 0.0
 	if swell: # nobody else was going to come
 		arena.to_spawn = swell
@@ -566,9 +576,13 @@ func gather(reach := FAR) -> Array[Dictionary]:
 		var far := nearest(here, all)
 		if far > NEAR and far < reach:
 			for way in Floors.WAYS:
-				if arena.map.get(at + way, " ") == " " and Vector3i(at.x + way.x, -1, at.y + way.y) not in decks:
+				if arena.map.get(at + way, " ") == " " and Vector3i(at.x + way.x, -1, at.y + way.y) not in decks and not (arena.rift and arena.rift.strip.has_point(at + way)):
 					var out := Vector3(way.x, 0, way.y)
 					found.append({how = "edge", at = here + out * 0.35, out = out})
+	for w: Dictionary in arena.rift.ways_up() if arena.rift else []: # up out of the storeys below
+		var far := nearest(w.at, all)
+		if far > NEAR and far < reach:
+			found.append(w)
 	for d: Vector3i in decks:
 		if d.y > 0: # off a walkway over your head
 			for way in Floors.WAYS:
@@ -688,15 +702,54 @@ func prove() -> void:
 	if unproven.is_empty():
 		return
 	var w: Dictionary = unproven.pop_back()
-	if ways.size() <= 4 or w.how == "edge" and w.at.y < arena.floor_y(arena.wave) - 1:
-		return
+	if ways.size() > 4 and not (w.how == "edge" and w.at.y < arena.floor_y(arena.wave) - 1) and leads_round(w):
+		ways.erase(w)
+	elif w.how == "edge":
+		sends_up(w)
+
+func leads_round(w: Dictionary) -> bool:
 	var way: Array[Vector2i] = arena.path(w.at, from)
 	if way.is_empty():
-		ways.erase(w)
-	elif way.size() > 5:
-		var last: Vector2i = way[-5]
-		if not is_towards(arena.cell_center(last.x, last.y), side, deg_to_rad(110)) or way.size() * Arena.CELL > w.at.distance_to(from) * 2.4 + 12:
-			ways.erase(w)
+		return true
+	if way.size() <= 5:
+		return false
+	var last: Vector2i = way[-5]
+	return not is_towards(arena.cell_center(last.x, last.y), side, deg_to_rad(110)) or way.size() * Arena.CELL > w.at.distance_to(from) * 2.4 + 12
+
+# One of the tide is there already: climbs up the outside while the floor is quiet, and hangs at the edge with the face just over the edge until all come. A real enemy from the
+# first second: the player sees the enemy from above, and can shoot the enemy or push the enemy off. Before, two arms without a body lay on the wall (the user).
+func sends_up(w: Dictionary) -> void:
+	if left_in <= 0 or arena.alive >= Arena.CROWD or (swell if arena.goal else arena.to_spawn) <= 0 or flavour == "horde" or not arena.ways.goes_down(w.at, w.out) \
+			or climbers.any(func(e: Variant) -> bool: return is_instance_valid(e) and e.lands_at.distance_to(w.at) < APART * 0.6):
+		return
+	var fast := minf(0.2 + arena.wave * 0.03, 0.45) if arena.wave > 1 else 0.0
+	var kind := "runner" if flavour == "runners" or flavour == "" and randf() < fast else "host" if flavour == "" and arena.wave > 4 and randf() < 0.12 else "walker"
+	climbers.append(arena.spawn_enemy(kind, {at = w.at, edge = [w.at, w.out], legs = flavour != "crawlers"}))
+	left_in -= 1
+	if arena.goal: # nobody else was going to come
+		swell -= 1
+	else:
+		arena.to_spawn -= 1
+	used += 1
+	w.used = used
+
+# The enemies at the edge stay there, with the face just over the edge.
+func hold_on() -> void:
+	for e: Variant in climbers:
+		if is_instance_valid(e):
+			e.peeks = 0.2
+
+# Nothing was going to come after all: the hands slip, and the enemy falls to the street. The enemy still comes with the tide.
+func slips(e: Variant) -> void:
+	if not is_instance_valid(e) or e.health <= 0 or not e.vaults:
+		return
+	e.unpaid = true
+	e.loses_hold(Vector3.ZERO)
+	left_in += 1
+	if arena.goal:
+		swell += 1
+	else:
+		arena.to_spawn += 1
 
 # Where this zombie comes in: {} if the arena decides, as always. ours: whether the zombie hunts the player, and not a friend.
 func way_for(kind: String, legs: bool, ours: bool) -> Dictionary:
@@ -885,7 +938,7 @@ func listen_to(at: Vector3, secs: float) -> void:
 			e.hark(secs + randf_range(-0.2, 0.2))
 			e.hears = at
 
-# A hand on the parapet, another against a window, a third out of the earth: before a zombie comes the player sees how many zombies there are.
+# A hand against a window, another out of the earth: before a zombie comes the player sees how many zombies there are. At an edge the zombies hang there in person (sends_up).
 func reach_up(stirs: Array) -> void:
 	var first := spots.size()
 	spots.append_array(stirs)
@@ -898,8 +951,6 @@ func reach_up(stirs: Array) -> void:
 			var out: Vector3 = spots[k][2] if how != "grave" else Vector3.FORWARD.rotated(Vector3.UP, turn + n * PI + randf_range(-0.5, 0.5))
 			var side_of := out.cross(Vector3.UP)
 			match how: # where the hand gets hold, or the arm leaves the earth
-				"edge":
-					at += out * (0.65 + Arena.PARAPET_W) + side_of * (n - 0.5) * randf_range(0.5, 0.75) + Vector3.UP * (Arena.PARAPET_H if not Tunnel.is_rim(arena, at, out) else 0.0) # the outer edge of the wall, on top
 				"window":
 					at += out * 1.9 + side_of * ((n - 0.5) * 0.9 + randfn(0, 0.12)) + Vector3.UP * randf_range(1.2, 1.9)
 				"grave":
@@ -910,11 +961,11 @@ func reach_up(stirs: Array) -> void:
 					continue
 			var h := {how = how, claw = hooked(randi() % arena.Bodies.LOOKS, n), at = at, way = -out if how != "grave" else out, aside = side_of * (n * 2 - 1.0), slams = false, left = -1.0, goes = breath + 0.5 + k * 0.29, there = false,
 				up = breath * (0.28 + 0.5 * (k + n * 0.35) / spots.size()) if not first else on + 0.1 + (k - first + n * 0.4) * 0.15,
-				deep = randf_range(0.28, 0.4) if (n + k) % 2 else randf_range(0.08, 0.2), secs = randf_range(1.5, 2.1)}
+				secs = randf_range(1.5, 2.1)}
 			h.clods = earth(h.claw, at) if how == "grave" else []
 			hands.append(h)
 
-# An arm that comes over a wall: the fist, the forearm, the upper arm and what is below the shoulder, each with the pivot at the joint. A fist bends at the
+# An arm: the fist, the forearm, the upper arm and what is below the shoulder, each with the pivot at the joint. A fist bends at the
 # wrist. With fist and forearm in one piece, flat on the stone, the arm had a corner like a shelf (the user: "look like right angles").
 func hooked(look: int, n: int, on: Node3D = self) -> Node3D:
 	var all := Node3D.new()
@@ -950,35 +1001,6 @@ func fist_or_arm(hand: Dictionary, look: int, n: int, half: int) -> Mesh:
 static func along(to: Vector3, front: Vector3) -> Basis:
 	var z := -(front - to * front.dot(to)).normalized()
 	return Basis((-to).cross(z), -to, z)
-
-# An arm over the wall, `on` seconds after the arm began. Up over the edge, the fist open in the air, then down on the stone; and then the arm hauls: the shoulder
-# comes up and the elbow lifts with every pull, and between two pulls the fist slips back a little. back: 0-1, how far the fist has let go.
-func hauls(h: Dictionary, on: float, back: float) -> void:
-	var out: Vector3 = -h.way
-	var slam := smoothstep(0.2, 0.32, on)
-	if slam > 0.6 and not h.slams:
-		h.slams = true
-		arena.play("rush_knuckles", h.at, randf_range(0.78, 1.08))
-		arena.burst(h.at + h.way * h.deep, Color("6a665e"), 5, 0.05)
-	var pulls := pow(maxf(sin(on * 3.4 + h.up * 9), 0), 2) * slam * (1 - back)
-	var wrist: Vector3 = h.at + h.way * (h.deep - 0.05 * sin(on * 1.7 + h.up * 5) * slam) + Vector3.UP * 0.15
-	var in_air: Vector3 = h.at + out * 0.12 + Vector3.UP * (lerpf(-0.75, 0.42, smoothstep(0, 0.2, on)) + 0.03 * sin(on * 40))
-	wrist = in_air.lerp(wrist, slam)
-	wrist = wrist.lerp(h.at + out * 0.3 + Vector3.DOWN * 1.1, back * back) + Vector3.UP * 0.2 * sin(PI * back)
-	var shoulder: Vector3 = h.at + out * 0.34 + h.aside * 0.1 + Vector3.UP * (lerpf(-1.3, -0.34, smoothstep(0, 0.3, on)) + 0.17 * pulls - 1.2 * back * back)
-	var off := shoulder - wrist
-	var far := clampf(off.length(), 0.2, FOREARM + UPPER - 0.01)
-	var to := off.normalized()
-	shoulder = wrist + to * far
-	var bend: Vector3 = Vector3.UP * 0.9 + h.aside * (0.5 + 0.35 * pulls) + out * 0.25 # the elbow goes up and to the side, never into the stone
-	bend = (bend - to * bend.dot(to)).normalized()
-	var share := clampf((FOREARM * FOREARM + far * far - UPPER * UPPER) / (2 * FOREARM * far), -1, 1)
-	var elbow := wrist + (to * share + bend * sqrt(1 - share * share)) * FOREARM
-	var open: Vector3 = (Vector3.UP + h.way * 0.35 + h.aside * 0.2).normalized() # the fist in the air
-	var grips: Vector3 = (h.way + Vector3.DOWN * (0.34 + 0.14 * pulls + 0.1 * sin(on * 7 + h.up * 40)) - h.aside * 0.18).normalized() # and on the stone, with the claws in the cracks
-	var fist: Vector3 = open.slerp(grips, slam).slerp((h.way * 0.4 + Vector3.UP).normalized(), smoothstep(0, 0.5, back))
-	var trunk := (Vector3.UP - out * 0.16).normalized()
-	bends(h.claw, [[wrist, fist, Vector3.UP * 0.6 + h.way * (1 - slam)], [wrist, (wrist - elbow).normalized(), Vector3.UP], [shoulder, (elbow - shoulder).normalized(), Vector3.UP * 0.6 + out], [shoulder - trunk * UPPER * 0.9, trunk, out]])
 
 # Puts the four bones of an arm in place: [the joint, which way the bone points from there, which way the front looks]. Bigger than real arms, because the floor is dark.
 func bends(claw: Node3D, joints: Array) -> void:
@@ -1058,12 +1080,8 @@ func grasp() -> void:
 		if not h.there:
 			h.there = true
 			h.claw.show()
-			if h.how != "edge":
-				arena.play("rush_palm", h.at, randf_range(0.7, 0.95), -2)
-		if h.how == "edge":
-			hauls(h, on - h.up, back)
-		else:
-			feels(h, on - h.up, back)
+			arena.play("rush_palm", h.at, randf_range(0.7, 0.95), -2)
+		feels(h, on - h.up, back)
 
 # The zombies come.
 func flood() -> void:
@@ -1196,7 +1214,7 @@ func stir() -> void:
 				if randf() < 0.05:
 					arena.play("gravel_rain", from_there, 1.3, -4)
 			"edge": # a hand has hold of the edge from the other side
-				var grit = arena.burst(at + Vector3(randf_range(-0.6, 0.6), Arena.PARAPET_H + 0.05, randf_range(-0.6, 0.6)), Color("6a665e"), 5, 0.055)
+				var grit = arena.burst(at + Vector3(randf_range(-0.6, 0.6), 0.05 + Arena.PARAPET_H * float(not (arena.rift and arena.rift.is_open())), randf_range(-0.6, 0.6)), Color("6a665e"), 5, 0.055)
 				grit.direction = Vector3.UP
 				grit.fastest = 2.2
 				grit.life = 0.6

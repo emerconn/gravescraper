@@ -1573,8 +1573,9 @@ func brings_brute(at: Vector3, facing: float, kind := "brute") -> Enemy:
 			return e
 	return null
 
-func spawn_enemy(kind := "") -> void:
-	var legs := kind != "" or randf() >= LEGLESS or wave < 2
+# climbs: the edge over which this enemy has to come, {at, edge, legs} (`sends_up` in rush.gd).
+func spawn_enemy(kind := "", climbs := {}) -> Enemy:
+	var legs: bool = climbs.get("legs", kind != "" or randf() >= LEGLESS or wave < 2)
 	var carries := ""
 	var any := kind == "" # nobody asked for this one
 	if kind == "":
@@ -1618,9 +1619,9 @@ func spawn_enemy(kind := "") -> void:
 		e.brings = true
 	if kind in Enemy.BOSSES:
 		boss = e
-	var prey: int = coop.next_prey() if coop else 0
+	var prey: int = 0 if not coop else coop.net.me if climbs else coop.next_prey()
 	var near_to: Vector3 = coop.place_of(prey) if coop else player.position
-	var way := rush.way_for(kind, legs, not coop or prey == coop.net.me) # with a tide
+	var way := climbs if climbs else rush.way_for(kind, legs, not coop or prey == coop.net.me) # with a tide
 	e.position = (way.at if way else ways.pick_grave(near_to)) if kind not in Enemy.BOSSES else Boss.spot(self, near_to, -player.basis.z)
 	game.add_child(e)
 	var how: Variant = way.get("how") if way else shell.way_in(near_to) if shell and legs and wave > 0 and kind in Enemy.COMMON else null # not by the grave
@@ -1634,13 +1635,8 @@ func spawn_enemy(kind := "") -> void:
 	if edge and not way and out_there and player.edge.hangs() and player.edge.high > 1 and randf() < 0.5: # right under your boots
 		edge = player.edge.way_up()
 	if edge:
-		e.position = edge[0] + Vector3.DOWN * Enemy.DEPTH
-		e.ground = edge[0].y
-		e.lands_at = edge[0]
-		e.vaults = edge[1]
-		if Worm.Tunnel.is_rim(self, edge[0], edge[1]): # out of a tunnel of the worm, where no parapet stands
-			e.lip = 0.05
-		if out_there and e.vaults.dot(player.ledge.where().out) > 0.5:
+		ways.gets_over(e, edge[0], edge[1])
+		if ways.goes_down(edge[0], edge[1]) and (climbs or rift and rift.is_lip(edge[0], edge[1]) or out_there and e.vaults.dot(player.ledge.where().out) > 0.5):
 			debt.starts_below(e)
 	if how:
 		e.whose = prey if coop else -1
@@ -1660,6 +1656,7 @@ func spawn_enemy(kind := "") -> void:
 		carriers.arm(e)
 	if shell and to_spawn > 1 and not way and randf() < 0.45:
 		shell.warn(near_to)
+	return e
 
 # Every enemy who counts is in `game`. An enemy who leaves `game` without having died is taken off the count here and nowhere else: fallen all the
 # way to the street, swallowed, or gone with a floor.

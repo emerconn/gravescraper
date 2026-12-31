@@ -18,6 +18,7 @@ const RUNS := 3.4 # and until the crack has run from edge to edge
 const FALLS := 1.7 # seconds until the last piece of the strip is on the way down
 const SWAY := 2.3 # metres that the other half goes to each side,
 const MIDDLE := 0.7 # around a gap that is so much wider than WIDE
+const RIM := 0.8 # metres from each edge into the gap: whatever hangs there belongs to that edge and sways along whole. Only what is further out is drawn longer
 const REACH := 0.42 # metres that a player still gets a boot on the other half
 const SHORT := 1.5 # metres short, and the player's hand gets hold of the other rim
 const ENEMY := {jumps = 4.7, runner = 5.6, brute = 3.4, waits = 14.0, dares = 0.12} # metres of gap an enemy jumps, seconds until an enemy jumps all the same, and how many misjudge the gap
@@ -46,6 +47,7 @@ var line: MultiMeshInstance3D # the crack
 var shine: MultiMeshInstance3D # and the light that comes up through the crack
 var below: Node3D # the storeys
 var pipes: Array[float] = [] # where along z a pipe leads across
+var mats: Array[Vector2] = [] # steel mesh that hangs down from the broken edge, on which enemies climb up: -1 or 1 for the half, and where along z
 var lamps := [] # [lamp, where the lamp belongs]
 var lit := Vector3.INF # how the halves stood when the lamps were last put in place
 var hop := {} # the player's jump: {out, speed, up, t, short}
@@ -84,6 +86,15 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, b: Arena.Mason.Sit
 	var dice := Arena.seeded(hash([arena.tower_seed, number, "rift"]))
 	for k in 3:
 		pipes.append(lerpf(from_z + 3, to_z - 3, (k + dice.randf_range(0.2, 0.8)) / 3))
+	for side: float in [-1, 1]:
+		var z := from_z + dice.randf_range(2.0, 3.0)
+		while z < to_z - 2.0:
+			var at := Vector2i(strip.position.x - 1 if side < 0 else strip.end.x, floori(z / Arena.CELL))
+			if plan.get(at, " ") == "." and not Floors.kept_clear(at, number) and pipes.all(func(p: float) -> bool: return absf(p - z) > 1.3):
+				mats.append(Vector2(side, z))
+				z += dice.randf_range(2.6, 3.6)
+			else:
+				z += 0.5
 	await Look.storeys(self, plan, dice, b)
 
 func is_open() -> bool:
@@ -105,7 +116,7 @@ func _exit_tree() -> void:
 
 # 0 on the half with the lower x, 1 on the other half, and between over the gap.
 func share(x: float) -> float:
-	return clampf((x - x0) / WIDE, 0, 1)
+	return clampf((x - x0 - RIM) / (WIDE - 2 * RIM), 0, 1)
 
 # How wide the player sees the gap.
 func gap() -> float:
@@ -124,7 +135,7 @@ func _process(_delta: float) -> void:
 	if not is_open():
 		return
 	var eyes: Vector3 = arena.player.camera.global_position
-	RenderingServer.global_shader_parameter_set("rift", Vector4(x0, 1 / WIDE, share(eyes.x), 1.0))
+	RenderingServer.global_shader_parameter_set("rift", Vector4(x0 + RIM, 1 / (WIDE - 2 * RIM), share(eyes.x), 1.0))
 	RenderingServer.global_shader_parameter_set("rift_by", Vector4(by.x, by.y, by.z, global_position.y))
 	lights_go(share(eyes.x))
 
@@ -140,6 +151,20 @@ func lights_go(mine: float) -> void:
 	for l: Array in lamps:
 		if is_instance_valid(l[0]):
 			l[0].position = l[1] + by * (share(l[1].x) - mine)
+
+# --- Where enemies climb up out of the gap ---
+
+# As ways in for a tide (`gather` in rush.gd).
+func ways_up() -> Array[Dictionary]:
+	var all: Array[Dictionary] = []
+	for m in mats if mood == "sways" else []:
+		all.append({how = "edge", at = global_position + Vector3((x0 if m.x < 0 else x1) + m.x * 0.65, 0, m.y), out = Vector3(-m.x, 0, 0)})
+	return all
+
+# Whether that is the broken edge. out: into the gap.
+func is_lip(at: Vector3, out: Vector3) -> bool:
+	var here := at.x - global_position.x + out.x * 0.65
+	return is_open() and absf(out.x) > 0.5 and absf(here - (x0 if out.x > 0 else x1)) < 0.4
 
 # --- When the crack comes ---
 
@@ -450,7 +475,7 @@ func flies(delta: float) -> void:
 	hop.t += delta
 	hop.up -= me.GRAVITY * delta
 	var here: float = me.position.x - global_position.x
-	var over := here > x0 and here < x1
+	var over := here > x0 + RIM and here < x1 - RIM
 	var low: float = me.position.y - global_position.y
 	if hop.t > 0.25 and me.is_on_floor() and not over:
 		lands()
@@ -465,7 +490,7 @@ func flies(delta: float) -> void:
 	if hop.t > 2.5:
 		lands()
 		return
-	me.dragged = Vector3(hop.out * hop.speed * (WIDE / maxf(gap(), 0.5) if over else 1.0), hop.up, hop.z * 0.8)
+	me.dragged = Vector3(hop.out * hop.speed * ((WIDE - 2 * RIM) / maxf(gap() - 2 * RIM, 0.3) if over else 1.0), hop.up, hop.z * 0.8)
 
 func lands() -> void:
 	var me: CharacterBody3D = arena.player
@@ -489,11 +514,11 @@ func let_go() -> void:
 func bends(from: Vector3, dir: Vector3, reach: float) -> Array:
 	var here := from.x - global_position.x
 	var out := signf(dir.x)
-	if not is_open() or absf(dir.x) < 0.01 or by.length() < 0.02 or here > x0 and here < x1 or (here <= x0) != (out > 0):
+	if not is_open() or absf(dir.x) < 0.01 or by.length() < 0.02 or here > x0 + RIM and here < x1 - RIM or (here <= x0 + RIM) != (out > 0):
 		return [[from, dir, reach]]
-	var edge := x0 if out > 0 else x1
+	var edge := x0 + RIM if out > 0 else x1 - RIM
 	var first := (edge - here) * out / absf(dir.x)
-	var then := first + gap() / absf(dir.x)
+	var then := first + (gap() - 2 * RIM) / absf(dir.x)
 	if first >= reach or then < first:
 		return [[from, dir, reach]]
 	var a := from + dir * first

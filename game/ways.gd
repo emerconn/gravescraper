@@ -151,6 +151,10 @@ func way_back() -> Vector3:
 # side: the side a player leans out over, who'll get to see the enemy there.
 func way_over(near_to: Vector3, side := Vector3.ZERO) -> Variant:
 	var found := []
+	for w: Dictionary in arena.rift.ways_up() if arena.rift else []:
+		var far := Vector2(w.at.x - near_to.x, w.at.z - near_to.z).length()
+		if far > 6 and far < 22 and not side:
+			found.append([w.at, w.out])
 	for at: Vector2i in arena.map:
 		if arena.map[at] != "." or Floors.kept_clear(at, arena.wave):
 			continue
@@ -161,6 +165,27 @@ func way_over(near_to: Vector3, side := Vector3.ZERO) -> Variant:
 		for way in Floors.WAYS:
 			if side and side.dot(Vector3(way.x, 0, way.y)) < 0.9:
 				continue
-			if arena.map.get(at + way, " ") == " " and not (arena.rig and Vector3i(at.x + way.x, -1, at.y + way.y) in arena.rig.rig.decks):
+			if arena.map.get(at + way, " ") == " " and not (arena.rift and arena.rift.strip.has_point(at + way)) and not (arena.rig and Vector3i(at.x + way.x, -1, at.y + way.y) in arena.rig.rig.decks):
 				found.append([here + Vector3(way.x, 0, way.y) * 0.35, Vector3(way.x, 0, way.y)])
 	return found.pick_random() if found else null
+
+# An enemy is going to climb over that edge. Where no parapet stands (the crack, a tunnel of the worm, or a piece that a boss has torn out) the hands hold on to the floor, and the
+# enemy hangs nearer: hands on a parapet that isn't there held on to the air (the user).
+func gets_over(e: Arena.Enemy, at: Vector3, out: Vector3) -> void:
+	e.position = at + Vector3.DOWN * Arena.Enemy.DEPTH
+	e.ground = at.y
+	e.lands_at = at
+	e.vaults = out
+	if arena.rift and arena.rift.is_lip(at, out):
+		e.hugs = 1.03 # on the steel mesh
+	elif arena.shell or at.y < Arena.floor_y(arena.wave) - 1:
+		if not Arena.Worm.Tunnel.is_rim(arena, at, out):
+			return
+	elif arena.ray(at + out * 0.95 + Vector3.UP * 2.6, at + out * 0.95 + Vector3.DOWN * 0.3, Arena.WORLD):
+		return
+	e.lip = 0.05
+	e.juts = 1.0
+
+# Whether the outside of the tower goes on below that edge, so an enemy can climb up from far below.
+func goes_down(at: Vector3, out: Vector3) -> bool:
+	return arena.debt.has_wall(arena.wave) and not arena.shell and at.y > Arena.floor_y(arena.wave) - 1 and not Arena.Worm.Tunnel.is_rim(arena, at, out)

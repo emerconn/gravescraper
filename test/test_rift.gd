@@ -94,6 +94,7 @@ func rift() -> void:
 	await jumps(a)
 	await shots(a)
 	await enemies(a)
+	await climbs(a)
 	await ends(a)
 	a.queue_free()
 
@@ -172,6 +173,33 @@ func enemies(a) -> void:
 			break
 	check(over.size() + fell.size() == all.size() and over.size() >= 4, "of 8 enemies %d come across and %d fall, and nobody stays behind" % [over.size(), fell.size()])
 	clear(a)
+
+# Before a tide whole enemies climb up out of the gap on the steel mesh, hang at the broken edge, and come over (the user: arms alone floated there).
+func climbs(a) -> void:
+	var r = a.rift
+	var R = a.rush
+	a.slay_all()
+	check(r.mats.size() >= 4 and r.ways_up().size() == r.mats.size(), "steel mesh hangs down in %d places" % r.mats.size())
+	beside(a, 1.0, 5.0)
+	a.to_spawn = 30
+	R.mood = "breath"
+	R.flavour = ""
+	R.left_in = 10
+	R.climbers.clear()
+	for w: Dictionary in r.ways_up().filter(func(o: Dictionary) -> bool: return o.out.x < 0).slice(0, 3): # on the other half
+		R.sends_up(w)
+	var all: Array = R.climbers.duplicate()
+	var deepest: float = all.map(func(e) -> float: return e.position.y - e.ground).min()
+	for i in 60 * 4:
+		for e in all:
+			e.peeks = 0.2
+		await frames(1)
+	var hands := all.map(func(e) -> Array: return [3, 5].map(func(i: int) -> Vector3: return (e.pieces[i + e.LOWER].node.global_transform * Vector3(0, -0.2, 0) - e.lands_at).snapped(Vector3.ONE * 0.01)))
+	check(all.size() >= 2 and deepest < -6 and all.all(func(e) -> bool: return e.health > 0 and e.position.y < e.ground - 0.5 and e.position.x < a.level.position.x + r.x1), "whole enemies come up from %.1f m below, and hang at the edge" % deepest)
+	check(hands.all(func(h: Array) -> bool: return h.all(func(v: Vector3) -> bool: return absf(v.y) < 0.35 and absf(v.x) < 1.05)), "with the hands on the floor, and not in the air %s" % [hands])
+	await frames(60 * 3)
+	check(all.all(func(e) -> bool: return not is_instance_valid(e) or e.health <= 0 or e.rising <= 0), "and then come over the edge")
+	a.slay_all()
 
 # The halves come together, and both stairs can be reached.
 func ends(a) -> void:

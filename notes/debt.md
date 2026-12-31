@@ -48,7 +48,8 @@ To try: `thrown 20` in the console, then lean over the edge.
 ## Ordinary zombies who climb over the edge
 
 - **Not out of a grave** (`way_over` in `ways.gd`, `vaults` in `enemy.gd`): in the open and on rigs, from floor 2 on, about a quarter of the ordinary zombies climb over the parapet. Shoot a zombie that hangs there and the zombie falls to the street.
-- **While the player leans out or hangs** (`starts_below`, `scale_wall`, `LOW`; `below` in `enemy.gd`): more zombies come that way, on the player's side, and start nine metres down instead of in thin air, so there's always a zombie on the wall.
+- **While the player leans out or hangs** (`starts_below`, `scale_wall`, `LOW`; `below` in `enemy.gd`): more zombies come that way, on the player's side, and start nine metres down instead of in thin air, so there's always a zombie on the wall. The enemies who hang at the edge before a tide start there too ([fights](fights.md)).
+- **How high the edge is** (`gets_over` in `ways.gd`; `lip`, `hugs`, `juts` in `enemy.gd`): on a parapet the hands lie on the stone, and where no parapet stands (the crack, a tunnel of the worm, a piece that a boss has torn out) on the floor. A new kind of edge belongs there.
 
 ## Around the player's grave (`strewn.gd`)
 

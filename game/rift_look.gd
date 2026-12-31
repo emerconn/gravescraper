@@ -45,6 +45,8 @@ static func storeys(r, of: Dictionary, dice: RandomNumberGenerator, b) -> void:
 	var hangs := []
 	for z: float in r.pipes:
 		pipe(hangs, r, z)
+	for m: Vector2 in r.mats:
+		mat(hangs, r, m.x, m.y, dice)
 	for k in 9:
 		cable(hangs, r, dice.randf_range(r.from_z + 1, r.to_z - 1), -0.35 - 6.0 * (k % 4) - dice.randf_range(0, 0.6), dice)
 	Arena.batch(r.below, hangs)
@@ -67,8 +69,9 @@ static func edge(all: Array, r, side: float, y: float, dice: RandomNumberGenerat
 	while z < r.to_z:
 		var long := dice.randf_range(0.25, 0.8)
 		var turn := Vector3(dice.randf_range(-0.12, 0.12), dice.randf_range(-0.3, 0.3), dice.randf_range(-0.15, 0.15))
-		put(all, r, side, dice.randf_range(-0.24, 0.05), z + long / 2, y - dice.randf_range(0.17, 0.32), Vector3(dice.randf_range(0.25, 0.6), dice.randf_range(0.2, 0.42), long), stone(dice.randf_range(0.6, 1.1)), turn)
-		if dice.randf() < 0.5:
+		var climbed: bool = r.mats.any(func(m: Vector2) -> bool: return m.x == side and absf(m.y - z - long / 2) < 1.0 + long / 2) # room for an enemy who climbs up there
+		put(all, r, side, dice.randf_range(-0.24, 0.05) + 0.3 * float(climbed), z + long / 2, y - dice.randf_range(0.17, 0.32), Vector3(dice.randf_range(0.25, 0.6), dice.randf_range(0.2, 0.42), long), stone(dice.randf_range(0.6, 1.1)), turn)
+		if dice.randf() < 0.5 and not climbed:
 			var reach := dice.randf_range(0.5, 1.2)
 			put(all, r, side, -reach / 2 + 0.1, z + 0.1, y - dice.randf_range(0.15, 0.38), Vector3(reach, 0.035, 0.035), Arena.matte(Color("6a4630")), Vector3(0, dice.randf_range(-0.3, 0.3), dice.randf_range(-0.5, 0.2)))
 		z += long * 0.85
@@ -129,6 +132,26 @@ static func flat(all: Array, r, side: float, z: float, top: float, lamp: String,
 				put(all, r, side, 1.6, z + j, top + 0.42, Vector3(0.45, 0.06, 0.45), wood)
 				put(all, r, side, 1.6, z + j * 1.2, top + 0.72, Vector3(0.45, 0.66, 0.06), wood)
 				put(all, r, side, 1.6, z + j, top + 0.2, Vector3(0.1, 0.4, 0.1), wood)
+
+# The steel mesh out of the concrete, torn free and bent, down past two storeys. Enemies climb up on the mesh.
+static func mat(all: Array, r, side: float, z: float, dice: RandomNumberGenerator) -> void:
+	const BARS := 5
+	const LONG := 1.5
+	var rust: Material = Arena.matte(Color("5e3c28"))
+	var bends := range(10).map(func(k: int) -> float: return -0.2 - dice.randf_range(0, 0.1) * float(k > 0)) # how far out into the gap at each height
+	for b in BARS:
+		var at := z + (b - (BARS - 1) / 2.0) * 0.34
+		var from := Vector3(0.25, -0.1, at)
+		for k in bends.size():
+			var to := Vector3(bends[k], -0.32 - k * LONG, at + dice.randf_range(-0.04, 0.04))
+			if k == bends.size() - 1 and dice.randf() < 0.6: # torn off at different heights
+				break
+			var way := Vector3((to.x - from.x) * side, to.y - from.y, to.z - from.z)
+			put(all, r, side, (from.x + to.x) / 2, (from.z + to.z) / 2, (from.y + to.y) / 2, Vector3(0.045, 0.045, way.length() + 0.03), rust, Basis.looking_at(way, Vector3.BACK if absf(way.normalized().y) > 0.9 else Vector3.UP).get_euler())
+			from = to
+	for k in 24:
+		var y := -0.5 - k * 0.52
+		put(all, r, side, bends[mini(roundi((-y - 0.32) / LONG), bends.size() - 1)] - 0.03, z + dice.randf_range(-0.05, 0.05), y, Vector3(0.035, 0.035, 1.62), rust, Vector3(dice.randf_range(-0.04, 0.04), 0, 0))
 
 # --- Across the gap ---
 

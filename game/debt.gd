@@ -320,7 +320,7 @@ func survey() -> void:
 		if arena.map[at] == " ":
 			continue
 		for way: Vector2i in Floors.WAYS:
-			if open_air(at, way):
+			if open_air(at, way) and not (arena.rift and arena.rift.strip.has_point(at + way)):
 				edges.append([at, way, arena.cell_center(at.x, at.y) + Vector3(way.x, 0, way.y) + Vector3.UP * Arena.floor_y(arena.wave)])
 
 func open_air(at: Vector2i, way: Vector2i) -> bool:
@@ -621,13 +621,16 @@ func scale_wall(e: Node3D, delta: float) -> void:
 	e.below -= up
 	r.stride += up * TAU / 1.5
 	r.sees = minf(r.sees + delta, 1.0) if e.below < 6 else 0.0
-	var down := maxf(e.below, 0) + 0.3
-	e.transform = Transform3D(Basis(out.cross(Vector3.DOWN), out, Vector3.DOWN), e.lands_at + out * (0.81 + 0.75 * smoothstep(2.9, 1.9, down)) + Vector3.DOWN * down)
+	var down: float = maxf(e.below, 0) + 0.3 + Arena.PARAPET_H - e.lip
+	e.transform = Transform3D(Basis(out.cross(Vector3.DOWN), out, Vector3.DOWN), e.lands_at + out * lerpf(e.hugs, e.juts + 0.06, smoothstep(2.9, 1.9, down)) + Vector3.DOWN * down)
 	if Engine.get_physics_frames() % 2 == 0:
 		pose(r, delta * 2, e.position.distance_to(arena.player.camera.global_position))
 	if e.below <= 0: # there's the edge
 		e.rising = e.RISE * 0.74
 		up_over(e)
+		e.collision_mask = Arena.SOLID | Arena.FENCE # as before the climb (lie_flat), or the enemy falls through the floor
+		arena.play("rush_knuckles", e.lands_at + out * e.juts + Vector3.UP * e.lip, randf_range(0.78, 1.08))
+		arena.burst(e.lands_at + out * (e.juts - 0.3) + Vector3.UP * e.lip, Color("6a665e"), 8, 0.05)
 
 # From the wall to both hands on the edge: the zombie lunges.
 func up_over(e: Node3D) -> void:
@@ -1075,8 +1078,11 @@ func take_place(r: Dictionary) -> void:
 	var out: Vector3 = r.spot[1]
 	var near: bool = e.visible and r.state == "climbs" and out and e.position.distance_to(at + out * 0.8) < 2.6 # and the player sees the zombie come
 	e.show()
+	var stood: Vector3 = e.position
+	if out:
+		arena.ways.gets_over(e, at, out)
+		e.position = stood
 	e.ground = at.y
-	e.lands_at = at
 	e.vaults = out
 	e.rising = e.RISE * (0.74 if near else 1.0)
 	e.came_back = true

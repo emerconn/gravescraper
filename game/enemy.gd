@@ -134,7 +134,9 @@ var reddens: Tween # for a moment, when the zombie is hit
 var sliding := Vector3.ZERO # across the floor, as a block of ice
 var slipping := {} # down a floor that leans, on the zombie's feet (lean.gd). Empty while the zombie stands
 var fours := false # the zombie has slid all the way down, and comes back up on hands and feet
-var lip := Arena.PARAPET_H # how high the edge is that the zombie climbs over
+var lip := Arena.PARAPET_H # how high the edge is that the zombie climbs over (`gets_over` in ways.gd),
+var hugs := 0.81 # how far out from `lands_at` the wall is that the zombie climbs up on,
+var juts := 1.5 # and how far out the zombie hangs with both hands on the edge
 var rope := {} # the zombie is on the way down one of the crane's chains (crane.gd). Empty for all other zombies
 var snapped := 0 # the last time the cold cost the zombie a limb
 var held := 0.0
@@ -830,12 +832,15 @@ func climb(delta: float) -> void:
 	if peeks > 0 and before >= 0.46: # the zombie's hands are on the edge, and the face just over the edge
 		peeks -= delta
 		rising += delta * haste
+		stride += delta * 3
 	var t := 1 - maxf(rising, 0) / RISE
 	var lip := self.lip if vaults else 0.0
 	var stares := smoothstep(0.24, 0.42, t) * (1 - smoothstep(0.46, 0.62, t)) if came_back and vaults else 0.0 # at you
 	position.y = ground + lip - DEPTH * size * (1 - height(t)) + 0.24 * stares * size
+	if peeks > 0 and t > 0.4: # hangs there, and pulls the face up over the edge again and again
+		position.y += (0.1 * sin(stride * 0.8) - 0.06) * size
 	if vaults:
-		var out := lands_at + vaults * 1.5 * (1 - smoothstep(0.84, 1.0, t))
+		var out := lands_at + vaults * juts * (1 - smoothstep(0.84, 1.0, t))
 		position = Vector3(out.x, position.y, out.z)
 		if blends > 0: # the zombie hung there a moment ago, and the player saw the zombie
 			blends -= delta
@@ -928,7 +933,9 @@ func _physics_process(delta: float) -> void:
 	var dist: float = flat.length() - arena.player.girth
 	if dist > 0.1 and rising > grips.x and not vaults:
 		turns_below()
-	elif dist > 0.1 and (rising < grips.y or vaults):
+	elif vaults:
+		face(to_wall(), delta)
+	elif dist > 0.1 and rising < grips.y:
 		face(facing() - position, delta)
 	groan -= delta
 	if groan <= 0 and arena.debt.phase != "hush":
@@ -1161,6 +1168,11 @@ func goes_under(at: Vector3) -> void:
 	turns_below()
 
 # At once, because nobody sees the body yet. Later the arms would be dragged in a circle through the earth.
+# Towards the edge that the enemy climbs over, and only a little towards the player: a player on the other side of the crack stands behind the enemy, and the hands held on to the air.
+func to_wall() -> Vector3:
+	var way := (facing() - position) * Vector3(1, 0, 1)
+	return -vaults.rotated(Vector3.UP, clampf((-vaults).signed_angle_to(way, Vector3.UP), -0.12, 0.12))
+
 func turns_below() -> void:
 	var way := facing() - position
 	rotation.y = atan2(-way.x, -way.z)
@@ -1706,6 +1718,7 @@ func random_direction() -> Vector3:
 func loses_hold(way: Vector3) -> void:
 	var out := vaults
 	rising = 0
+	below = 0
 	limp()
 	thrown = true
 	shove(out * randf_range(3.2, 4.5) + way * 1.5 + Vector3.UP * 0.5)

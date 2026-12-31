@@ -35,6 +35,11 @@ Idea 43 of issue 84, as one unique floor (the user, 2026-12-30). Once in a run: 
 - **The parapet over both ends of the strip** goes down with the strip (`Wreck.gap`), and both ends stay open when the halves have come together.
 - **The rest of the tower opens as well** (`hollows`): the city's tower gets a gap down to the street, and the storeys stand in the gap (`storeys`). Flats glow in the colour of the lamp, because a lamp for each flat would be far too many.
 
+## Enemies out of the gap
+
+- **Whole enemies climb up out of the storeys** (`mats`, `ways_up`; the user, 2026-12-31: arms "floating in the air, not real at all" looked horrible): steel mesh hangs down from the broken edge in several places on both halves, and only there a tide comes up (`gather` in `rush.gd`, `way_over` in `ways.gd`). Before, the game took the broken edge for the parapet: two arms without a body hung at the height of a wall that isn't there.
+- **What hangs within `RIM` metres of an edge sways along whole**, and only the middle of the gap is drawn longer. Before, an enemy at the edge was pulled out of shape and away from the edge. `share`, `bends`, `flies` and the numbers for the shader all go by `RIM`.
+
 ## The jump
 
 - **Space near the gap** (`leaps`): over, or up to `SHORT` metres short, and then a hand gets hold of the other rim. Further away the player jumps as anywhere and hangs from the near rim (`edge.gd`).

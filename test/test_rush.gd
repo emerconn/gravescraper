@@ -4,9 +4,12 @@ extends "res://test/test_fps.gd"
 
 func _initialize() -> void:
 	match OS.get_cmdline_user_args()[0]:
+		"hang":
+			await at_the_edge()
 		"rush":
 			await tides()
 		"lies":
+			await at_the_edge()
 			await where_you_go()
 			await lies()
 		"ends":
@@ -207,30 +210,6 @@ func tides() -> void:
 			if was[2] and (not is_instance_valid(was[0]) or was[0].is_queued_for_deletion()):
 				left_from.append(was[1] - grave.y)
 	check(short.is_empty(), "every arm out of a grave goes on into the earth %s" % [short.slice(0, 3)])
-	R.dark = true
-	R.breath = 1.0
-	R.began = R.clock - 0.9
-	R.spots.clear()
-	R.reach_up([["edge", Vector3(10, grave.y, 0), Vector3.FORWARD], ["window", Vector3(14, grave.y, 0), Vector3.FORWARD]])
-	var outside := []
-	for h: Dictionary in R.hands:
-		h.up = 0.0
-	R.clock += 0.6
-	R.grasp()
-	for h: Dictionary in R.hands:
-		outside.append(ends.call(h) - grave.y)
-	var bent := [] # at the elbow and at the wrist, in degrees: no arm like a shelf (the user: "look like right angles")
-	var in_stone := 0.0
-	for h: Dictionary in R.hands.slice(0, 2):
-		var bones: Array = h.claw.get_children()
-		for k in 2:
-			bent.append(roundi(rad_to_deg(bones[k].global_basis.y.angle_to(bones[k + 1].global_basis.y))))
-		var out: Vector3 = -h.way
-		var elbow: Vector3 = bones[2].global_transform * Vector3(0, -0.31, 0) - h.at
-		in_stone = minf(in_stone, elbow.y + maxf(elbow.dot(out), 0) * 3)
-	check(bent.all(func(d: int) -> bool: return d < 82), "the arm is bent at the wrist and at the elbow, and nowhere like a corner %s" % [bent])
-	check(in_stone > -0.1, "and the elbow is over the stone or outside (%.2f)" % in_stone)
-	check(outside.size() == 4 and outside.slice(0, 2).max() < a.PARAPET_H, "and an arm over the parapet goes on down the outside %s" % [outside])
 	R.let_go(true)
 	R.dark = false
 	check(highest > 0.3 and not left_from.is_empty() and R.hands.is_empty() and left_from.all(func(y: float) -> bool: return y < -0.2), "a hand comes up %.2f m out of the grave, and goes back into the earth before the hand is gone %s" % [highest, left_from])
@@ -355,6 +334,60 @@ func where_you_go() -> void:
 	a.free()
 
 # A breath doesn't always mean the same.
+# An ordinary floor without walls and platforms, so the parapet goes all around.
+func open_floor(a, n: int) -> void:
+	a.tower_seed = range(1, 400).filter(func(t: int) -> bool: return a.Goals.of(t, n) == "" and not a.Floors.hoisted(t, n) and a.Floors.shell(t, n) == "open" and a.Floors.plan_of(t, n) in ["yard", "streets", "rings"])[0]
+	a.Floors.made.clear()
+	a.Floors.picked.clear()
+	await begin(a, n)
+
+# Before a tide whole enemies hang at the edge, and no arms without a body (the user).
+func at_the_edge() -> void:
+	var a: Node3D = await new_game()
+	var R = a.rush
+	var p = a.player
+	p.god = true
+	await open_floor(a, 8)
+	a.slay_all()
+	a.to_spawn = 30
+	a.timer = 0.01
+	R.tide = 1
+	R.flavour = ""
+	p.position = a.cell_center(a.area.get_center().x, a.area.get_center().y) + Vector3.UP * (a.floor_y(8) + 0.1)
+	R.breathe_in(12, 6.0)
+	await frames(60 * 4)
+	var hang: Array = R.climbers.duplicate()
+	check(hang.size() >= 2 and R.hands.all(func(h: Dictionary) -> bool: return h.how != "edge") and R.left_in + hang.size() == 12 and a.to_spawn + hang.size() == 30 and a.alive == hang.size(), "%d enemies of the next tide hang at the edge, and count" % hang.size())
+	if hang.size() < 2:
+		a.free()
+		return
+	var off := hang.map(func(e) -> Array:
+		var tops: Array = [3, 5].map(func(i: int) -> Vector3: return e.pieces[i + e.LOWER].node.global_transform * Vector3(0, -0.2, 0) - e.lands_at)
+		return [snappedf(e.position.y - e.ground, 0.01), tops.map(func(v: Vector3) -> float: return snappedf(v.y - e.lip, 0.01)), tops.map(func(v: Vector3) -> float: return snappedf(v.dot(e.vaults), 0.01))])
+	check(hang.all(func(e) -> bool: return e.vaults and e.below <= 0 and e.pieces.size() > 6 and e.position.y < e.ground + 0.1), "with the whole body outside, below the edge %s" % [off])
+	check(off.all(func(o: Array) -> bool: return o[1].all(func(y: float) -> bool: return absf(y) < 0.3) and o[2].all(func(x: float) -> bool: return x > 0.8 and x < 1.42)), "and both hands on the stone")
+	hang[0].hurt(20)
+	hang[0].loses_hold(Vector3.ZERO)
+	await frames(60)
+	check(not is_instance_valid(hang[0]) or hang[0].position.y < a.floor_y(8) - 3, "pushed off, the enemy falls")
+	R.t = R.breath
+	await frames(60 * 4)
+	check(R.mood == "tide" and hang.slice(1).all(func(e) -> bool: return is_instance_valid(e) and e.health > 0 and e.position.y > a.floor_y(8) - 1), "and the others come over when the tide begins %s" % [[R.mood] + hang.map(func(e: Variant) -> Variant: return [e.health, e.rising, e.vaults, e.peeks, e.below] if is_instance_valid(e) else "gone")])
+	# A breath that ends in nothing: all slip off, and still come later
+	await open_floor(a, 8)
+	a.slay_all()
+	a.to_spawn = 30
+	a.timer = 0.01
+	R.tide = 1
+	R.flavour = ""
+	R.breathe_in(12, 3.0)
+	R.feint = true
+	await frames(60 * 2)
+	var many: int = R.climbers.size()
+	await frames(60 * 4)
+	check(many > 1 and R.mood == "feint" and a.to_spawn == 30 and R.left_in == 12, "after a feint nobody hangs there any more, and nobody is lost (%d hung, %d to come)" % [many, a.to_spawn])
+	a.free()
+
 func lies() -> void:
 	var a: Node3D = await new_game()
 	var R = a.rush
