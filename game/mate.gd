@@ -632,15 +632,18 @@ func fly(delta: float) -> void:
 	for d: Array in drones.values():
 		var now := between(d[2], clock)
 		if now:
+			var launch: bool = d[1] == "rocket" and not d[0].visible
 			d[0].show()
 			d[0].global_transform = now[0][1].interpolate_with(now[1][1], now[2]).scaled_local(d[0].scale)
+			if launch:
+				arena.sounds.passing("exhaust", d[0], d[0].global_position)
 			Kit.turn(d[0], d[1], delta)
 			if d[1] in ["drone", "apache", "kamikaze", "judge"]:
 				var dt: float = maxf(0.025, now[1][0] - now[0][0])
 				var speed: Vector3 = (now[1][1].origin - now[0][1].origin) / dt
 				match d[1]:
 					"judge": arena.sounds.engine(d[0], "inferno", 0.86 + 0.03 * minf(9, speed.length()), -4)
-					"apache": arena.sounds.engine(d[0], "rotor", clampf(1 + speed.y * 0.004, 0.75, 1.13), -3)
+					"apache": arena.sounds.engine(d[0], "rotor", 1.0, -3)
 					"drone": arena.sounds.engine(d[0], "quad", 0.87 + minf(speed.length() * 0.025, 0.5), -3)
 					"kamikaze":
 						var mark: Array = drones.get(d[0].get_meta("siren_target", -1), [])

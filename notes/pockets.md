@@ -70,4 +70,6 @@ Usables are things the player sets off that then fight for the player (issue #31
 
 ## Sound
 
+- Keep rotor speed and the dive separate from pitch changes on passing. `Flyby` in `sounds.gd` reads the distance on each machine.
+
 - `--fight=kamikaze,drone,apache` compares all three engines. A marked kamikaze has two more sounds. Air tearing through the frame rises in pitch as the mark gets closer. The roar below the air drops in pitch and swells. Both sounds live on the drone, also in a friend's game, and end at impact.

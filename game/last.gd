@@ -1678,7 +1678,7 @@ func rushes(delta: float, down: float, near: Dictionary) -> void:
 		passed = floori(at)
 		if at > 0:
 			var lit: bool = not no_window() and passed >= Facade.DARK and passed < Facade.STOREYS
-			arena.play("room_past" if lit else "sill_past", null, 0.69 + 0.018 * down)
+			arena.sounds.room_pass(lit, down)
 	air_in -= delta
 	if air_in <= 0:
 		air_in = 0.05

@@ -62,6 +62,8 @@ Up to four players in one tower, each in a separate game that shows the same fig
 
 ## What is sent without extra code
 
+- Start a friend's rocket exhaust on the first visible position. `Flyby` uses the distance to the local player for rockets and motors.
+
 - **Bursts and marks:** every `burst`, `spray` and `mark` in `arena.gd` is passed on, packed into some 20 bytes when the message goes out (`pack_bits`).
 - **The gun and the hands** (`snap_hands`, `mate.gd`): every part of the gun that isn't in the usual place, the hands off the gun, and what the hands hold.
 - **What the player has in the air** (`snap_drones`, `mate.gd`).

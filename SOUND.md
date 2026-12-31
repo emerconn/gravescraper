@@ -18,6 +18,8 @@ Silence is the strongest sound you have. Something loud only frightens after som
 
 **One room follows the player.** `listen_room` in `game/sounds.gd` reads the shell, ceiling and nearby wall holes. `Sfx.move_room` slides the World reverb and fades both outdoor delays inside. Keep the hand sounds dry and the rear delay separate. The stairs have an open roof even in the cathedral, but the lobby walls still answer. Try `--fight=room_roof,room_church,room_tile,room_club,room_worm`.
 
+**Passing sounds.** `Flyby` in `game/sounds.gd` bends the pitch from the change in distance to the player. Ignore speeds under 8 m/s, a single bad step and jumps to a new floor. Use `passing` for short flights and `engine` for motors. The kamikaze scream already rises on the way in. Only bend the scream down on the way out.
+
 **Things that land** use the velocity at the contact point in `game/sounds.gd`. The speed across the floor adds nothing. Below 1.25 m/s the floor stays quiet. At 7.5 m/s use the hard take. A dozen lumps at once get one slap, nearest first.
 
 **Shots and big blows** pull the crowd back for the attack and leave the voices in the gaps. `game/mixer.gd` listens after the sliders. Keep danger calls, sounds behind the player and cries for help clear. A long release leaves the room empty after a shotgun blast.

@@ -919,8 +919,7 @@ func winds(delta: float) -> void:
 func sounds() -> void:
 	if t < 0: # only letters fall
 		return
-	var toward := speed.dot(now.origin.direction_to(me.camera.global_position))
-	arena.sounds.engine(self, "rotor", 1.0 + clampf(toward * 0.004, -0.14, 0.14), linear_to_db(clampf(smoothstep(0, 2, t) * (1 - smoothstep(GONE - 5, GONE, t)), 0.02, 1)))
+	arena.sounds.engine(self, "rotor", 1.0, linear_to_db(clampf(smoothstep(0, 2, t) * (1 - smoothstep(GONE - 5, GONE, t)), 0.02, 1)))
 	if stage == "":
 		return
 	for i in WHOOSHES.size(): # round a corner of a tower, from the side where the helicopter is

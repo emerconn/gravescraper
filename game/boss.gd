@@ -244,6 +244,7 @@ class Boulder extends Node3D:
 
 	func _ready() -> void:
 		add_to_group("boulders")
+		arena.sounds.passing("stone_air", self, position, clampf(1.25 / takes, 0.88, 1.2))
 		var stone := Wreck.rubble_look(arena)
 		for k in 7:
 			var size := Vector3(randf_range(0.5, 1), randf_range(0.4, 0.9), randf_range(0.5, 1)) * big * (1.0 if k == 0 else 0.6)

@@ -39,6 +39,8 @@ Every fifth floor (`BOSS_EVERY`) has a boss with three phases: the ram, the hurl
 
 ## What all bosses share
 
+- `stone_air` rides on the boulder from launch until the rock hits. The sound slows on a long arc.
+
 - **`chief`** (a class from `boss.gd`) is what bosses share. `who` says which boss comes: the ram on floor 5, and from 10 on the tower seed decides, with no boss twice until all have been. `health` goes by the floor, and only the hurler has more than other bosses (`EASY`).
 - **How long a fight takes** (`STRONG` in `boss.gd`, issue #74): measured with `test/duels.gd`, a bot with what a player usually has on that floor. Until 2026-12-28 the fights got shorter from floor 10 on, because guns get better faster than `toughness` grows. After a change of guns, prices or bosses run the bot again.
 - **How a boss feels a hit** (`takes` in `boss.gd`): no hit goes further than the end of a phase, so `changes` always shows, and what hurts a boss faster than `THICK` counts for less: 5% of the health a second on floor 5, 2% from floor 10 on. With a packed minigun the boss of floor 10 lasts 95 to 147 s that way (63 to 89 before), and with a rifle as long as ever. `open` is how much more a boss feels while the boss is dazed. Only a KABOOM (`sure`) and the console (`FINAL`) get past all that.

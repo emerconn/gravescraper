@@ -131,7 +131,7 @@ func speaker(sound: String, at: Variant, source: Node3D) -> Enemy:
 				return e
 	return null
 
-func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, who := "", stream: AudioStream = null) -> Node:
+func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, who := "", stream: AudioStream = null, flying := false) -> Node:
 	if arena.over and arena.collapse and arena.collapse.how == "out" and is_instance_valid(arena.collapse.wayout) and arena.collapse.wayout.quiet:
 		return null # Nothing on the old floor can break the silence in the grave.
 	var voice := speaker(sound, at, source)
@@ -188,7 +188,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 	arena.heard[key] = now
 	if who == "":
 		say_too(sound, at, pitch, louder, voice)
-	var out: Node = AudioStreamPlayer.new() if at == null else Mouth.new() if voice else AudioStreamPlayer3D.new()
+	var out: Node = AudioStreamPlayer.new() if at == null else Mouth.new() if voice else Flyby.new() if flying or (source and sound in Flyby.MOTORS) else AudioStreamPlayer3D.new()
 	out.stream = stream if stream else Sfx.pick(sound)
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
 	out.volume_db = Sfx.LEVELS.get(sound, 0.0) + louder
@@ -205,6 +205,8 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 	(source if source else arena.game).add_child(out)
 	if at != null:
 		out.global_position = at
+		if out is Flyby:
+			out.follow(arena, sound)
 		if approach or sound in TRACERS:
 			out.panning_strength = 1.7
 		out.unit_size = Sfx.RANGE.get(sound, 3.5)
@@ -227,9 +229,65 @@ func say_too(sound: String, at: Variant, pitch: float, louder: float, voice: Ene
 	if arena.coop and at != null and not arena.quiet and (sound in Coop.SPOKEN or sound in Sfx.Foley.calls):
 		arena.coop.net.tell("heard", [sound, at, pitch, louder, voice.tag] if voice else [sound, at, pitch, louder])
 
+# Follow range, never the player's aim. The dive already has a rising scream.
+class Flyby extends AudioStreamPlayer3D:
+	const STRENGTH := 3.65
+	const MOTORS := ["quad", "prop", "siren", "dive_air", "rotor"]
+	var world: Arena
+	var source_at: Vector3
+	var listener_at: Vector3
+	var floor_number: int
+	var base: float
+	var bend := 1.0
+	var previous := 0.0
+	var dive: bool
+	var limit := 105.0
+
+	static func shift(speed: float) -> float:
+		var change := speed * smoothstep(8, 14, absf(speed)) * STRENGTH / 343.0
+		return 1.0 + clampf(change, -0.29, 0.33)
+
+	func follow(where: Arena, sound: String) -> void:
+		world = where
+		base = pitch_scale
+		dive = sound in ["siren", "dive_air"]
+		if dive or sound == "prop":
+			limit = 230.0 # Dart.FALLS reaches 210 m/s.
+		remember(world.player.global_position + Vector3.UP * world.player.EYES)
+
+	func remember(ears: Vector3) -> void:
+		listener_at = ears
+		source_at = global_position
+		floor_number = world.wave
+
+	func _physics_process(delta: float) -> void:
+		if not is_instance_valid(world.player):
+			return
+		var ears: Vector3 = world.player.global_position + Vector3.UP * world.player.EYES
+		if floor_number != world.wave or ears.distance_to(listener_at) > 75 * delta or global_position.distance_to(source_at) > limit * delta:
+			previous = 0.0
+			bend = 1.0 # A new floor or a snapshot catching up.
+		else:
+			var closing := (source_at.distance_to(listener_at) - global_position.distance_to(ears)) / delta
+			# Ignore a single bad step, including a friend's short snap forward.
+			var speed := clampf(previous, minf(0, closing), maxf(0, closing))
+			previous = closing
+			bend = lerpf(bend, shift(minf(0, speed) if dive else speed), 1 - exp(-delta * 24))
+		pitch_scale = maxf(0.35, base * bend)
+		remember(ears)
+
+# Each floor rush lasts only a fraction of a second. The falling eyes move past
+# the window while the player's body stays up on the parapet.
+func room_pass(lit: bool, down: float) -> void:
+	var wind := play("room_past" if lit else "sill_past", null, 0.69 + 0.018 * down)
+	if wind:
+		var base: float = wind.pitch_scale
+		wind.pitch_scale = base * Flyby.shift(down)
+		wind.create_tween().tween_property(wind, "pitch_scale", base * Flyby.shift(-down), 0.13 / base).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
 # Move a short passing sound with the sound's source, including on a friend's machine.
 func passing(sound: String, source: Node3D, at: Vector3, pitch := 1.0) -> void:
-	play(sound, at, pitch, 0.0, source)
+	play(sound, at, pitch, 0.0, source, "", null, true)
 
 # A motor lives exactly as long as the aircraft the motor follows. Start on the
 # next frame if the recording isn't ready yet. Mirrors use the same motor.
@@ -242,7 +300,11 @@ func engine(source: Node3D, sound: String, pitch: float, gain := 0.0, at = null)
 		motor.name = "motor_" + sound
 	if at != null:
 		motor.global_position = at
-	motor.pitch_scale = maxf(pitch, 0.21)
+	if motor is Flyby:
+		motor.base = pitch
+		motor.pitch_scale = maxf(0.35, pitch * motor.bend)
+	else:
+		motor.pitch_scale = maxf(pitch, 0.21)
 	motor.volume_db = Sfx.LEVELS[sound] + gain
 	motor.max_db = motor.volume_db
 

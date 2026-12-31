@@ -1290,6 +1290,58 @@ func encounter(a, which: String) -> bool:
 					p.click = 0.07
 					aim(p, start + Vector3(4, 1, -1))
 			assert("groan" in a.heard and "snarl" in a.heard)
+		"flyby":
+			var source := Node3D.new()
+			a.game.add_child(source)
+			var ears: Vector3 = p.position + Vector3.UP * p.EYES
+			for cue in ["quad", "rotor", "exhaust", "siren"]:
+				source.position = ears + Vector3(-9, 0.3, -1.1)
+				if cue == "exhaust":
+					a.sounds.passing(cue, source, source.position)
+				else:
+					a.sounds.engine(source, cue, 1.0)
+				var motor = get_first_node_in_group("playing_" + cue)
+				var before := 1.0
+				var after := 1.0
+				for k in 42:
+					source.position.x += 0.45
+					if cue != "exhaust":
+						a.sounds.engine(source, cue, 1.0)
+					await physics_frame
+					if k == 13:
+						before = motor.bend
+					if k == 28:
+						after = motor.bend
+				print("PASS ", cue, " ", before, " -> ", after)
+				assert((before == 1.0 if cue == "siren" else before > 1.06) and after < 0.94)
+				if cue == "rotor":
+					source.position.x -= 32
+					await frames(2)
+					assert(is_equal_approx(motor.pitch_scale, 1.0))
+					source.position.x += 1.1 # one bad snapshot
+					for k in 24:
+						p.rotation.y += 0.16
+						source.position.x += 0.11
+						await physics_frame
+						assert(is_equal_approx(motor.pitch_scale, 1.0))
+					p.rotation.y = 0
+				if is_instance_valid(motor):
+					a.hush(motor)
+				await frames(24)
+			source.queue_free()
+			var rock = a.Boss.Boulder.new()
+			rock.arena = a
+			rock.from = ears + Vector3(-11, 0, -2)
+			rock.position = rock.from
+			rock.to = ears + Vector3(11, 0, -2)
+			rock.high = 1.0
+			a.game.add_child(rock)
+			await frames(88)
+			assert("stone_air" in a.heard and not get_first_node_in_group("playing_stone_air"))
+		"airlift":
+			a.hud.console.run("arrive")
+			await frames(ceili((a.Arrival.LETTERS + a.Arrival.GONE) * 60) + 12)
+			assert("rotor" in a.heard and not get_first_node_in_group("playing_rotor"))
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

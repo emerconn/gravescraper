@@ -18,6 +18,7 @@ How the game should sound, and how to listen, is in [SOUND.md](../SOUND.md). Bel
 - `node test/check_sounds.mjs --fight=blood,shock,pillow` runs the real mixer in real time. One render, a fresh arena for each name, 180 seconds per name. A failed check names the scene at the end. A broken `sfx.gd` stops the whole run before rendering, so a compile error never costs the timeout for every scene.
 - Run one command at a time because each run replaces `reference/.game`. Add `gun_pillow` to save all takes of that sound. Without `--fight`, every take is saved. The shockwave peak is checked in memory on every run.
 - `--fight=behind,brute_rush,pistol_II,reload_pistol,stairs,black_room --headphones --stress` checks both master peaks, the temporary crate and pressing and releasing keys across scenes.
+- `--fight=flyby,airlift,apache,kamikaze,drone,crow,plummet,window,hurler` checks passing sounds. `flyby` takes the same path past the player for each motor and tests a turn, slow movement and a jump in position.
 - The playback map and `checkCalls` also follow `toss`, `on_landing`, `show_blast`, `blast` and `engine`. Count commas outside nested calls, lists, strings and dictionaries. Check computed choices in a recorded scene.
 
 ## Guns and wounds

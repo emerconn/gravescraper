@@ -62,6 +62,8 @@ To try: `die` and `fall` in the console. `last.stops()` ends the whole chain at 
 
 ## Sound
 
+- `room_pass` bends the pitch past each window using the speed of the falling eyes. The player's feet stay on the roof.
+
 - `ankle_lock` and `body_drag` start together. Leave the first tenth of the scrape empty so the player hears the grip. Friends hear both at the body. `over_shoulder` lasts as long as the heave.
 - `fall_wind` follows speed and builds for five seconds. `wall_glove` plays only while the player's glove brakes the fall. Stop both on entry, a miss or any interruption (`stop_wind`). `INTO` leaves a quarter second for the glass before the blow cuts even the player's heartbeat.
 - `--fight=pair_kick,pair_wall,window` drops a zombie after the player on floor 3. The cry comes first, then the fists in the coat, then the face at the ear. V breaks the hold with a heel. Otherwise the wall takes the spine. The last cry needs a live zombie leaving the grip, and the wind must stop on entry.

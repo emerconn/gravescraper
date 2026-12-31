@@ -446,8 +446,7 @@ func fall(delta: float) -> void:
 
 func chopping(loud: float) -> void:
 	var at: Vector3 = position if mood != "called" else arena.player.position - arena.player.basis.z * 30 + Vector3.DOWN * 20
-	var approaching: float = velocity.dot(at.direction_to(arena.player.position))
-	var speed := 1.0 + clampf(approaching * 0.004, -0.13, 0.12) - spin_out * 0.028
+	var speed := 1.0 - spin_out * 0.028
 	arena.sounds.engine(self, "rotor", speed, linear_to_db(clampf(loud, 0.05, 1)), at)
 
 # Fire behind a rocket, and smoke that is still there when the rocket has gone off. Also for a friend's rocket.
