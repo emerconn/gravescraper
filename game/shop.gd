@@ -453,6 +453,8 @@ func build_plinth(color: Color) -> void:
 	shown.position = Vector3(0, FLOATS, 0)
 	add_child(shown)
 	var thing := Kit.model(item)
+	if thing.has_node("cone"): # the searchlight of the Apache is off here, but 60 metres long: measured with the light, the Apache was tiny and hung beside the stand
+		thing.get_node("cone").free()
 	var size := Guns.extent(thing)
 	var tilt := Node3D.new()
 	tilt.rotation.x = 0.22

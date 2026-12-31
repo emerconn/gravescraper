@@ -60,6 +60,7 @@ Usables are things the player sets off that then fight for the player (issue #31
 
 ## The Apache
 
+- **On the stand the Apache has no searchlight** (`build_plinth` in `shop.gd`; the user, 2026-12-31: "why is the apache so small"): the light is hidden there, but 60 metres long, and the stand measured the Apache together with the light. The suite `drones` measures what the player sees of each item.
 - **Where the Apache flies** (`NEAR`, `SEEN` in `gunship.gd`; the user): 24 to 32 m from the player and never over the roof. Nearer, the Apache hung in the player's face.
 - **Several Apaches** (`others`; the user) spread out around the tower and keep clear of each other, also of friends' Apaches.
 - **An Apache moves the air** (`wind`, `lifts`; issue #39): while the Apache is on the way up, everything that hangs on the floor is pulled to where the Apache will come up, and afterwards the rotor blows everything away from the Apache. `flutter.gd` does the rest.

@@ -67,6 +67,15 @@ func drones() -> void:
 		var wrong: Array = plinth.find_children("*", "Node3D", true, false).filter(func(n: Node3D) -> bool: return not n.global_transform.is_finite())
 		if wrong:
 			sized.append([thing, wrong.size()])
+		var box := AABB() # what the player sees: the hidden searchlight of the Apache once made the Apache tiny
+		for m: GeometryInstance3D in plinth.shown.find_children("*", "GeometryInstance3D", true, false):
+			if m.is_visible_in_tree() and (m is MeshInstance3D or m.has_meta("size")): # copies say how big all copies together are
+				var part: AABB = m.global_transform * (m.get_meta("size") if m.has_meta("size") else m.get_aabb())
+				box = box.merge(part) if box else part
+		var off: Vector3 = (box.get_center() - plinth.global_position) * Vector3(1, 0, 1)
+		var big: float = box.size[box.size.max_axis_index()]
+		if big < 0.7 or big > 2.1 or off.length() > 0.3:
+			sized.append([thing, "%.2f m big, %.2f m off the middle" % [big, off.length()]])
 		plinth.free()
 	check(sized.is_empty(), "every pocket item floats over the plinth at the right size %s" % [sized])
 	var stand = get_nodes_in_group("shops").filter(func(s): return s.kind == "kit")[0]
