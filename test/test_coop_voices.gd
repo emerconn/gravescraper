@@ -247,7 +247,7 @@ func overheard() -> void:
 		await speaks(4, 2.5)
 	else:
 		await wait(8.5)
-		check(a.noise.loud.is_empty() and a.coop.mine(e), "at first no enemy hears a voice")
+		check(a.noise.loud.is_empty() and a.coop.mine(e), "at first no enemy hears a voice (%s, %s)" % [a.noise.loud, a.coop.mine(e)])
 	await all_at("deaf")
 	await wait(3)
 	# The host decides for everybody

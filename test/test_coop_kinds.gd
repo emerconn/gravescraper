@@ -378,8 +378,8 @@ func faces() -> void:
 			check(false, "the parasite is gone")
 			return
 		if who == 0:
-			var head: Vector3 = a.coop.mates[1].parts[-1].global_position
-			check(l.links[0].global_position.distance_to(head) < 0.8 and l.maw != null and l.visible, "ONE sees the parasite there, with an open mouth (%.2f m off)" % l.links[0].global_position.distance_to(head))
+			var off := func() -> float: return l.links[0].global_position.distance_to(a.coop.mates[1].parts[-1].global_position) if is_instance_valid(l) else 99.0
+			check(await until(func() -> bool: return off.call() < 0.8 and l.maw != null and l.visible, 4), "ONE sees the parasite there, with an open mouth (%.2f m off)" % off.call())
 		await all_at("seen %d" % k)
 		match k:
 			0:

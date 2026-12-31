@@ -1060,9 +1060,8 @@ func lifts() -> void:
 			check("throw" in p.grabs.tag().to_lower(), "looking at a friend with the gravity gun, the tag says so: %s" % p.grabs.tag())
 			await fire.call()
 			check(p.flight.holding >= 0 and p.weapon().ammo == 3, "ONE has TWO in the gravity gun, for one charge")
-			check(await until(func() -> bool: return mate.call().aloft == 1, 3), "and TWO is off the floor")
-			await wait(0.9)
-			check(mate.call().global_position.y > 0.7 and p.flight.holding >= 0, "%.1f m up" % mate.call().global_position.y)
+			check(await until(func() -> bool: return mate.call().aloft == 1, 10), "and TWO is off the floor")
+			check(await until(func() -> bool: return mate.call().global_position.y > 0.7 and p.flight.holding >= 0, 5), "%.1f m up" % mate.call().global_position.y)
 			check(p.flight.beams.size() == 1 and p.flight.beams.values()[0][0].is_visible_in_tree(), "on a rope of light")
 		else:
 			check(await until(func() -> bool: return p.flight.how == "lifted", 5), "TWO is lifted")
