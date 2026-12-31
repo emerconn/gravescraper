@@ -31,6 +31,7 @@ paths:
 
 - **The list** (`ALL` in `grabs.gd`): the most important thing first, from a friend's wrist, something to hold on to and an axe, over the shops, the iron coffin, cords, a brute's arm and throats, down to clubs and a warhead. F takes the first thing the player can take, before a thing the player can't take (a crate of ammo when the player is full).
 - **To add something for F** (`grabs.gd`): a line in `ALL` and the functions `find_`, `says_` and `take_` with the name of the line, and `more_` for lines under the tag. What a tag says goes through `signs.gd` like every other tag.
+- **The search runs in every step, on purpose:** the whole list takes about 0.1 ms. Twenty searches a second (tried on 2026-12-31) won no frames, and the tag came late.
 - **While something has hold of the player** F goes to the hold (`use` in `holds.gd`).
 - **F only takes what is right before the player and what the player looks at** (the user kept buying things by accident, also from behind). Stands only from the front, no further than `NEAR` from the front (`before_you` in `shop.gd`). A new kind of stand needs a line in `FRONTS`. Generators and the iron coffin only close up.
 - **A zombie between the player and a stand comes first** (`find_shop` in `grabs.gd`), so F takes the zombie and buys nothing.

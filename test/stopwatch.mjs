@@ -2,6 +2,7 @@
 // slowest step of each event. Needs Docker, no screen and no graphics chip, so only the scripts are timed, and the times are about twice as long as in the real app.
 //   node test/stopwatch.mjs test/spikes.gd            everything that has a `watch.call("what", seconds)` in the scene
 //   LEAST=8 node test/stopwatch.mjs scene.gd          only events with a step over 8 ms
+//   TOTAL=1 node test/stopwatch.mjs scene.gd          all steps of an event together, in ms: what costs a little in every step. AT=<commit> does the same with an older game
 // own: time in the function alone. all: with everything the function called. In brackets how many calls. Functions that wait (`await`) have no stopwatch.
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
@@ -27,7 +28,7 @@ const watch = `var watch := func(what: String, secs: float) -> void:
 			said = "%.2f s in|%s|%s" % [i / 60.0, Stopwatch.top(Stopwatch.own, 9), Stopwatch.top(Stopwatch.all, 12)]
 	times.sort()
 	print("STEP|%s|%.1f|%.1f|%s" % [what, times[-1], times[times.size() / 2], said])
-`;
+`.replace(/[^]*/, w => !process.env.TOTAL ? w : w.replace('		Stopwatch.fresh()\n', '').replace('	var said := ""\n', '	var said := ""\n	Stopwatch.fresh()\n').replace('		if times[-1] >= times.max():\n			said', '		if i == int(secs * 60) - 1:\n			said').replace(/top\((Stopwatch.\w+), \d+\)/g, 'top($1, 160)'));
 const later = 'var watch := func(_what: String, _secs: float) -> void: pass # the stopwatch\n'; // film.mjs checks the scene before there is a stopwatch
 writeFileSync(scene, readFileSync(resolve(process.argv[2]), 'utf8').replace(/^var watch := func.*\n(?:\t.*\n)+/m, () => later));
 const built = spawnSync('node', [join(root, 'test/film.mjs'), scene], {cwd: root, env: {...process.env, BUILD: work}, encoding: 'utf8'});

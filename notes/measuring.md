@@ -26,6 +26,7 @@ The user has a 120 Hz screen and wants 120 always: 8.3 ms a frame, and every oth
 | What does the player get? | `VSYNC=1 PICTURES=0 SIZE=1728x1080x2 node test/film.mjs scene.gd`, with a fight that goes on for a while. Only the frames a second count then. Finished builds (`WORK=`) hear the switch too, since 2026-12-29 |
 | Which big moment makes one frame slow? | `SIZE=1728x1080x2 node test/film.mjs test/spikes.gd`, `test/spikes_bosses.gd`, `test/spikes_big.gd`, `test/spikes_crane.gd` |
 | Which function takes the time? | `node test/stopwatch.mjs scene.gd`, in Docker without a window |
+| What costs a little in every step? | `TOTAL=1 node test/stopwatch.mjs scene.gd`, and with `AT=<commit>` the same for an older game |
 | What does the chip do all the time? | `PASSES=1 PICTURES=0 SIZE=1728x1080x2 node test/film.mjs test/moments.gd`: shadows, solid things, fog, glow, display |
 | How long does the app load? | `LOAD=1 node test/film.mjs scene.gd`, 2.8 seconds with prepared shaders |
 
