@@ -314,7 +314,7 @@ class Site extends Node:
 				for at: Vector2i in Arena.cells_of(r):
 					torn[at] = "O"
 		# Leave a hole for the stairs coming up.
-		for r: Rect2i in Arena.pieces(torn, ".#cPSHD/", 8, Arena.stairs_of(number - 1).cells if number > 1 else Rect2i()):
+		for r: Rect2i in Arena.pieces(torn, ".#cPSHD/T", 8, Arena.stairs_of(number - 1).cells if number > 1 else Rect2i()):
 			arena.builder.slab(root, Rect2(r.position * Arena.CELL, r.size * Arena.CELL), ground)
 		if number > 1 and note and not how.has("open"): # the stairs you came up by are the floor by now
 			arena.builder.slab(root, Arena.stairwell(number - 1), ground)
@@ -335,6 +335,10 @@ class Site extends Node:
 		var posts: Array[Vector3] = []
 		if not hoisted:
 			posts = await arena.builder.add_edges(root, plan, look, inside, frame, self)
+		if Floors.plan_of(tower, number) == "railway" and not how.has("holes"):
+			var line := Arena.Train.new()
+			root.add_child(line)
+			await line.setup(arena, number, plan, look, self)
 		if inside:
 			await inside.put_frames(root, self)
 		if frame:

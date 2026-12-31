@@ -60,6 +60,25 @@ func _init() -> void:
 	beam.shadow_enabled = true # the one light with a shadow here: everybody at the grave throws a long one
 	beam.shadow_bias = 0.06
 	add_child(beam)
+	glare.mesh = QuadMesh.new()
+	glare.material_override = glares()
+	glare.position = Vector3(0, 0, -0.4)
+	beam.add_child(glare)
+	cabin.position = Vector3(0.2, 0.7, 0.0)
+	cabin.omni_range = 5.5
+	cabin.light_color = Color("ff9a50")
+	cabin.light_energy = 3.2
+	add_child(cabin)
+	work.light_color = Color("d4e2ff") # cold, so the soldier stands out from the orange cabin
+	add_child(work)
+	ray = Beam.new(LONG, 0.24, OPENS)
+	beam.add_child(ray)
+	dress_soldier()
+	for m: Node in find_children("*", "GeometryInstance3D", true, false):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+# What a strong lamp looks like that points at the player. The night train has the same (train.gd).
+static func glares() -> StandardMaterial3D:
 	var round_ := GradientTexture2D.new()
 	round_.gradient = Gradient.new()
 	round_.gradient.set_color(0, Color.WHITE)
@@ -77,22 +96,7 @@ func _init() -> void:
 	bright.billboard_keep_scale = true
 	bright.disable_fog = true
 	bright.albedo_texture = round_
-	glare.mesh = QuadMesh.new()
-	glare.material_override = bright
-	glare.position = Vector3(0, 0, -0.4)
-	beam.add_child(glare)
-	cabin.position = Vector3(0.2, 0.7, 0.0)
-	cabin.omni_range = 5.5
-	cabin.light_color = Color("ff9a50")
-	cabin.light_energy = 3.2
-	add_child(cabin)
-	work.light_color = Color("d4e2ff") # cold, so the soldier stands out from the orange cabin
-	add_child(work)
-	ray = Beam.new(LONG, 0.24, OPENS)
-	beam.add_child(ray)
-	dress_soldier()
-	for m: Node in find_children("*", "GeometryInstance3D", true, false):
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return bright
 
 func turn_blades(delta: float) -> void:
 	rotor.rotation.y += delta * 26

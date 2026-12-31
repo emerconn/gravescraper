@@ -21,11 +21,12 @@ func _initialize() -> void:
 	a.free()
 	await finish()
 
-func floor_of(n: int, other := false) -> void:
+# rig: with walkways and ramps, whatever the tower has there.
+func floor_of(n: int, rig := false) -> void:
 	ready_again()
 	a.Floors.picked.clear()
-	if other:
-		a.Floors.picked[n] = a.Floors.other_way(TOWER, n)
+	if rig:
+		a.Floors.picked[n] = {plan = "gantry", twist = "crowd"}
 	a.go_to_floor(n)
 	a.timer = INF
 	a.to_spawn = 0

@@ -58,7 +58,7 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, 
 	var corners := []
 	var rails := []
 	var outside := func(at: Vector2i) -> bool: return Floors.WAYS.any(func(way: Vector2i) -> bool: return at + way not in plan)
-	var gates: Dictionary = frame.rig.gates if frame else {}
+	var gates: Dictionary = frame.rig.gates if frame else Arena.Train.gaps(plan) if not b.how.has("holes") else {}
 	for way in Floors.WAYS:
 		if b.tired(): await b.go
 		var none := func(at: Vector2i) -> bool: return plan.get(at, " ") == " "
@@ -105,7 +105,7 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, 
 				if not frame.goes_over(here, way):
 					var over := arena.cell_center(here.x, here.y) + Vector3(way.x, 0, way.y) * (1 + Arena.PARAPET_W / 2)
 					Arena.box(root, over + Vector3.UP * 4.4, Vector3(Arena.CELL, 3.2, Arena.PARAPET_W) if axis == 0 else Vector3(Arena.PARAPET_W, 3.2, Arena.CELL), null, Arena.FENCE) # up to the next floor and no further
-	for gate: Array in gates: # over the ramps down, or you could jump into the shaft off a walkway
+	for gate: Array in gates if frame else {}: # over the ramps down, or you could jump into the shaft off a walkway
 		var here: Vector2i = gate[0]
 		var way: Vector2i = gate[1]
 		if not frame.goes_over(here, way):
@@ -232,7 +232,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					hangs.edges(at, middle, plan, gates)
 				if inside and at in inside.veils and not inside.veils[at].torn:
 					hangs.veil(middle + Vector3.UP * (Shell.DOOR.y - 0.02), inside.veils[at].out, Shell.DOOR.x, Shell.DOOR.y - 0.2, Flutter.VEILS[look.wall][0], inside.veils.keys().find(at))
-				if plan[at] in " PHDO":
+				if plan[at] in " PHDOT":
 					continue
 				d.on = Vector3i(x, 0 if plan[at] in "#c" else Clings.UNDER, y)
 				var sideways := [Vector2i.LEFT, Vector2i.RIGHT].filter(func(way: Vector2i) -> bool: return plan[at + way] == " ")

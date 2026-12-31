@@ -55,6 +55,7 @@ const Lean := preload("res://game/lean.gd")
 const Crane := preload("res://game/crane.gd")
 const Mast := preload("res://game/mast.gd")
 const Slab := preload("res://game/slab.gd")
+const Train := preload("res://game/train.gd")
 const Net := preload("res://game/net.gd")
 const Coop := preload("res://game/coop.gd")
 const Mason := preload("res://game/mason.gd")
@@ -160,6 +161,7 @@ var goal: Goals # what this floor wants from you besides killing everybody, or n
 var rig: Rig # what makes the floor an oil rig, or null
 var carriers := Carrier.new() # which enemies bring an item, and which brought items lie about
 var crane: Crane # the crane that the floor hangs from, or null
+var train: Train # the night train that goes through the floor, or null
 var slab: Slab # the next floor that hangs over this one as a weapon, or null
 var mast: Node3D # and the crane's mast, from the floor before to the floor after the crane floor, or null
 var lean := Lean.new(self) # how far the floor leans, and which way
@@ -604,7 +606,7 @@ static func cells_of(r: Rect2i) -> Array:
 
 # The bare floor, in metres.
 static func ground_plan(tower: int, floor_number: int) -> Array:
-	return pieces(Floors.generate(tower, floor_number), ".#cPSHD/", 99).map(func(r: Rect2i) -> Rect2: return Rect2(r.position * CELL, r.size * CELL))
+	return pieces(Floors.generate(tower, floor_number), ".#cPSHD/T", 99).map(func(r: Rect2i) -> Rect2: return Rect2(r.position * CELL, r.size * CELL))
 
 # The whole of a floor that the player can stand on, at once. During play, ask the mason instead: build_floor makes a frame late.
 func build_floor(floor_number: int) -> Node3D:
@@ -975,7 +977,7 @@ func start_wave() -> void:
 		coop.net.tell("wave", [wave, to_spawn])
 	if goal:
 		player.last.goes_on()
-	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else "THE NEXT FLOOR HANGS ON CHAINS" if slab else Floors.TWISTS[twist()].name if twist() else "THE BLACK FORGE IS OUT THERE" if Floors.has_press(wave) and wave <= Floors.PRESSES else Floors.theme(tower_seed, wave).name], true)
+	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else "%s\n%s" % [Floors.NAMES.railway, Floors.TWISTS[twist()].name] if train and twist() else "THE NEXT FLOOR HANGS ON CHAINS" if slab else Floors.TWISTS[twist()].name if twist() else Floors.NAMES.railway if train else "THE BLACK FORGE IS OUT THERE" if Floors.has_press(wave) and wave <= Floors.PRESSES else Floors.theme(tower_seed, wave).name], true)
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 
@@ -1263,6 +1265,7 @@ func settle_in(floor_number: int) -> void:
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")
 	goal = level.get_node_or_null("goal")
+	train = level.get_node_or_null("train")
 	relic = level.get_node_or_null("was_goal")
 	vigil = null
 	crane = level.get_node_or_null("crane")

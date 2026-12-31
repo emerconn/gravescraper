@@ -322,7 +322,7 @@ func survey() -> void:
 				edges.append([at, way, arena.cell_center(at.x, at.y) + Vector3(way.x, 0, way.y) + Vector3.UP * Arena.floor_y(arena.wave)])
 
 func open_air(at: Vector2i, way: Vector2i) -> bool:
-	return arena.map.get(at + way, " ") == " " and arena.map.get(at + way * 2, " ") == " " and not (arena.rig and Vector3i(at.x + way.x, -1, at.y + way.y) in arena.rig.rig.decks)
+	return arena.map.get(at, " ") != "T" and arena.map.get(at + way, " ") == " " and arena.map.get(at + way * 2, " ") == " " and not (arena.rig and Vector3i(at.x + way.x, -1, at.y + way.y) in arena.rig.rig.decks)
 
 # The wall that everybody this player threw off climbs.
 func settle(by: int, at: Vector2i, way: Vector2i, s := 0.0) -> void:

@@ -169,7 +169,7 @@ func wind() -> float:
 # --- Finding one ---
 
 func stands(c: Vector2i, no: int) -> bool:
-	return arena.map.get(c, " ") not in " #c/" if no == 0 else arena.rig != null and Vector3i(c.x, no, c.y) in arena.rig.rig.decks
+	return arena.map.get(c, " ") not in " #c/T" if no == 0 else arena.rig != null and Vector3i(c.x, no, c.y) in arena.rig.rig.decks
 
 # Whether the player can hold on to the edge from outside there. Along a wall the player can, though there's no way up.
 func goes_on(c: Vector2i, no: int) -> bool:

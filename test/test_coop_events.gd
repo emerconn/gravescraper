@@ -840,6 +840,14 @@ func amid4() -> void:
 					a.worm.calls()
 					await until(func() -> bool: return a.worm.mood == "signs" or not a.worm.asked, 9)
 			check(await until(func() -> bool: return a.worm.mood == "goes", 9), "the worm comes")],
+		["the night train", 3, func() -> void:
+			await until(func() -> bool: return a.level.has_meta("dressed"), 9)
+			if a.train.t < INF:
+				a.train.ends()
+			a.train.taken = 3
+			a.train.gore.slice(0, 3).map(func(m: Node3D) -> void: m.show())
+			a.train.comes(-1)
+			await wait(0.5)],
 	])
 
 # The first floor from there on that a worm could have.
@@ -880,6 +888,8 @@ func friends_join(scenes: Array) -> void:
 			check(await until(func() -> bool: return a.coop.mates.is_empty(), 30), "%s: ONE is alone" % name)
 			if name == "a blackout":
 				a.Floors.picked[2] = {plan = "yard" if a.Floors.NAMES.has("yard") else a.Floors.NAMES.keys()[1], twist = "blackout"}
+			if name == "the night train":
+				a.Floors.picked[3] = {plan = "railway", twist = "crowd"}
 			if name not in ["the first tide", "the helicopter"]:
 				a.go_to_floor(s[1])
 			a.rare.clear()
@@ -961,6 +971,8 @@ func friends_join(scenes: Array) -> void:
 func is_same_there(key: String, mine: Variant, from_friend: Variant) -> bool:
 	if key == "steps":
 		return mine.size() == from_friend.size() and range(mine.size()).all(func(k: int) -> bool: return absi(mine[k] - from_friend[k]) <= 6)
+	if key == "train" and mine and from_friend: # when the nose reaches the floor, by the clock on the wall
+		return mine.slice(1) == from_friend.slice(1) and absf(mine[0] - from_friend[0]) < 0.4
 	return str(mine) == str(from_friend)
 
 func whole_game() -> Dictionary:
@@ -987,6 +999,7 @@ func whole_game() -> Dictionary:
 		worm = [a.Worm.Tunnel.mouths(a), a.level.get_meta("wrecks", []).filter(func(w: Array) -> bool: return w[0] == "arch").size(), a.worm.left],
 		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
 		cut = a.shell.lamps.map(func(l: Dictionary) -> bool: return l.get("cut", false)) if a.shell else [],
+		train = [Time.get_unix_time_from_system() - a.train.t, a.train.way, a.train.taken, a.train.gore.filter(func(m: Node3D) -> bool: return m.visible).size()] if a.train and a.train.t < INF else [],
 		slab = [a.slab.mood, a.slab.gone, a.slab.chains.map(func(x: Dictionary) -> bool: return x.left > 0)] if a.slab else [],
 		crane = [a.crane.mood, snappedf(a.crane.out, 0.34), a.crane.chains.map(func(x: Dictionary) -> String: return x.state), a.crane.falling.get("k", -1), a.crane.homeward] if a.crane else [],
 		wrecked = broken_on(a.holes, a.map, a.shell).slice(1), antennas = tags.filter(func(t: int) -> bool: return c.roll[t].kind == "climber").map(func(t: int) -> Array: return [c.roll[t].antenna.stage, c.roll[t].antenna.rounds]),

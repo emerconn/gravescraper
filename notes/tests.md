@@ -66,7 +66,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `guns`, `aims`, `fits`, `bow`, `rope` | `test_guns.gd`, `test_fits.gd`, `test_rope.gd` | Every gun at every level. Blades, sights, shots. Attachments. The bow |
 | `gore`, `wares`, `noises` | `test_gore.gd`, `test_wares.gd` | Wounds, pickups, stairs, fire, spitters. Reloads, blows, upgrades, console, boss. Every sound, really made |
 | `fliers`, `drones`, `mech` | `test_fliers.gd`, `test_mech.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
-| `kaboom`, `topple` | `test_kaboom.gd` | The KABOOM. The skyscraper falls |
+| `kaboom`, `topple` | `test_kaboom.gd` | KABOOM, topple |
 | `freefall` to `freefall5` | `test_freefall.gd` | Free fall |
 | `worm`, `throat`, `burst`, `meal`, `mistakes`, `robot` | `test_worm*.gd` | Worm |
 | `bot` | `test_rules.gd` | A bot clears and climbs three floors |
@@ -86,7 +86,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
 | `shaft`, `valves`, `job`, `skipped`, `headroom` | `test_derrick.gd` | BLOW THE RIG. No floor reaches the next floor |
 | `bridge`, `bridge2`, `bridge3`, `crossing` | `test_bridge.gd` | The fallen skyscraper |
-| `slab` to `slab7` | `test_slab.gd` | The next floor crushes the crowd. Mistakes. A bot |
+| `slab` to `slab7`, `train` | `test_slab.gd`, `test_train.gd` | The next floor crushes the crowd. The night train |
 | `clings`, `stands`, `balls` | `test_clings.gd` | No scenery floats (`-- together`). Walls break, and nothing hangs in the air. Mirror balls |
 | `holes`, `doorways`, `upstairs`, `dashes`, `blaze`, `horde` | `test_holes.gd`, `test_blaze.gd`, `test_horde.gd` | Walls, doors and windows break. Fire spreads. Thousands on the wall |
 | `flush` | `test_flush.gd` | No two faces lie in the same place, in any theme |

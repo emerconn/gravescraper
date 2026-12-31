@@ -398,7 +398,7 @@ static func nearest_free(map: Dictionary, solid: Dictionary, from: Vector2i) -> 
 	var least := INF
 	for c: Vector2i in map:
 		var far := Vector2(c - from).length()
-		if far < least and map[c] in ".DSPH" and c not in solid:
+		if far < least and map[c] in ".DSPHT" and c not in solid:
 			least = far
 			best = c
 	return best
@@ -426,7 +426,7 @@ static func spread(map: Dictionary, from: Array[Vector2i], blocked: Dictionary, 
 		k += 1
 		for way in Floors.WAYS:
 			var to := c + way
-			if to not in steps and map.get(to, " ") in ".DSPH" and to not in blocked:
+			if to not in steps and map.get(to, " ") in ".DSPHT" and to not in blocked:
 				steps[to] = steps[c] + 1
 				whose[to] = whose[c]
 				queue.append(to)
@@ -1163,7 +1163,7 @@ func threaten(delta: float) -> void:
 		ahead = ahead.normalized() if ahead.length() > 2 else -me.basis.z
 		var at: Vector3 = me.position + ahead * randf_range(5.5, 10) + ahead.cross(Vector3.UP) * randf_range(-2.4, 2.4)
 		var c: Vector2i = arena.cell_of(at)
-		if arena.map.get(c, " ") in ".SPH" and arena.is_roof(at):
+		if arena.map.get(c, " ") in ".SPHT" and arena.is_roof(at):
 			loose.append({at = Vector3(at.x, Arena.floor_y(arena.wave), at.z), t = 0.85})
 			arena.play("slab_warn", at + Vector3.UP * 3)
 	for l in loose.duplicate():

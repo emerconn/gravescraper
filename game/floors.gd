@@ -1,6 +1,7 @@
 extends RefCounted
 # Generates floor layouts. The same tower seed and floor number always give the same map.
 # ' ' no floor at all  '#' wall  'c' crate (jumpable cover)  'P' player  'S' grave zombies rise from  'H' health pickup  'D' door  '/' under a ramp (rig.gd)
+# 'T' the tracks of the night train (train.gd): floor like any other, but nothing stands there
 #
 # Every floor is a different place: a shell (out in the open, inside a building: shell.gd, or on a rig with walkways at three heights: rig.gd), a theme that goes with the shell (how the floor
 # looks), and a plan. No plan or theme comes back until the other plans or themes of the same shell have been used. Every fifth floor has a boss.
@@ -20,7 +21,7 @@ const HOIST := 7 # the first floor that hangs from a crane, in every run (crane.
 const HOISTS := 0.45 # and how many of the open floors above the second boss do
 const SLAB := 8 # the first floor on which the next floor hangs over the player on chains (slab.gd), in half of all towers
 const SLABS := 0.45 # and how many of the open floors above the second boss do
-const ROOMY := {inside = 1.55, rig = 1.6, crane = 0.95} # walls and shafts take up a lot of the room
+const ROOMY := {inside = 1.55, rig = 1.6, crane = 0.95, railway = 1.5} # walls and shafts take up a lot of the room
 
 # How a theme looks is up to dressing.gd; "wall" and "crate" say which dressing.gd builders to use. Each theme has two separate colours, so the player knows
 # the theme by the colours alone: lamp is the light, shade is what the moon, the air and the dark are toned with. left: how much of all other colours is left (film.gd).
@@ -47,6 +48,7 @@ const PLANS := {
 	streets = {wide = 1.2, shell = "open"}, # solid blocks with streets between the blocks
 	rings = {wide = 1.0, shell = "open"}, # walls inside walls, with gates
 	islands = {wide = 1.05, shell = "open"}, # platforms with bridges between the platforms
+	railway = {wide = 1.0, shell = "open"}, # a goods yard on both sides of the tracks (train.gd)
 	wards = {wide = 1.25, shell = "inside"}, # a corridor with rooms on both sides
 	hall = {wide = 1.1, shell = "inside"}, # a big hall with rooms all around the hall
 	rooms = {wide = 1.15, shell = "inside"}, # rooms that lead into each other
@@ -60,7 +62,7 @@ const PLANS := {
 	crane = {wide = 1.1, shell = "open"}, # nothing but a deck that hangs from a crane, and leans
 }
 # What each is called where you choose your next floor.
-const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS", crane = "FROM A CRANE"}
+const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS", crane = "FROM A CRANE", railway = "THE NIGHT TRAIN"}
 # What can be different about the other floor the player could climb to: worse in one way, and worth the trouble in another. from: which floor.
 # arena.gd does all the twists: search for the name in quotes.
 const TWISTS := {
@@ -192,7 +194,7 @@ static func other_way(tower: int, floor_number: int) -> Dictionary:
 	if rng.randf() < 0.75: # something else altogether
 		plans = plans.filter(func(k: String) -> bool: return PLANS[k].shell != turn_of(tower, floor_number)[0])
 	var twists := TWISTS.keys().filter(func(k: String) -> bool: return TWISTS[k].from <= floor_number and (not TWISTS[k].has("grown") or k in grown))
-	var plan: String = plans[rng.randi() % plans.size()]
+	var plan: String = plans[rng.randi() % plans.size()] if floor_number != first_train(tower) else "railway"
 	if plan == "crane": # in the fog the player wouldn't see the floor lean
 		twists = twists.filter(func(k: String) -> bool: return k != "blackout")
 	return {plan = plan, twist = twists[rng.randi() % twists.size()]}
@@ -206,7 +208,7 @@ static func hoisted(tower: int, floor_number: int) -> bool:
 
 # Whether the next floor hangs over this one on chains (slab.gd): only out in the open, never under a boss's floor, with the crane or on a rig.
 static func slabbed(tower: int, floor_number: int) -> bool:
-	if floor_number < SLAB or floor_number % Arena.BOSS_EVERY in [0, Arena.BOSS_EVERY - 1] or falls(tower, floor_number) or shell(tower, floor_number) != "open" or "crane" in [plan_of(tower, floor_number), plan_of(tower, floor_number + 1)]:
+	if floor_number < SLAB or floor_number % Arena.BOSS_EVERY in [0, Arena.BOSS_EVERY - 1] or falls(tower, floor_number) or shell(tower, floor_number) != "open" or plan_of(tower, floor_number) in ["crane", "railway"] or plan_of(tower, floor_number + 1) == "crane":
 		return false
 	var rng := Arena.seeded(hash("%d/%d/chains" % [tower, floor_number]))
 	return has_slab(tower) if floor_number == SLAB else rng.randf() < SLABS
@@ -228,6 +230,10 @@ static func falling_floor(tower: int) -> int:
 		if what == "inside" and not under_roof:
 			under_roof = n
 	return under_roof # 0: one tower in forty has no such floor
+
+# The first floor to which the other of the two ways up leads over the tracks of the night train.
+static func first_train(tower: int) -> int:
+	return 3 + absi(hash("%d train" % tower)) % 2
 
 static func has_slab(tower: int) -> bool:
 	return hash("%d slab" % tower) % 2 == 0
@@ -282,7 +288,8 @@ static func usual_plan(tower: int, floor_number: int) -> String:
 	var turn := turn_of(tower, floor_number)
 	if floor_number == 2: # a corridor full of doors, to begin with
 		return "wards"
-	return take_turns(PLANS.keys().filter(func(k: String) -> bool: return k not in ["arena", "crane"] and PLANS[k].shell == turn[0]), turn[1], "%d plans %s" % [tower, turn[0]])
+	var not_here := ["arena", "crane"] + (["railway"] if floor_number < 2 * Arena.BOSS_EVERY or falls(tower, floor_number) else []) # floor 8 or 9 has the bridge
+	return take_turns(PLANS.keys().filter(func(k: String) -> bool: return k not in not_here and PLANS[k].shell == turn[0]), turn[1], "%d plans %s" % [tower, turn[0]])
 
 static func weather(tower: int, floor_number: int) -> String:
 	if floor_number < 3:
@@ -294,11 +301,11 @@ static func weather(tower: int, floor_number: int) -> String:
 static func area(tower: int, floor_number: int) -> Rect2i:
 	var rng := Arena.seeded(hash("%d/%d/size" % [tower, floor_number]))
 	var plan := plan_of(tower, floor_number)
-	var cells := roundi(mini(START + (floor_number - 1) * GROW, MOST) * ROOMY.get(PLANS[plan].shell if plan != "crane" else plan, 1.0))
+	var cells := roundi(mini(START + (floor_number - 1) * GROW, MOST) * ROOMY.get(plan, ROOMY.get(PLANS[plan].shell, 1.0)))
 	var shape: float = PLANS[plan].wide if rng.randf() < 0.6 else 1 / PLANS[plan].wide
 	var least := Vector2i(Arena.COLS, Arena.ROWS) # with that ring
 	var size := Vector2i(maxi(roundi(sqrt(cells * shape)), least.x - 2), 0)
-	size.y = maxi(roundi(float(cells) / size.x), least.y - 2)
+	size.y = maxi(roundi(float(cells) / size.x), least.y + (9 if plan == "railway" else -2)) # with the tracks, and what lies behind the tracks
 	size.x = roundi(float(cells) / size.y) # in case that was too little
 	size = (size + Vector2i(2, 2)).max(least)
 	if PLANS[plan].shell == "rig": # beside the stairs there has to be a shaft
@@ -309,6 +316,8 @@ static func area(tower: int, floor_number: int) -> Rect2i:
 		from[i] = rng.randi_range(ends[0], ends[1])
 		if plan == "islands" or PLANS[plan].shell == "rig": # needs all the room on one side, and not on the side of the landing
 			from[i] = ends[rng.randi() % 2 if i == 0 else 1 - floor_number % 2]
+		elif plan == "railway" and i == 1:
+			from[i] = ends[1 - floor_number % 2]
 		elif plan == "crane": # the same on every side of the hook
 			from[i] = (least[i] - size[i]) / 2
 	return Rect2i(from, size)
@@ -386,13 +395,14 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 		"islands": islands(rng, map, inside, floor_number)
 		"arena": arena(rng, map, inside)
 		"crane": deck(rng, map, inside, floor_number)
+		"railway": railway(rng, map, inside, floor_number)
 		"wards": wards(rng, map, inside)
 		"hall": hall(rng, map, inside)
 		"gantry", "derrick", "stacks": yard(rng, map, inside)
 	var shafts: Array[Rect2i] = []
 	if PLANS[plan].shell == "rig":
 		shafts = Rig.shafts(rng, map, inside, floor_number, plan)
-	elif plan not in ["islands", "crane"] and rng.randf() < 0.4: # the same on both sides
+	elif plan not in ["islands", "crane", "railway"] and rng.randf() < 0.4: # the same on both sides
 		for at: Vector2i in map:
 			var other := Vector2i(all.position.x + all.end.x - 1 - at.x, at.y)
 			if at.x < other.x:
@@ -402,7 +412,7 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 	fill(map, landing(floor_number), ".")
 	fill(map, lane(floor_number), ".")
 	var indoors: bool = PLANS[plan].shell == "inside"
-	if floor_number > 1 and plan not in ["islands", "crane"] and PLANS[plan].shell != "rig" and rng.randf() < (0.7 if not indoors else 0.25):
+	if floor_number > 1 and plan not in ["islands", "crane", "railway"] and PLANS[plan].shell != "rig" and rng.randf() < (0.7 if not indoors else 0.25):
 		cut_away(rng, map, inside, floor_number)
 	if floor_number == 1:
 		fill(map, Rect2i(7, Arena.ROWS - 4, 3, 3), ".")
@@ -415,7 +425,7 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 	elif PLANS[plan].shell == "rig":
 		laid = Rig.lay(rng, map, inside, floor_number, plan, shafts)
 		join(map, inside)
-	bury(rng, map, floor_number, inside if plan == "crane" else Rect2i())
+	bury(rng, map, floor_number, inside if plan == "crane" else Rect2i(), beyond(floor_number, inside) if plan == "railway" else Rect2i())
 	return [map, laid, roof_of(tower, floor_number, map) if indoors else {}]
 
 # Inside, the stairs and the space for the shops are separate rooms, with walls around the rooms and ways out every few metres.
@@ -534,8 +544,8 @@ static func flood(map: Dictionary, reached: Dictionary, start: Vector2i) -> void
 				queue.append(at + way)
 
 # Graves all over, so there's always one near the player but not too near, and somewhere the one medkit.
-# hangs: the floor hangs from chains at the corners, so the corners have to stay clear
-static func bury(rng: RandomNumberGenerator, map: Dictionary, floor_number: int, hangs := Rect2i()) -> void:
+# hangs: the floor hangs from chains at the corners, so the corners have to stay clear. most: where three of four graves belong
+static func bury(rng: RandomNumberGenerator, map: Dictionary, floor_number: int, hangs := Rect2i(), most := Rect2i()) -> void:
 	var free: Array[Vector2i] = []
 	for at: Vector2i in map:
 		var corner := mini(at.x - hangs.position.x, hangs.end.x - 1 - at.x) < 3 and mini(at.y - hangs.position.y, hangs.end.y - 1 - at.y) < 3
@@ -543,9 +553,11 @@ static func bury(rng: RandomNumberGenerator, map: Dictionary, floor_number: int,
 			free.append(at)
 	var graves: Array[Vector2i] = []
 	var want := clampi(free.size() / GRAVES, 8, 20)
+	var there: Array[Vector2i] = free.filter(func(at: Vector2i) -> bool: return most.has_point(at))
 	for apart: int in [6, 4, 2]:
 		for tries in want * 6:
-			var at := free[rng.randi_range(0, free.size() - 1)]
+			var from: Array[Vector2i] = there if there and graves.size() % 4 else free
+			var at := from[rng.randi_range(0, from.size() - 1)]
 			if graves.size() < want and graves.all(func(g: Vector2i) -> bool: return (g - at).length_squared() >= apart * apart):
 				graves.append(at)
 				map[at] = "S"
@@ -880,6 +892,33 @@ static func deck(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, fl
 			put.append(here)
 			fill(map, here, "#" if i < 3 else "c")
 			break
+
+# The rows that the tracks take, on the side away from the landing. That far from the middle of the tower an avenue runs between the skyscrapers (city.gd), so the
+# tracks go on out there, and the player sees the train come from half a kilometre away.
+static func tracks(floor_number: int) -> Rect2i:
+	return Rect2i(-60, -4 if floor_number & 1 else Arena.ROWS + 2, 120, 2)
+
+# The part of the floor on the other side of the tracks. Most graves are there, so the crowd has to come across.
+static func beyond(floor_number: int, inside: Rect2i) -> Rect2i:
+	var rails := tracks(floor_number)
+	var on := inside
+	if floor_number & 1:
+		on.end.y = rails.position.y
+	else:
+		on.position.y = rails.end.y
+		on.end.y = inside.end.y
+	return on
+
+# Goods on both sides of the tracks: long piles and containers beside the tracks, with a way across every few metres, and open ground right at the rails.
+static func railway(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, floor_number: int) -> void:
+	yard(rng, map, inside)
+	var rails := tracks(floor_number).intersection(inside)
+	fill(map, rails.grow_individual(0, 1, 0, 1), ".")
+	for side: int in [rails.position.y - 2, rails.end.y + 1]:
+		fill(map, Rect2i(rails.position.x, side, rails.size.x, 1), ".")
+		for piece: Array in cuts(rng, rails.position.x + rng.randi_range(1, 3), rails.end.x - 1, 2, 4, 3):
+			fill(map, Rect2i(piece[0], side, piece[1], 1), "#" if rng.randf() < 0.45 else "c")
+	fill(map, rails, "T")
 
 # Room to run, with things to run around.
 static func arena(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) -> void:

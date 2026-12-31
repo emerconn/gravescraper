@@ -123,7 +123,7 @@ func is_floor(at: Vector3, normal: Vector3) -> bool:
 	if not ground or normal.y < 0.9 or absf(at.y - arena.level.global_position.y) > 0.16:
 		return false
 	var cell: Vector2i = arena.cell_of(at)
-	return arena.map.get(cell, " ") in ".SP" and not well.has_point(cell)
+	return arena.map.get(cell, " ") in ".SPT" and not well.has_point(cell)
 
 # Blood lands on the floor. True if the floor took the blood, so nobody else has to.
 func lands(at: Vector3, normal: Vector3, size: float, color: Color, thin := 1.0, turned := randf()) -> bool:

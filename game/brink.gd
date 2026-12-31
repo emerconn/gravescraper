@@ -92,7 +92,7 @@ static func ahead(e: CharacterBody3D, way: Vector3, far: float) -> Dictionary:
 	return {}
 
 static func stands(a: Node3D, c: Vector2i, level: int) -> bool:
-	return a.map.get(c, " ") not in " #c" if level == 0 else a.rig and Vector3i(c.x, level, c.y) in a.rig.rig.decks
+	return a.map.get(c, " ") not in " #cT" if level == 0 else a.rig and Vector3i(c.x, level, c.y) in a.rig.rig.decks
 
 # A ramp leaves there, or another one arrives, so there's no edge.
 static func is_way_on(a: Node3D, c: Vector2i, side: Vector2i, level: int) -> bool:
