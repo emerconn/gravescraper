@@ -72,7 +72,7 @@ func _init(on: Node3D) -> void:
 	hide()
 
 func opens() -> void:
-	if wants or grave.how not in ["menu", "pause", "death", "out"] or not grave.landed:
+	if wants or grave.how not in ["menu", "death", "out"] or not grave.landed:
 		return
 	if not things:
 		builds()

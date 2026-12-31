@@ -51,6 +51,7 @@ The user (issue 7): the tree mostly unlocks options, with one branch for each bu
 - **The light** (`LIGHTS`): cold lamps behind the crown draw the edges, a little cold light comes from the front, and the lantern by the nails is the only warm light on the ground. Every bought thing has a flame.
 - **No orange walls** (`goes_down` in `city.gd`): the shader of the towers paints the glow of the streets on every wall near the ground, for a player who looks down from the tower. From the cemetery the walls behind the tree were flat orange (2026-12-31).
 - **The name of the game** goes up on the ropes meanwhile, or the letters hang in the crown.
+- **Only before a climb and after a climb** (`bars` in `pages.gd`; the user, 2026-12-31): in the pause of a running climb there's no tab, and `tree` in the console shows no tree.
 - **The way there** is the tab THE DEAD TREE, a door and no page (`door` in `pages.gd`), so `names` stays the list of pages. The tab glows while the player can pay for something. Who has set VIEW MOVEMENT to nothing is there at once.
 - **Built when the player first goes there**, hidden otherwise: no frame and no light is lost in the menu.
 - **What the player reads** is only about the thing under the mouse, in three lines. Everything else says what the thing is without words: colour and flame for what the player owns, pale in the moonlight with a price for the rest, no price for what the branch hasn't grown to yet.

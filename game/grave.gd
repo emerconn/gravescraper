@@ -790,6 +790,7 @@ func open(state: String) -> void:
 	end_lobby() # another one begins as soon as the player lies there
 	shown = false
 	pages.shuts()
+	pages.bars(Yew.TAB, state == "pause") # the tree is for before a climb and after a climb, never for the middle (the user)
 	reveal()
 	landed = state != "death"
 	visible = true

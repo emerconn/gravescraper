@@ -464,11 +464,13 @@ func do_tree(arg: String, number: int) -> String:
 		else:
 			return "Which? all, bare, real, a number of nails, " + ", ".join(nails.ALL.keys())
 		arena.Floors.grown.assign(nails.open)
+	if not arg and arena.wave > 0 and not arena.over:
+		return "The tree is only there before a climb and after a climb. %d nails" % nails.nails
 	if not arg and DisplayServer.get_name() != "headless" and not arena.over:
 		hide()
 		arena.hud.lie_down()
 		arena.playing = false
-		arena.hud.grave.open("menu" if arena.wave < 1 else "pause")
+		arena.hud.grave.open("menu")
 		arena.hud.grave.yew.opens()
 	return "%d nails, %d of %d on the tree" % [nails.nails, nails.open.size(), nails.ALL.size()]
 

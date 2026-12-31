@@ -25,6 +25,7 @@ var page := FIRST # which one is open
 var names: Array[String] = [FIRST, "GRAPHICS", "CONTROLS", "COMFORT", "SOUND"]
 var writers := {} # of each page: what writes the page
 var doors := {} # of a tab that leads out of the grave (yew.gd): what a click does, instead of opening a page
+var shut := {} # tabs that lead nowhere now, so nobody sees the tab
 var writes := "" # the page that is being written, "" for what is on every page
 var done := {FIRST: true} # which pages have been written
 var turned := 9.0 # seconds since the player opened the page
@@ -48,6 +49,15 @@ func add(name: String, writer: Callable) -> void:
 func door(name: String, leads: Callable) -> void:
 	doors[name] = leads
 
+# Whether the player may go through there now.
+func bars(name: String, much: bool) -> void:
+	if shut.has(name) != much:
+		if much:
+			shut[name] = true
+		else:
+			shut.erase(name)
+		hang_tabs()
+
 # The page is gone, with everything that was written on the page.
 func drop(name: String) -> void:
 	if name not in names:
@@ -65,7 +75,7 @@ func drop(name: String) -> void:
 
 # The tabs, side by side with the same gaps whatever the names.
 func hang_tabs() -> void:
-	var tabs: Array = names + doors.keys()
+	var tabs: Array = names + doors.keys().filter(func(name: String) -> bool: return not shut.has(name))
 	var long: float = tabs.reduce(func(sum: float, n: String) -> float: return sum + Letters.signs.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x / (48 * 0.714), 0.0)
 	var fits := minf(1, ROOM / (long * 0.052 + 0.13 * (tabs.size() - 1))) # with FRIENDS and more the letters get a little smaller, or the outer tabs would stand in the side walls
 	var size := 0.052 * fits

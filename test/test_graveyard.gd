@@ -185,6 +185,13 @@ func place() -> void:
 		if yew.up <= 0:
 			break
 	check(not yew.visible and grave.writing.any(func(n: Node3D) -> bool: return n.visible), "and the player lies in the grave again, with the writing on the walls")
+	# Never in the middle of a climb (the user)
+	var tabs := func() -> int: return grave.spots.filter(func(s: Dictionary) -> bool: return s.get("tab", "") == grave.Yew.TAB).size()
+	grave.open("pause")
+	yew.opens()
+	check(tabs.call() == 0 and not yew.wants, "in the pause of a climb no tab leads to the tree")
+	grave.open("menu")
+	check(tabs.call() == 1, "and after the climb the tab is back")
 	a.free()
 
 func kits() -> void:
