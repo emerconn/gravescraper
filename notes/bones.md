@@ -43,3 +43,5 @@ The frame, the numbers and the reload are in `armory.gd` and `guns.gd`, as for e
 - **MARROW CANDLE** sets enemies on fire. **KNUCKLEBONES:** after eight kills G rolls five new bones (`rolls`), and the small bones in the cup rattle when the time has come. `pose` runs every frame and nothing puts the group `dice` back, so the place is set anew each time and never added to.
 
 Measured on 2026-12-31, with twelve walkers: 234 frames a second with the bone gun, 232 with the rifle, 224 while acid flies, and no slow frame while the bones are cut.
+
+`dentures` fires all eight barrels, reloads the ribs and rolls the dice. The bare frame shares the walker crack. Acid hisses on the damage ticks, with no loop left on a lost limb.

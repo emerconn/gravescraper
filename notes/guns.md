@@ -102,3 +102,4 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 - Dry Contact bus for slide and magazine. `slide_back` on pull, `rack` on stop. Keep the hand jolt on the old frame. Compare `--fight=reload_pistol,reload_belt,reload_smg,reload_tape,reload_rifle`.
 - `brass.out` uses shader flight time and velocity for first contact, friends included. No ground, no clink. Apache, belt and drone have distinct cases.
 - Hunger sets the shot, pitch and gain for friends too. See [glutton](glutton.md).
+- Tooth shots follow the barrel. See [bones](bones.md).

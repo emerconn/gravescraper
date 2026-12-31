@@ -20,6 +20,8 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	gun_bone = 21.0, gun_shin = 19.0, gun_spit = 20.0, gun_teeth = 20.0, gun_humerus = 27.0,
+	gun_flint = 24.0, gun_bladder = 19.0, gun_staff = 23.0, gristle_pull = 9.0, acid_flesh = 11.0,
 	hoist_horn = 19.0, hoist_plate = 15.0, hoist_start = 16.0, hoist_motor = 17.0, hoist_load = 17.0,
 	rack_rung = 13.0, brake_slip = 17.0, storey_air = 25.0, storey_hit = 25.0, hoist_window = 16.0,
 	deck_cry = 25.0, deck_body = 13.0, iron_pass = 19.0, coat_hook = 18.0, buffer_spring = 14.0,
@@ -293,6 +295,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	gun_bone = 8.0, gun_shin = 8.0, gun_spit = 8.0, gun_teeth = 8.0, gun_humerus = 10.0,
+	gun_flint = 9.0, gun_bladder = 8.0, gun_staff = 8.0, gristle_pull = 2.0, socket_grind = 0.0,
+	socket_seat = 1.0, ribs_open = 1.0, teeth_pour = 1.0, teeth_seat = 1.0, ribs_shut = 2.0,
+	tooth_grows = -8.0, acid_flesh = -6.0, knuckle_cup = 2.0, dice_stone = 1.0, joints_roll = 2.0,
 	hoist_horn = 2.0, hoist_plate = 3.0, hoist_start = 3.0, hoist_motor = -3.0, hoist_load = -1.0,
 	rack_rung = -4.0, brake_slip = 2.0, storey_air = 3.0, storey_hit = 7.0, hoist_window = 2.0,
 	deck_cry = 4.0, deck_body = 2.0, iron_pass = 4.0, coat_hook = 3.0, hoist_stop = 4.0,
@@ -707,6 +713,10 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	gun_bone = 4, gun_shin = 4, gun_spit = 4, gun_teeth = 4, gun_humerus = 4,
+	gun_flint = 4, gun_bladder = 4, gun_staff = 4, gristle_pull = 2, socket_grind = 2,
+	socket_seat = 2, ribs_open = 2, teeth_pour = 2, teeth_seat = 2, ribs_shut = 2,
+	tooth_grows = 1, acid_flesh = 3, knuckle_cup = 1, dice_stone = 1, joints_roll = 1,
 	hoist_horn = 2, hoist_plate = 2, hoist_start = 1, hoist_motor = 1, hoist_load = 1,
 	rack_rung = 3, brake_slip = 2, storey_air = 2, storey_hit = 2, hoist_window = 3,
 	deck_cry = 2, deck_body = 3, iron_pass = 1, coat_hook = 1, hoist_stop = 1,
@@ -1482,6 +1492,7 @@ static func recipes() -> Dictionary:
 	Foley.glutton_sounds(r)
 	Foley.sail_sounds(r)
 	Foley.hoist_sounds(r)
+	Foley.teeth_sounds(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

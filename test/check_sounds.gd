@@ -51,7 +51,7 @@ func _initialize() -> void:
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
 			a.tower_seed = 11
-		if scenes[i] in ["leather", "feeding", "hydrant", "wrist", "borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["dentures", "leather", "feeding", "hydrant", "wrist", "borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] in ["blocks", "burrow", "breach"]:
 			for tower_seed in range(1, 200): # same long way round as the holes suite
@@ -2832,6 +2832,33 @@ func encounter(a, which: String) -> bool:
 			assert("storey_hit" in a.heard and "iron_pass" in a.heard)
 			p.position = cage.at(cage.MOUTH - cage.out * 1.2) + Vector3.UP * 0.05
 			await frames(522)
+		"dentures":
+			a.wave = 1
+			stand_at(a, p, Vector3(18, 0, 14))
+			p.guns.assign([a.Guns.make("bone", 0, "knuckles", {mag = "bone_mag_host"}), a.Guns.make("rifle")])
+			p.slot = 1
+			p.loadout.equip(0)
+			await frames(48)
+			var g = p.weapon()
+			var e = dummy(a, p.position - p.basis.z * 5)
+			for kind in p.bones.KINDS:
+				g.extras.barrel = "bone_barrel_" + kind
+				if kind == "spitter":
+					p.bones.hits({collider = e, piece = 0, on_piece = Vector3.ZERO}, {damage = 62, melts = true})
+				p.shots.shoot(g)
+				await frames(53)
+			g.ammo = 1
+			Input.action_press("reload")
+			await frames(2)
+			Input.action_release("reload")
+			await frames(142)
+			for k in 8:
+				p.bones.killed()
+			await frames(43)
+			p.bones.rolls(g)
+			await frames(78)
+			for cue in ["gun_bone", "gun_shin", "gun_spit", "gun_teeth", "gun_humerus", "gun_flint", "gun_bladder", "gun_staff", "acid_flesh", "teeth_pour", "knuckle_cup", "joints_roll"]:
+				assert(cue in a.heard, cue + str(a.heard.keys()))
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

@@ -313,7 +313,7 @@ const MODELS := {
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3.ZERO, Vector3.ZERO], [0.24, Vector3(-0.05, -0.2, 0.05), Vector3(0.3, 0, -0.4)], [0.36, Vector3(-0.12, -0.42, 0.12), Vector3(0.7, 0.3, -0.6)], [0.48, Vector3(-0.08, -0.26, 0.06), Vector3(0.3, 0, -0.2)], [0.6, Vector3.ZERO, Vector3.ZERO]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3(0, -0.07, 0.1), Vector3(0.3, 0, 0)], [0.24, Vector3(-0.05, -0.27, 0.15), Vector3(0.3, 0, -0.3)], [0.36, Vector3(-0.12, -0.49, 0.22), Vector3(0.3, 0, -0.3)], [0.48, Vector3(-0.08, -0.33, 0.16), Vector3(0.3, 0, 0)], [0.6, Vector3(0, -0.07, 0.1), Vector3(0.3, 0, 0)], [0.74, Vector3(-0.05, 0.05, 0.2), Vector3(0, 0, 0.4)], [0.9, Vector3.ZERO, Vector3.ZERO]],
 			hammer = [[0, Vector3.ZERO, Vector3.ZERO], [0.74, Vector3.ZERO, Vector3.ZERO], [0.82, Vector3.ZERO, Vector3(0.7, 0, 0)], [0.86, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.15, "", "rib_snap", 1.2, -3], [0.4, "", "bone_chips", 1.0, 1], [0.6, "seat", "bone_splits", 1.15, -2], [0.84, "rack", "bare_bone", 0.9]],
+		events = [[0.15, "", "ribs_open"], [0.4, "", "teeth_pour"], [0.6, "seat", "teeth_seat"], [0.84, "rack", "ribs_shut"]],
 	},
 	scythe = {
 		hands = ["shaft", "shaft", "shaft"], grip = Vector3(0, 0, 0.32), fore = Vector3(0, 0, -0.12),

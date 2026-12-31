@@ -102,7 +102,7 @@ const ALL := {
 		again = {what = "bursts, and each meal heals you", heals = 5},
 	},
 	bone = { # a bare frame. What the gun does comes from the bones of the dead (bones.gd). heads: how much more a head takes. melts, grows, returns, heals: in bones.gd
-		weight = 3.0, name = "BONE GUN", what = "put the bones of the dead on the gun with F", wonder = true, bones = true, report = "nail_gun", damage = 62, delay = 0.3, spread = 0.006, mag = 10, reserve = 120, reload = 1.7, glow = "ffcf7a",
+		weight = 3.0, name = "BONE GUN", what = "put the bones of the dead on the gun with F", wonder = true, bones = true, report = "bone", damage = 62, delay = 0.3, spread = 0.006, mag = 10, reserve = 120, reload = 1.7, glow = "ffcf7a",
 		muzzle = -0.295,
 		pap = {name = "FAMILY TOMB", what = "every bone does more", damage = 125, mag = 16, reserve = 200},
 	},

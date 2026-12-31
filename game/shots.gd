@@ -127,6 +127,16 @@ func shoot(g: Dictionary) -> void:
 		report = ["gun_scythe", "gun_reverse", "gun_cleave", "gun_reap", "gun_hook"][me.blows.combo]
 	var speed: float = [1.0, 0.93, 0.86][g.level]
 	var gain := -1.5 if s.has("blast") else 0.0
+	if report == "gun_bone":
+		var barrel: String = g.get("extras", {}).get("barrel", "")
+		match barrel:
+			"bone_barrel_runner": report = "gun_shin"
+			"bone_barrel_spitter": report = "gun_spit"
+			"bone_barrel_host": report = "gun_teeth"
+			"bone_barrel_brute": report = "gun_humerus"
+			"bone_barrel_gargoyle": report = "gun_flint"
+			"bone_barrel_floater": report = "gun_bladder"
+			"bone_barrel_summoner": report = "gun_staff"
 	if report == "gun_glutton":
 		var full: float = me.glutton.fed(g)
 		report = "gun_hoarse" if full < 0.26 else "gun_ravenous" if full > 0.72 else report

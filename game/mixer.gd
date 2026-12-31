@@ -6,7 +6,8 @@ extends RefCounted
 const Sfx := preload("res://game/sfx.gd")
 const BASES := ["World", "Rooftop", "Behind", "Across", "Contact", "Reload"]
 const GROUPS := {
-	guns = ["gun_hoarse", "gun_glutton", "gun_ravenous", "belly_grumble", "belly_growl", "belly_whine", "iron_teeth", "bite_snarl", "hand_chew", "brass_chew", "full_burp", "meat_gulp", "snout_snap", "pocket_meat", "pocket_bite", "floor_tear", "stomach_spray",
+	guns = ["gun_bone", "gun_shin", "gun_spit", "gun_teeth", "gun_humerus", "gun_flint", "gun_bladder", "gun_staff", "gristle_pull", "socket_grind", "socket_seat", "ribs_open", "teeth_pour", "teeth_seat", "ribs_shut", "tooth_grows", "knuckle_cup", "dice_stone", "joints_roll",
+		"gun_hoarse", "gun_glutton", "gun_ravenous", "belly_grumble", "belly_growl", "belly_whine", "iron_teeth", "bite_snarl", "hand_chew", "brass_chew", "full_burp", "meat_gulp", "snout_snap", "pocket_meat", "pocket_bite", "floor_tear", "stomach_spray",
 		"rounds_home",
 		"bone_grip",
 		"straw_cry",
@@ -64,7 +65,8 @@ const GROUPS := {
 		"wall_load", "gift_taken", "gift_arm", "dives_in", "limb_door", "rib_drag", "floor_teeth", "shin_flop", "shin_slip", "stub_flip", "fingernails", "limb_pull", "nerve_jolt", "heap_trample", "heap_pile", "heap_wall", "heap_leaks", "heap_winded", "heap_rush", "heap_coil", "heap_warn", "heap_air", "palm_roll", "sole_roll", "last_chest", "back_unzips",
 		"heap_unwinds", "heap_fury", "last_throat", "sewn_head", "sewn_arm", "heap_folds", "thread_break", "heap_listens", "heap_slam", "heap_flung", "heap_spring", "sewn_loose", "skull_butt", "ear_bite", "sewn_grip", "stone_teeth", "heap_rakes", "teeth_clash", "heap_swipe", "draw_breath", "below", "chunk", "crop", "split", "stone_wing", "acid",
 		"lob", "spit", "awaken", "four_arms", "arm_flop", "flesh_drop", "flesh_burst"],
-	around = ["hoist_horn", "hoist_plate", "hoist_start", "hoist_motor", "hoist_load", "rack_rung", "brake_slip", "storey_air", "storey_hit", "hoist_window", "iron_pass", "coat_hook", "hoist_stop", "buffer_spring", "cable_part", "cage_scrape", "cage_street",
+	around = ["acid_flesh",
+		"hoist_horn", "hoist_plate", "hoist_start", "hoist_motor", "hoist_load", "rack_rung", "brake_slip", "storey_air", "storey_hit", "hoist_window", "iron_pass", "coat_hook", "hoist_stop", "buffer_spring", "cable_part", "cage_scrape", "cage_street",
 		"sail_lift", "sail_ribs", "sail_gasp", "sails_open", "sail_beat", "beat_dust", "sail_air", "torn_flap", "sail_hole", "sails_shut", "sail_joint", "sail_away",
 		"reel_glass", "box_fall", "drag_canvas", "reel_grip", "valve_start", "hose_kick", "nozzle_roar", "wet_wall", "wet_hide", "wet_pane", "valve_shut", "brass_whip", "canvas_end", "wet_arc",
 		"vein_pull", "glove_spasm", "slip_grip", "glove_smack", "saw_draw", "saw_cloth", "saw_flesh", "saw_bone", "last_sinew", "sawn_gasp", "wrist_drop", "wrist_roll", "wrist_earth", "glove_skip", "ankle_jerk", "wet_pocket", "glove_drum",

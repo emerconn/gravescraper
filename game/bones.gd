@@ -369,7 +369,7 @@ func takes() -> void:
 		return
 	var e: Node3D = target.on
 	e.set_meta("boned", e.get_meta("boned", []) + [target.piece])
-	arena.play("rib_snap", target.at, randf_range(0.85, 1.1), 3)
+	arena.play("gristle_pull", target.at, randf_range(0.87, 1.11))
 	arena.spray(target.at, (me.camera.global_position - target.at).normalized() + Vector3.UP, 1.5)
 	e.wound(target.piece, Vector3.ZERO, 260)
 	var part := "bone_%s_%s" % [target.place, target.kind]
@@ -401,7 +401,7 @@ func step(delta: float) -> void:
 		if grown > g.stats.grows:
 			grown = 0.0
 			g.ammo += 1
-			arena.play("bone_chips", null, randf_range(1.3, 1.6), -12)
+			arena.play("tooth_grows", null, randf_range(0.88, 1.17))
 
 func arrives(delta: float) -> void:
 	for f: Dictionary in flying.duplicate():
@@ -420,8 +420,8 @@ func arrives(delta: float) -> void:
 		me.kick.speed += Vector3(2.6, randfn(0, 1.2), randfn(0, 2))
 		me.shove.speed += Vector3(0, -0.5, 0.9)
 		me.rattle(0.55)
-		arena.play("grind_bone", null, randf_range(0.9, 1.1), 1)
-		arena.play("bare_bone", null, 0.8, 2)
+		arena.play("socket_grind")
+		arena.play("socket_seat")
 		for k in 2:
 			arena.burst(me.hands[0].global_transform * Vector3(0, 0, -0.12), Color(["e8dcc0", "8a1412"][k]), [12, 8][k], 0.018)
 
@@ -449,6 +449,8 @@ func eats_on(delta: float) -> void:
 		d.next = MELTS.every
 		var e: Node3D = d.who
 		var at: Vector3 = e.pieces[d.piece].mesh.global_transform * d.at
+		if Time.get_ticks_msec() - arena.heard.get("acid_flesh", -500) > 112:
+			arena.play("acid_flesh", at, randf_range(0.95, 1.14), clampf((d.left - 0.23) * 10, -9, 0))
 		var fizz = arena.burst(at, Color("9ae02a"), 7, 0.03)
 		fizz.direction = Vector3.UP
 		fizz.spread = 40
@@ -465,7 +467,7 @@ func killed() -> void:
 	if g.stats.has("rolls") and g.get("rolled", 0) < ROLLS:
 		g.rolled = g.get("rolled", 0) + 1
 		if g.rolled == ROLLS:
-			arena.play("bone_chips", null, 1.4, 2)
+			arena.play("knuckle_cup")
 	if g.stats.has("returns"):
 		g.ammo = mini(g.ammo + g.stats.returns, g.stats.mag)
 	if g.stats.has("heals") and not me.down:
@@ -482,8 +484,8 @@ func rolls(g: Dictionary) -> void:
 	me.loadout.rebuild(me.slot, g.fit, extras)
 	me.loadout.equip(me.slot)
 	me.drawn = 9.0
-	arena.play("bone_splits", null, 0.9, 3)
-	arena.play("bone_chips", null, 0.8, 3)
+	arena.play("dice_stone")
+	arena.play("joints_roll")
 	var at: Vector3 = me.hands[0].global_transform * Vector3(0, 0, -0.1)
 	for k in 3:
 		var chips = arena.burst(at, Color(["e8dcc0", "c9b48a", "8a1412"][k]), [70, 40, 26][k], [0.009, 0.015, 0.009][k])
