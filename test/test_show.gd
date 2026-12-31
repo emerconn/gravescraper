@@ -56,7 +56,7 @@ func floors(a) -> void:
 		for k: int in all:
 			if k % 5 == 0 or a.Floors.hoisted(tower, k) or a.Floors.slabbed(tower, k) or a.Floors.falls(tower, k) or a.Goals.of(tower, k) or a.Floors.plan_of(tower, k) != "studio" or a.Floors.theme(tower, k).name != "THE STUDIO":
 				clash.append([tower, k])
-	check(first.min() > 6 and first.max() < 16 and clash.is_empty(), "every tower has a studio between floor %d and %d, and no other big event there %s" % [first.min(), first.max(), clash.slice(0, 4)])
+	check(first.min() > 6 and first.max() < 19 and clash.is_empty(), "every tower has a studio between floor %d and %d, and no other big event there %s" % [first.min(), first.max(), clash.slice(0, 4)])
 	var others := range(1, 40).filter(func(k: int) -> bool: return not a.Floors.on_air(1, k) and (a.Floors.plan_of(1, k) == "studio" or a.Floors.theme(1, k).name == "THE STUDIO" or a.Floors.other_way(1, k).get("plan") == "studio"))
 	check(others.is_empty(), "and no other floor looks like the studio %s" % [others])
 

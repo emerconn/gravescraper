@@ -725,7 +725,7 @@ func way_up() -> void:
 			plans[a.Floors.plan_of(tower, n)] = true
 			many += 1
 			for of: Array in [[n - 1, -a.FLOOR_H], [n, 0.0]]:
-				for what: String in on_the_stairs(a, site.root, of[0], of[1]):
+				for what: String in on_the_stairs(a, site.root, of[0], of[1]) if of[0] != a.Floors.LIFT else []: # the stairs are broken there
 					bad.get_or_add("%s, %s" % [a.Floors.plan_of(tower, n), what], []).append("%d:%d" % [tower, n])
 			site.root.free()
 			await process_frame

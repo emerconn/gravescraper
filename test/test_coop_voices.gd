@@ -187,7 +187,10 @@ func hollers() -> void:
 	await all_at("dies")
 	if who == 0:
 		p.down = true
+		await wait(1)
+		p.last.dies() # off the tower: a friend who only lies there talks on as before
 	if who == 1:
+		check(await until(func() -> bool: return a.coop.mates[0].down, 5) and not a.voices.is_dead(0), "ONE is down, and no ghost yet")
 		check(await until(func() -> bool: return a.voices.is_dead(0), 5) and a.voices.speakers.has(0), "ONE dies")
 		if not a.voices.speakers.has(0):
 			return

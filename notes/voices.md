@@ -21,7 +21,7 @@ Issue 88. The voice comes from the friend's head: near or far, left or right, du
 
 - **The player chooses** in the settings: off (at first), talking while a key is held (B at first), or an open microphone.
 - **Each friend can be muted alone**, and voices can be switched off altogether: no microphone, nothing sent, nothing received. Switching on again works in the middle of a game.
-- **Dead friends go on talking, and should sound "like ghosts or something distant"** (the user): thin, hollow, a long echo, and slowly round the player, for the living and for the other dead. A friend who dies is cut off in the middle of a word (`CUT`), and then the ghost speaks. A friend who is being dragged away still lives, and screams.
+- **Dead friends go on talking, and should sound "like ghosts or something distant"** (the user): thin, hollow, a long echo, and slowly round the player, for the living and for the other dead. A friend who dies is cut off in the middle of a word (`CUT`), and then the ghost speaks. A friend who lies there or is being dragged away still lives, talks as before, and screams: only a full death, off the tower, makes a ghost (`gone`, [soul](soul.md)).
 - **Enemies hear the voices** ("yes definitely", the user, also as a start for later ideas): one setting of the host for everybody in the room, off at first (`overheard`). The dead make no noise.
 
 ## Enemies hear the voices
