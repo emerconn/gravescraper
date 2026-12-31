@@ -439,7 +439,7 @@ func hauling_up(before: float, now: float) -> void:
 		play("lift_mate")
 
 # Room size, damping, speaker return and predelay in milliseconds.
-const CHURCH := Vector4(0.91, 0.30, 0.206, 86)
+const CHURCH := Vector4(0.91, 0.30, 0.103, 86)
 const TILE := Vector4(0.34, 0.055, 0.157, 22)
 const CLOSE := Vector4(0.21, 0.86, 0.035, 24)
 const SHAFT := Vector4(0.94, 0.96, 0.176, 36)

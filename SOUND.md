@@ -20,7 +20,7 @@ Silence is the strongest sound you have. Something loud only frightens after som
 
 **One room follows the player.** `listen_room` in `game/sounds.gd` reads the shell, ceiling and nearby wall holes. `Sfx.move_room` slides the World reverb and fades both outdoor delays inside. Keep the hand sounds dry and the rear delay separate. The stairs have an open roof even in the cathedral, but the lobby walls still answer. Try `--fight=room_roof,room_church,room_tile,room_club,room_worm`.
 
-The fallen skyscraper uses the short office echo. The shaft tail drowned the crowd and pipe sounds inside. Check `--fight=bridge_fight,room_worm`.
+The cathedral keeps the long tail at half the original reverb level. The fallen skyscraper uses the short office echo. The shaft tail drowned the crowd and pipe sounds inside. Check `--fight=room_church,bridge_fight,room_worm`.
 
 **Passing sounds.** `Flyby` in `game/sounds.gd` bends the pitch from the change in distance to the player. Ignore speeds under 8 m/s, a single bad step and jumps to a new floor. Use `passing` for short flights and `engine` for motors. The kamikaze scream already rises on the way in. Only bend the scream down on the way out.
 
