@@ -19,6 +19,7 @@ The user picked the ribbons from what Godot 4.8 offers (issue 86). The most impo
 - **A ribbon goes after a node, so friends need no message:** `mate.gd` hangs the same ribbons on a friend's axe, scythe, arrow, drone and rocket. Before that the drone and the arrow sent a streak to every friend for each step.
 - **The ribbon goes to where the player sees the thing** (`get_global_transform_interpolated`), because the engine shows arrows and drones up to a step behind the true place ([glide](glide.md)). With `global_transform` the ribbon ran up to 0.9 m ahead of an arrow and 3.5 m ahead of a diving drone.
 - **The scythe's ribbon begins at the back of the blade** (`SCYTHE`), further from the eyes than the edge. From the point the ribbon hid the whole blade in a slash.
+- **The ribbon never glides** (`_init`): the thrown scythe glides, the ribbon inside inherited the glide, and each throw drew a wedge of light from the middle of the world to the scythe (2026-12-31).
 - **What flies gets the ribbon in `arena.game`,** never as a child, or the ribbon is gone with the rocket.
 - **A ribbon is freed only when the thing is gone, or stuck,** never because the thing is out of sight: a friend whose line is quiet for 3 seconds is hidden, and the friend's drone too. The freed ribbon stopped `fly` in `mate.gd` with an error in every frame.
 - **The ribbon turns with the way the ribbon goes** (`_process`): the engine makes a ribbon thin that goes where the node's top is, and a drone straight above had a thread behind.

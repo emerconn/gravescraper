@@ -100,6 +100,7 @@ func _init() -> void:
 		fades.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
 	process_priority = 90 # once everything is where the player sees everything
 	top_level = true
+	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF # `_process` moves the ribbon. Inside the thrown scythe, which glides, the ribbon came from the middle of the world (notes/glide.md)
 	emitting = false
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	material_mode = MATERIAL_MODE_CUSTOM
