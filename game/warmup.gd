@@ -49,7 +49,7 @@ static func hides(arena: Arena) -> void:
 	black.set_anchors_preset(Control.PRESET_FULL_RECT)
 	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	veil.add_child(black)
-	for line: Array in [["GRAVESCRAPER", Hud.Letters.heavy, 96, Color("8c1a12"), -80.0], ["DIGGING", Hud.Letters.plain, 28, Color("8a8272"), 40.0]]:
+	for line: Array in [["GRAVESCRAPER", Hud.Letters.heavy, 96, Color("8c1a12"), -80.0]]:
 		var text := Label.new()
 		text.text = line[0]
 		text.add_theme_font_override("font", line[1])
