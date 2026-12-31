@@ -35,3 +35,5 @@ To try alone: `spawn walker 6;soul` in the console. The player's own body lies t
 
 - **An enemy within `NEAR` of a living friend** that the dead player kills or holds fast for `HOLDS` seconds (`saves_one`), each enemy once. After `SAVES` the player climbs out of the grave nearest to the friends (`climbs_out`), with `REBORN` health.
 - **Friends see** the name over the enemy's head, eyes in the player's colour, and every save on the display.
+
+The switch of throats and the slow air in the skull belong to the dead player alone. `loses_body` stops the air, also on revival. `borrowed` records entry, the gun, a save and the return to the grave.

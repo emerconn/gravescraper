@@ -85,6 +85,8 @@ func fits(e: Enemy) -> bool:
 	return e.kind in KINDS and e.health > 0 and e.rising <= 0 and e.parts.is_empty() and e.frozen <= 0 and not e.boss and not e.final and not e.gear and not e.brings and not e.feud and not e.clutch and not e.upset and not e.lurks and not e.clinging \
 		and e.getting_up <= 0 and not e.crawling and not e.stake and not e.volts and not e.goes_down and not arena.ropes.has_hold(e) and not (arena.coop and arena.coop.in_a_fist(e))
 
+var skull_air: Node
+
 func slips() -> bool:
 	var here: Vector3 = arena.player.position if not eye or not eye.current else eye.global_position
 	var best: Enemy = null
@@ -121,7 +123,8 @@ func slips() -> bool:
 	if best.pieces[1].has("mesh"):
 		best.pieces[1].mesh.hide() # or the player would look at the inside of the skull
 	shows_corpse(not arena.player.last.gone)
-	arena.play("awaken", best.position + Vector3.UP, best.throat)
+	arena.play("soul_swap", null, best.throat)
+	skull_air = arena.sounds.play_on("skull_air", null, best.throat)
 	arena.hud.announce("YOU WALK ON AS A %s\n%s" % [best.kind.to_upper(), "Hold or kill the enemies near your friends" if arena.coop else "Hold or kill the enemies near your body"], true)
 	return true
 
@@ -170,7 +173,9 @@ func loses_body() -> void:
 	rider = null
 	waits = 0.01
 	shows_corpse(false)
-	arena.play("out_cold")
+	arena.hush(skull_air)
+	skull_air = null
+	arena.play("skull_quiet")
 
 # Back in the player's own body, on both feet or up out of a grave.
 func leaves() -> void:
@@ -198,7 +203,7 @@ func saves_one(e: Enemy) -> void:
 	saves += 1
 	arena.hud.did("soul")
 	tells(["save", saves])
-	arena.play("ding")
+	arena.play("buried_bell")
 	arena.hud.announce("SAVED\n%s" % ("%d of %d" % [saves, SAVES] if saves < SAVES else "The grave opens"), true)
 	if saves >= SAVES:
 		climbs_out()
@@ -214,7 +219,7 @@ func climbs_out(health := REBORN) -> void:
 	p.safe = 3.0
 	for k in 4:
 		p.soon(0.05 + k * 0.3, func() -> void: arena.dig(at + Vector3(randf_range(-0.4, 0.4), 0.1, randf_range(-0.4, 0.4)), [1.4, 1.0, 1.2, 0.7][k]))
-	arena.play("awaken", null, 0.8)
+	arena.play("first_air")
 	arena.hud.announce("OUT OF THE GRAVE\nThe dead owe you", true)
 	tells(["out", at])
 
@@ -247,7 +252,7 @@ func rid_of_gun() -> void:
 # Into the dead hand. Only the dead player sees the gun, right before the eyes.
 func takes_gun(e: Enemy) -> void:
 	gun.held = true
-	arena.play("buy_gun", e.position + Vector3.UP, 0.7)
+	arena.play("bone_grip", e.position + Vector3.UP)
 	if is_instance_valid(gun.model):
 		gun.model.reparent(eye, false)
 		gun.model.transform = Transform3D(Basis.from_euler(Vector3(0.05, 0.12, 0.35)), Vector3(0.2, -0.24, -0.5)) # held crooked
@@ -437,7 +442,7 @@ class Rider extends "res://game/feud.gd":
 			if o and not o.boss and not o.giant and not o.final and o.parts.is_empty() and (not o.feud or not o.feud.friend) and (not arena.coop or arena.coop.turns_on(o, e)):
 				grip = Grip.new(o, self)
 				o.feud = grip
-				arena.play("grasp", o.position + Vector3.UP, 1.1)
+				arena.play("dead_grasp", o.position + Vector3.UP)
 		if grip:
 			for k in 2:
 				var on: Vector3 = grip.e.position + Vector3.UP * 1.15 * grip.e.size + e.basis.x * (k * 2 - 1) * 0.2
@@ -514,7 +519,7 @@ func hear(from: int, v: Array) -> void:
 			if fits_.call([TYPE_INT]):
 				said = "%s SAVED A FRIEND, %d OF %d" % [arena.coop.name_of(from), clampi(v[1], 1, SAVES), SAVES]
 				told = 3.0
-				arena.play("ding")
+				arena.play("buried_bell")
 		"out":
 			if fits_.call([TYPE_VECTOR3]):
 				arena.hud.announce("%s CLIMBS OUT OF A GRAVE" % arena.coop.name_of(from))

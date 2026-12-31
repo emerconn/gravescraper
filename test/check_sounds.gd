@@ -51,7 +51,7 @@ func _initialize() -> void:
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
 			a.tower_seed = 11
-		if scenes[i] in ["sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] in ["blocks", "burrow", "breach"]:
 			for tower_seed in range(1, 200): # same long way round as the holes suite
@@ -2655,6 +2655,25 @@ func encounter(a, which: String) -> bool:
 				await frames(65)
 			for cue in ["lug_catch", "lug_strain", "split_china", "split_bottle", "hand_bell", "gas_whistle"]:
 				assert(cue in a.heard)
+		"borrowed":
+			a.wave = 1
+			stand_at(a, p, Vector3(18, 0, 18))
+			var e = dummy(a, Vector3(18, 0, 12))
+			await frames(5)
+			var entry = a.hud.console.run("soul")
+			await frames(188)
+			assert(a.soul.rides() and is_instance_valid(a.soul.skull_air), str([entry, p.down, a.soul.waits, a.heard.keys()]))
+			var air = a.soul.skull_air
+			await frames(227)
+			a.soul.takes_gun(e)
+			await frames(45)
+			a.soul.fires(e)
+			await frames(54)
+			a.soul.saves_one(dummy(a, p.position + Vector3.RIGHT * 2))
+			await frames(115)
+			a.soul.climbs_out()
+			await frames(136)
+			assert(not is_instance_valid(air) and "buried_bell" in a.heard and "first_air" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

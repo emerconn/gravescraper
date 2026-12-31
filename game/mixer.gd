@@ -6,7 +6,8 @@ extends RefCounted
 const Sfx := preload("res://game/sfx.gd")
 const BASES := ["World", "Rooftop", "Behind", "Across", "Contact", "Reload"]
 const GROUPS := {
-	guns = ["straw_cry",
+	guns = ["bone_grip",
+		"straw_cry",
 		"straw_grip", "straw_skin", "straw_death", "straw_jerk", "straw_husk", "straw_lands", "straw_spill", "straw_teeth", "straw_pin", "doll_rattle", "straw_knock",
 		"still_blast", "rounds_in",
 		"floor_cannon",
@@ -20,7 +21,8 @@ const GROUPS := {
 		"brass_feeds", "short_belt", "belt_haul", "tailspin", "lock_on", "battery", "shorted", "dive_air", "siren", "prop", "concussion", "exhaust", "blade_turn", "granite", "cable_snap", "dragon_breath", "crackle", "discharge", "damned", "quench", "die_stamp", "vise", "forge_open", "pit_burst", "snap_shut", "swallow_pit",
 		"pulled_under", "uncork", "let_out", "plant_pit", "extinct", "pillar_down", "sentence", "vortex", "gun_hook", "rake_deck", "drone_brass", "belt_brass", "cannon_brass", "swallowed_load", "links_taut", "cut_through", "mill_steel", "peg_back", "gun_down", "pin", "ricochet", "mag_drop", "casing_hiss", "reload_minigun", "rotor", "quad",
 		"gear_slam", "gun_lands", "stock_smack", "links_crash", "mag_bounce", "brass_skip", "shell_skip"],
-	enemies = ["pin_meat", "straw_fall",
+	enemies = ["dead_grasp",
+		"pin_meat", "straw_fall",
 		"heard_words",
 		"gas_swells", "gas_skin",
 		"lower_knock", "book_heel", "sleeve_pull", "felt_hit", "coat_rim", "coat_slips", "coat_falls", "lamp_tick",
@@ -56,7 +58,8 @@ const GROUPS := {
 		"wall_load", "gift_taken", "gift_arm", "dives_in", "limb_door", "rib_drag", "floor_teeth", "shin_flop", "shin_slip", "stub_flip", "fingernails", "limb_pull", "nerve_jolt", "heap_trample", "heap_pile", "heap_wall", "heap_leaks", "heap_winded", "heap_rush", "heap_coil", "heap_warn", "heap_air", "palm_roll", "sole_roll", "last_chest", "back_unzips",
 		"heap_unwinds", "heap_fury", "last_throat", "sewn_head", "sewn_arm", "heap_folds", "thread_break", "heap_listens", "heap_slam", "heap_flung", "heap_spring", "sewn_loose", "skull_butt", "ear_bite", "sewn_grip", "stone_teeth", "heap_rakes", "teeth_clash", "heap_swipe", "draw_breath", "below", "chunk", "crop", "split", "stone_wing", "acid",
 		"lob", "spit", "awaken", "four_arms", "arm_flop", "flesh_drop", "flesh_burst"],
-	around = ["lug_grip", "lug_cast", "lug_strain", "lug_catch", "hand_bell", "pail_head", "foam_burst", "gas_whistle", "hold_bone", "tap_bone", "split_bone", "hold_china", "tap_china", "split_china", "hold_sheet", "tap_sheet", "split_sheet", "hold_bottle", "tap_bottle", "split_bottle", "hold_block", "tap_block", "split_block", "hold_timber", "tap_timber", "split_timber", "hold_rubber", "tap_rubber", "split_rubber", "hold_scalp", "tap_scalp", "split_scalp",
+	around = ["soul_swap", "skull_air", "skull_quiet", "buried_bell", "first_air",
+		"lug_grip", "lug_cast", "lug_strain", "lug_catch", "hand_bell", "pail_head", "foam_burst", "gas_whistle", "hold_bone", "tap_bone", "split_bone", "hold_china", "tap_china", "split_china", "hold_sheet", "tap_sheet", "split_sheet", "hold_bottle", "tap_bottle", "split_bottle", "hold_block", "tap_block", "split_block", "hold_timber", "tap_timber", "split_timber", "hold_rubber", "tap_rubber", "split_rubber", "hold_scalp", "tap_scalp", "split_scalp",
 		"dead_palm", "dead_boo", "show_rise", "seat_wound", "row_shock", "row_feast", "show_clock", "show_light", "row_toss", "show_skid", "show_drop", "hop_clap", "cold_five", "tape_hum", "camera_arm",
 		"teacher_word", "teacher_nod", "buried_laugh", "spade_earth", "lamp_match", "teacher_hat",
 		"sled_ribs", "sled_cloth", "sled_spray", "sled_shins", "sled_wall",
