@@ -104,7 +104,7 @@ func due() -> int:
 
 # The tower keeps a floor free for the moment (`falls` in floors.gd). If the moment didn't come there, the next ordinary floor with nothing else that is big will do.
 func fits() -> bool:
-	return not done and how == "" and arena.wave >= due() and arena.wave % Arena.BOSS_EVERY != 0 and not (arena.rig or arena.crane or arena.slab or arena.goal or arena.next or arena.over or arena.collapse or arena.is_dark() or arena.press_stand() and arena.press_stand().press.at >= 0 or is_instance_valid(arena.mast) and arena.mast.number > arena.wave or Arena.Worm.is_due(arena.tower_seed, arena.wave)) # nor beside a crane that waits for the next floor, nor while a gun is in the Black Forge, which stands on every floor
+	return not done and how == "" and arena.wave >= due() and arena.wave % Arena.BOSS_EVERY != 0 and not (arena.rig or arena.crane or arena.slab or arena.train or arena.goal or arena.next or arena.over or arena.collapse or arena.is_dark() or arena.press_stand() and arena.press_stand().press.at >= 0 or is_instance_valid(arena.mast) and arena.mast.number > arena.wave or Arena.Worm.is_due(arena.tower_seed, arena.wave)) # nor beside a crane that waits for the next floor, nor while a gun is in the Black Forge, which stands on every floor
 
 func wants() -> bool:
 	var rush: Node3D = arena.rush

@@ -91,6 +91,23 @@ func train() -> void:
 		a.queue_free()
 		await frames(3)
 		Floors.picked = {}
+	await holds()
+
+# High up, where the free fall may come at any moment, the floor with the tracks never breaks away (the suite `horde` stood in a church all at once).
+func holds() -> void:
+	var a: Node3D = await new_game()
+	var n := 11
+	while a.Floors.plan_of(1, n) != "railway" or a.Goals.of(1, n) != "":
+		n += 1
+	a.go_to_floor(n)
+	await frames(10)
+	var line = a.train
+	a.train = null
+	var would: bool = a.freefall.fits()
+	a.train = line
+	check(line != null and would and not a.freefall.fits(), "floor %d would break away without the train, and holds with the train" % n)
+	a.queue_free()
+	await frames(3)
 
 # The player stands on the tracks, at several places, and always ends up alive on the floor beside the tracks.
 func thrown_aside(a, line) -> void:
