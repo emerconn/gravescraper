@@ -1179,7 +1179,7 @@ func wakes(left: int) -> void:
 	me.fall.comes_to()
 	if left <= 0 or me.last.spent:
 		me.health = 0
-		if me.last.friends():
+		if me.last.friends() and arena.is_roof(over): # an iron coffin takes the edge along
 			me.position = over # the gun lies there (soul.gd)
 		me.last.lies_there(true)
 	else:

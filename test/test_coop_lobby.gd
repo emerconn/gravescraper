@@ -399,7 +399,7 @@ func flown() -> void:
 	check(await until(func() -> bool: return a.arrival == null, 30), "and the helicopter is gone")
 	await off_the_tower(p, b)
 
-# The iron coffin of ONE goes through the parapet and off the tower. TWO sees the gap and the coffin all the way down, and ONE is down until TWO helps.
+# The iron coffin of ONE goes through the parapet and off the tower. TWO sees the gap and the coffin all the way down, and ONE is dead and walks on inside an enemy.
 func off_the_tower(p, b) -> void:
 	await all_at("before the coffin")
 	a.timer = 1e9
@@ -426,7 +426,8 @@ func off_the_tower(p, b) -> void:
 		suit.over.goes(p.edge.nearest()[1], -p.basis.z * 2.4)
 		var number: int = suit.get_instance_id()
 		check(await until(func() -> bool: return not is_instance_id_valid(number), 25), "the coffin falls into the street")
-		check(p.suit == null and p.down and p.health == 0 and not a.over and a.is_roof(p.position), "and ONE is down by the stairs, and not dead (%s, %d)" % [p.down, p.health])
+		check(p.suit == null and p.down and p.health == 0 and not a.over and a.is_roof(p.position), "and ONE has fallen into the street, while the game goes on (%s, %d)" % [p.down, p.health])
+		check(p.last.gone and await until(func() -> bool: return a.soul.rides(), 12), "and walks on inside an enemy")
 	else:
 		check(await until(func() -> bool: return hull.call() < INF, 30), "TWO sees the coffin")
 		check(await until(func() -> bool: return a.level.has_meta("wrecks") and a.level.get_meta("wrecks").any(func(w: Array) -> bool: return w[0] == "gap"), 40), "the gap in the parapet is there for TWO as well")
