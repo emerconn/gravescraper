@@ -244,6 +244,7 @@ func every_page() -> void:
 					g.react(0.016)
 	g.pages.opens("MENU")
 	g.open("menu")
+	g.react(0.016) # the tabs hang anew, because the dead tree is only there outside of a climb
 	var tab: Dictionary = g.spots.filter(func(s: Dictionary) -> bool: return s.get("tab", "") == "GRAPHICS")[0]
 	var found := []
 	for covered: float in [0.0, 1.0]: # with the code the headstone stands before the tabs

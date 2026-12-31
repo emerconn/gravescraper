@@ -65,11 +65,11 @@ func fight(a, every: float, secs := 200.0) -> Dictionary:
 			seen.moods.append(R.mood)
 			if R.mood == "breath":
 				seen.sides.append(R.side.dot((-a.player.camera.global_basis.z * Vector3(1, 0, 1)).normalized()))
-				seen.sizes.append(R.left_in)
-				left = a.to_spawn
-		if R.mood == "breath":
-			seen.early += left - a.to_spawn
-			left = a.to_spawn
+				seen.sizes.append(R.left_in + R.climbers.size())
+				left = a.to_spawn + R.climbers.size()
+		if R.mood == "breath": # the first of the tide hang at the edge already (`sends_up`)
+			seen.early += left - a.to_spawn - R.climbers.size()
+			left = a.to_spawn + R.climbers.size()
 			if R.t > R.breath - 0.1 and seen.out.size() < R.tide + 1:
 				var there: Array = R.lamps.filter(func(l): return R.lies_there(l.at))
 				seen.out.append([there.size(), there.filter(func(l): return burns(l)).size(), R.lamps.filter(func(l): return not R.lies_there(l.at) and burns(l)).size()])
