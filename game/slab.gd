@@ -779,18 +779,14 @@ func pokes_out(many: int) -> void:
 	var way: Vector2 = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN][side]
 	var at := well.get_center() + way * well.size / 2 + Vector2(absf(way.y), absf(way.x)) * well.size * randf_range(-0.42, 0.42)
 	var into := Vector3(-way.x, randf_range(-0.05, 0.25), -way.y).rotated(Vector3.UP, randf_range(-0.6, 0.6)).normalized()
-	var claw := MeshInstance3D.new()
-	var look: int = randi() % arena.Bodies.LOOKS
-	claw.mesh = arena.Bodies.model("walker", look, "hand%d" % (many % 2)).mesh
-	claw.material_override = Arena.flesh
-	pit.add_child(claw)
-	claw.basis = arena.rush.faces(into, 0.0) * Basis(Vector3.UP, randf() * TAU)
-	arena.rush.shoulders(claw, look, many % 2, -into)
-	claw.scale = Vector3.ONE * 1.3
-	claw.position = Vector3(at.x, LIFT + randf_range(0.12, 0.3), at.y) + into * randf_range(0.15, 0.4)
+	var claw: Node3D = arena.rush.hooked(randi() % arena.Bodies.LOOKS, many % 2, pit)
+	claw.position = Vector3(at.x, LIFT + randf_range(0.12, 0.3), at.y) # under the edge, and there the arm turns
+	var wrist := claw.global_position + into * randf_range(0.1, 0.35)
+	arena.rush.bends(claw, range(4).map(func(k: int) -> Array: return [wrist - into * [0.0, 0.0, 0.75, 1.1][k], into, Vector3.UP]))
+	claw.show()
 	var jerks := claw.create_tween()
 	for k in 7:
-		jerks.tween_property(claw, "rotation", claw.rotation + Vector3(randfn(0, 0.25), randfn(0, 0.25), randfn(0, 0.25)), randf_range(0.05, 0.12)).set_delay(randf_range(0.1, 0.8) + k * 0.12)
+		jerks.tween_property(claw, "rotation", Vector3(randfn(0, 0.25), randfn(0, 0.25), randfn(0, 0.25)), randf_range(0.05, 0.12)).set_delay(randf_range(0.1, 0.8) + k * 0.12)
 
 # An enemy is crushed there: blood shoots out of the crack into the hole.
 func spurts(at: Vector3) -> void:

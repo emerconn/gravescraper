@@ -128,6 +128,7 @@ func pose() -> void:
 	var way := along(MOVES[act], fmod(t, LASTS[act]))
 	var bob := Vector3(0, sin(clock * 1.7) * 0.012, 0)
 	for i in 2:
+		var hole := Vector3.INF # where the arm comes out of the earth
 		var at := Transform3D(frame.basis * Basis.from_euler(way[2 + i * 2]), frame * (way[1 + i * 2] + (bob if act == IDLE else Vector3.ZERO)))
 		if act == PULLS and i == 1: # to the cord, two strokes, and back
 			var there := smoothstep(0, 0.16, t) * (1 - smoothstep(0.72, 0.9, t))
@@ -135,10 +136,11 @@ func pose() -> void:
 		if act == HANGS:
 			at = Transform3D(turn, hangs_from + Vector3.DOWN * 0.17 * i)
 		elif not mine and i == 0 and act != PULLS and buried > 0.75: # one hand sticks out of the earth and waves for help
-			var waves := smoothstep(0.75, 0.9, buried)
-			at = at.interpolate_with(Transform3D(turn * Basis(Vector3.BACK, sin(clock * 9) * 0.5), see.origin + turn * Vector3(0.36 + sin(clock * 9) * 0.1, 0.36 + absf(sin(clock * 4.5)) * 0.08, -0.1)), waves)
+			var lean := turn * Basis(Vector3.BACK, sin(clock * 9) * 0.45)
+			hole = see.origin + turn * Vector3(0.36, -0.12, -0.1)
+			at = at.interpolate_with(Transform3D(lean * Basis(Vector3.RIGHT, PI / 2), hole + lean.y * 0.5), smoothstep(0.75, 0.9, buried)) # the fist points up
 		hands[i].transform = at
-		show_arm(i, frame, at)
+		show_arm(i, frame, at, hole)
 	spade.visible = act == SHOVELS and t > 0.08 and t < 0.9
 	if spade.visible: # between the two hands
 		var from := hands[0].position
@@ -197,12 +199,14 @@ func cord() -> Vector3:
 func pull() -> float:
 	return PULLED * maxf(sin(clampf((t - 0.16) / 0.27, 0, 2) * PI), 0) if act == PULLS and t < 0.7 else 0.0
 
-# frame: the eyes for the player's own arms, or the shoulders would be seen, and the turned body for a friend.
-func show_arm(i: int, frame: Transform3D, hand: Transform3D) -> void:
+# frame: the eyes for the player's own arms, or the shoulders would be seen, and the turned body for a friend. hole: a straight arm through that place, and nobody sees the shoulder.
+func show_arm(i: int, frame: Transform3D, hand: Transform3D, hole := Vector3.INF) -> void:
 	var side := 1.0 - i * 2
 	var glove: Node3D = hands[i].get_child(0)
 	var wrist := hand * (glove.get_meta("wrist") as Vector3)
 	var from := frame * (Vector3(side * 0.19, -0.2, 0.14) if mine else Vector3(side * 0.2, -0.33, 0.12))
+	if hole != Vector3.INF:
+		from = wrist + (hole - wrist).normalized() * Limbs.ARM
 	var to := wrist - from
 	var taut := maxf(to.length() / Limbs.ARM, 1)
 	var far := clampf(to.length(), 0.06, Limbs.ARM)
@@ -210,7 +214,7 @@ func show_arm(i: int, frame: Transform3D, hand: Transform3D) -> void:
 	var bend := (hand.basis * (glove.get_meta("way") as Vector3)) * 0.3 + frame.basis * Vector3(side * 0.5, -0.5, 0.15)
 	bend = (bend - to * bend.dot(to)).normalized()
 	var c := clampf((Limbs.UPPER * Limbs.UPPER + far * far - Limbs.FORE * Limbs.FORE) / (2 * Limbs.UPPER * far), -1, 1)
-	var elbow := from + (to * c + bend * sqrt(1 - c * c)) * Limbs.UPPER * taut
+	var elbow := from + (to * c + bend * sqrt(1 - c * c)) * Limbs.UPPER * taut if hole == Vector3.INF else wrist - to * Limbs.FORE
 	for bone: Array in [[limbs.arms[i][0], from, elbow, Limbs.UPPER], [limbs.arms[i][1], elbow, wrist, Limbs.FORE]]:
 		var way: Vector3 = (bone[2] - bone[1]).normalized()
 		var x := frame.basis.y.cross(way)

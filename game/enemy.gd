@@ -444,12 +444,12 @@ func in_body(node: Node3D) -> Transform3D:
 	return body.global_transform.affine_inverse() * node.global_transform
 
 # Puts a hand or a foot somewhere (as seen from the feet, facing -z) by bending the elbow or knee towards "bend".
-func reach(i: int, to: Vector3, bend: Vector3, speed_of := 0.4) -> void:
+func reach(i: int, to: Vector3, bend: Vector3, speed_of := 0.4, slack := 0.005) -> void:
 	var upper: float = THIGH if i in [2, 4] else ARM
 	var lower: float = SHIN if i in [2, 4] else HAND
 	var home := in_body(pieces[i].home)
 	var way: Vector3 = to - home * pieces[i].node.position
-	var far := clampf(way.length(), 0.12, upper + lower - 0.005)
+	var far := clampf(way.length(), 0.12, upper + lower - slack)
 	way = way.normalized()
 	var out := bend - way * bend.dot(way)
 	out = out.normalized() if out.length() > 0.01 else way.cross(Vector3.RIGHT).normalized()
@@ -825,6 +825,9 @@ func climb(delta: float) -> void:
 		arena.debt.scale_wall(self, delta)
 		return
 	var before := 1 - rising / RISE
+	if before < 0.02 and not vaults: # turns where nobody sees the body, or the arms would be dragged in a circle through the earth
+		var way := facing() - position
+		rotation.y = atan2(-way.x, -way.z)
 	rising -= delta * haste
 	if peeks > 0 and before >= 0.46: # the zombie's hands are on the edge, and the face just over the edge
 		peeks -= delta
@@ -873,8 +876,14 @@ func climb(delta: float) -> void:
 		var out := 0.02 if k == look % 2 else 0.24 # when this hand breaks through
 		var down := 0.26 if k == look % 2 else 0.38 # and when the hand slams down on the edge
 		if t < down: # clawing at the air
-			var up := top + 0.45 if t > out else top - 0.3
-			reach(i, Vector3(side * 0.18 + sin(t * 50 + k) * 0.06, up, -0.12 + cos(t * 43) * 0.06), Vector3(side, 0, 0.6), 0.6)
+			var shakes := Vector3(sin(t * 50 + k), 0, cos(t * 43))
+			if vaults or t < out: # over an edge, or still under the earth
+				reach(i, Vector3(side * 0.18, top + 0.45 if t > out else top - 0.3, -0.12) + shakes * 0.06, Vector3(side, 0, 0.6), 0.6)
+			else: # the arm goes up through one place in the earth, and only what is over the earth shakes
+				var shoulder: Vector3 = in_body(pieces[i].home) * pieces[i].node.position
+				var way := Vector3(side * 0.34, maxf(top, shoulder.y + 0.2), -0.04) - shoulder
+				var elbow := shoulder + way.normalized() * ARM
+				reach(i, elbow + (way.normalized() + shakes * 0.9 * clampf((ARM - way.length()) * 10, 0, 1)).normalized() * HAND, way, 0.9, 0.0002)
 		elif t < 0.86:
 			reach(i, Vector3(side * 0.46, top + 0.08, -0.34), Vector3(side, 0.8, 0.6), 0.45)
 		else:
@@ -913,7 +922,7 @@ func _physics_process(delta: float) -> void:
 	var to := target - position
 	var flat := Vector3(to.x, 0, to.z)
 	var dist: float = flat.length() - arena.player.girth
-	if dist > 0.1:
+	if dist > 0.1 and (rising <= 0 or vaults):
 		face(facing() - position, delta)
 	groan -= delta
 	if groan <= 0 and arena.debt.phase != "hush":

@@ -251,7 +251,8 @@ func shakes_on(delta: float) -> void:
 	arena.play("stake_down", arm.global_position)
 	arena.only_here(arena.dig.bind(arm.global_position, 0.7))
 
-# A dead arm that comes out of the earth. The node stands where the shoulder is, under the earth, and `to` is where the hand is. No fingers: the hand is one block.
+# A dead arm that comes out of the earth. The node stands where the arm leaves the earth, the arm only ever turns around that place, and `to` is where the hand is. No
+# fingers: the hand is one block.
 class Arm extends Node3D:
 	const LONG := 0.64 # of the arm above and below the elbow
 	var to := Vector3.INF # in the world
@@ -264,6 +265,7 @@ class Arm extends Node3D:
 	var gone := -1.0 # seconds since the hand began to pull the money under the earth
 	var angry := false # the hand shakes the money first
 	var big := 1.0
+	var sunk := 0.0 # how far the arm has slid down into the earth
 	var t := randf() * 9
 
 	func _init() -> void:
@@ -293,20 +295,31 @@ class Arm extends Node3D:
 	func _process(delta: float) -> void:
 		t += delta
 		var front := global_basis.z
-		var goal := to if to != Vector3.INF else global_position + front * (0.3 + 0.05 * sin(t * 1.3)) + Vector3.UP * (0.42 + 0.03 * sin(t * 1.9)) # waits, and beckons a little
+		var goal := to if to != Vector3.INF else global_position + front * (0.42 + 0.05 * sin(t * 1.3)) + Vector3.UP * (0.6 + 0.03 * sin(t * 1.9)) # waits, and beckons a little
+		var down := -1.0 # seconds on the way down
 		if gone >= 0:
 			gone += delta
-			var down := gone - (1.25 if angry else 0.12)
-			goal = global_position + Vector3.UP * big * (1.2 if down < 0 else 1.2 - 9 * down * down - down) + global_basis.x * (0.24 * big * sin(gone * 17) if angry and gone > 0.2 and down < 0 else 0.0)
+			down = gone - (1.25 if angry else 0.12)
+		sunk = big * (9 * down * down + down) if down > 0 else lerpf(sunk, LONG * 2 * big + 0.3 if goal.y < global_position.y else 0.0, 1 - exp(-delta * 22))
+		if gone >= 0:
+			goal = global_position + Vector3.UP * maxf(LONG * 2 * big - sunk, 0.1) + global_basis.x * (0.24 * big * sin(gone * 17) if angry and gone > 0.2 and down < 0 else 0.0)
 			if down > 0.7:
 				hide()
 		now = goal if now == Vector3.INF else now.lerp(goal, 1 - exp(-delta * 22))
-		var from := global_position + Vector3.DOWN * 0.18
-		var off := (now - from).limit_length((LONG * 2 - 0.02) * big)
-		var hand := from + off
-		var bend := (front * 0.25 + global_basis.x - off.normalized() * global_basis.x.dot(off.normalized())).normalized()
-		var elbow := from + off / 2 + bend * sqrt(maxf(LONG * LONG * big * big - off.length_squared() / 4, 0))
-		Arena.stretch_out(upper, from, elbow)
+		var off := now - global_position
+		off.y = maxf(off.y, 0.05)
+		var way := off.normalized()
+		var bend := global_basis.x * 0.8 + Vector3.UP * 0.55 - front * 0.15 # the elbow goes up and to the side
+		bend = (bend - way * bend.dot(way)).normalized()
+		var over := LONG * big - sunk # so much of the upper arm is out of the earth, and below 0 the elbow is under the earth
+		var far := minf(maxf(off.length(), absf(over - LONG * big) + 0.02), over + LONG * big)
+		var share := clampf((over * over + far * far - LONG * LONG * big * big) / (2 * (over if absf(over) > 0.01 else 0.01) * far), -1, 1)
+		share = clampf(1 - over / big * 1.2, share, 1) # the elbow never bends down into the earth
+		far = over * share + sqrt(LONG * LONG * big * big - over * over * (1 - share * share))
+		var first := way * share + bend * sqrt(1 - share * share)
+		var elbow := global_position + first * over
+		var hand := global_position + way * far
+		Arena.stretch_out(upper, elbow - first * (LONG + 0.2) * big, elbow)
 		Arena.stretch_out(fore, hand, elbow)
 		for limb: Node3D in [upper, fore]:
 			limb.scale *= Vector3(big, big, 1)
@@ -418,6 +431,7 @@ class Scene extends Node3D:
 			add_child(part)
 		money.hide()
 		arm.big = 1.75 if how == "lost" else 1.0
+		arm.sunk = 3.0 # the arm shoots up out of the earth
 		var earth := []
 		for k in 15: # what the arm or the stone has pushed up
 			var a := k * 2.4

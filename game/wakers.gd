@@ -70,7 +70,7 @@ func rises(d: Dictionary, delta: float) -> void:
 		if not prey or p.position.distance_to(d.at) < prey.position.distance_to(d.at):
 			prey = p
 	var to: Vector3 = (prey.position - d.at) * Vector3(1, 0, 1)
-	e.position = d.at * Vector3(1, 0, 1) + Vector3.UP * (DEEP - TALL + OUT * d.up) + Vector3(sin(t * 7 + d.phase), 0, cos(t * 6 + d.phase)) * 0.03
+	e.position = d.at * Vector3(1, 0, 1) + Vector3.UP * (DEEP - TALL + OUT * d.up)
 	e.rotation.y = atan2(-to.x, -to.z) + sin(t * 1.3 + d.phase) * 0.2
 	var quick := 1 - exp(-delta * 10)
 	e.turn(0, -0.25 * d.up, sin(t * 3 + d.phase) * 0.2, sin(t * 2.3 + d.phase) * 0.15, quick)

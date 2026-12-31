@@ -28,6 +28,7 @@ Nothing the player shoots off is gone (issue #38): arms, legs, heads and halves 
 
 - **One grave** (`find_hole`): all strays want the darkest grave nearby, which no zombie climbs out of any more. The wet trails show the player where, and the arrow only for a moment (`pointing`), never while a goal has the arrow.
 - **What's in there shows in the earth** (`churn`), never in a number.
+- **Arms in the grave turn where the arms leave the earth** (`deep` in `Limb.pose`, the hand with the gift too): the shoulder used to be the pivot, and the torn end hung in the air over the clods.
 - **From floor to floor** (`inside`, `come_along`): when a floor is over the strays go down, and up inside the tower with the player. On the next floor the strays are in a grave there after a few seconds.
 - **All other loose parts stay on the old floor** (`enter_next` in `arena.gd`): what lay on the steps came up with the steps, and a brute's arm lay on a floor where nobody had died yet (the user, 2026-12-29).
 - **Caving in** (`cave_in`, `gift`, `DEEP`): stamp on five or more strays until the grave is empty and the grave caves in for good, everything that still crawls drops, and a dead hand holds something out to the player, ammo or a medkit. Stopping the heap has to be worth more than killing the heap, which pays less than a brute.

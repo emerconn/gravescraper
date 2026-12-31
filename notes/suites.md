@@ -43,6 +43,8 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `rest`, `heap`, `fights`, `hunts`, `hunts2` | `test_heap.gd` | What crawls. What climbs out of the grave, against every gun |
 | `rush`, `lies`, `ends`, `turns`, `bell` | `test_rush.gd` | Tides and feints. The last zombie. One big event at a time. The bell, and who waits over the stairs |
 | `starts`, `arrives`, `title` | `test_start.gd`, `test_arrival.gd` | The first floors for a new player. The helicopter. The ropes of the title never end in the picture |
+| `rush`, `lies`, `ends`, `turns`, `bell`, `buried` | `test_rush.gd` | Arms out of the earth turn where the arms leave the earth (`buried`). Tides and feints. The last zombie. One big event at a time. The bell, and who waits over the stairs |
+| `starts`, `arrives` | `test_start.gd`, `test_arrival.gd` | The first floors for a new player. The helicopter |
 | `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
 | `shaft`, `valves`, `job`, `skipped`, `headroom` | `test_derrick.gd` | BLOW THE RIG. No floor reaches the next floor |
 | `bridge`, `bridge2`, `bridge3`, `crossing` | `test_bridge.gd` | The fallen skyscraper |

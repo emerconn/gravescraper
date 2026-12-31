@@ -85,23 +85,29 @@ class Limb:
 	func long() -> float:
 		return (first + second) * big
 
-	# From here to there. bend: which way the knee or the elbow goes.
-	func pose(root: Vector3, end: Vector3, bend: Vector3) -> void:
+	# From here to there. bend: which way the knee or the elbow goes. deep: so much of the limb is in the earth, and `root` is where the limb leaves the earth: the limb
+	# turns around that place, and goes down through that place like a rod.
+	func pose(root: Vector3, end: Vector3, bend: Vector3, deep := 0.0) -> void:
 		var way := end - root
 		var far := way.length()
 		way = way / far if far > 0.01 else Vector3.DOWN
 		var out := bend - way * bend.dot(way)
 		out = out.normalized() if out.length() > 0.01 else way.cross(Vector3.RIGHT if absf(way.x) < 0.9 else Vector3.UP).normalized()
 		if bones.size() < 2:
-			put(bones[0], root - way * gap * big, way, out if not arm else -out)
+			put(bones[0], root - way * (gap * big + deep), way, out if not arm else -out)
 			return
-		var a := first * big
+		var a := first * big - deep
+		if absf(a) < 0.01:
+			a = 0.01
 		var b := second * big
-		far = clampf(far, absf(a - b) + 0.04, a + b - 0.004)
+		far = minf(maxf(far, absf(a - b) + 0.04), a + b - 0.004)
 		var c := clampf((a * a + far * far - b * b) / (2 * a * far), -1, 1)
+		if deep > 0: # the elbow never bends down into the earth
+			c = clampf(1 - a * 1.5, c, 1)
+			far = a * c + sqrt(b * b - a * a * (1 - c * c))
 		var one := way * c + out * sqrt(1 - c * c)
 		var two := (way * far - one * a).normalized()
-		put(bones[0], root - one * gap * big, one, out if not arm else -out)
+		put(bones[0], root - one * (gap * big + deep), one, out if not arm else -out)
 		put(bones[1], root + one * a, two, out if not arm else -out)
 
 	# Moves the limb on a little. home: where the limb's hand or foot belongs now, ahead: how far past home the hand or foot comes down, speed: how fast the whole body
@@ -1403,14 +1409,16 @@ func churn(delta: float) -> void:
 	var me: Vector3 = arena.player.position + Vector3.UP * 0.9
 	for g: Dictionary in gropes:
 		g.up = move_toward(g.up, 0.0 if arena.next else 1.0 if shaken < 0.6 else 0.3, delta * 1.5) # once the floor is over the arms go down, and up inside the tower
-		var root: Vector3 = hole + g.at + Vector3.UP * (swell * 0.42 - 0.26 + g.up * 0.3)
+		g.root = hole + g.at + Vector3.UP * (swell * 0.32 + 0.06) # where the arm leaves the earth
+		var root: Vector3 = g.root
 		var l: Limb = g.limb
+		var deep := lerpf(l.long() + 0.15, minf(0.16, l.long() * 0.3), g.up)
 		var feel := Vector3(sin(clock * 2.1 + g.seed) * 0.45, 1.0, cos(clock * 1.7 + g.seed * 3) * 0.45)
 		var to := me - root
 		if to.length() < 3.4: # the arm knows where the player is
 			feel = feel.normalized().lerp(to.normalized() * Vector3(1, 0, 1) + Vector3.UP * 0.75, 0.6)
-		g.tip = (g.tip as Vector3).lerp(root + feel.normalized() * l.long() * g.up * (0.88 + 0.12 * sin(clock * 5 + g.seed)), 1 - exp(-delta * 7))
-		l.pose(root, g.tip, g.at.normalized() + Vector3.UP * 0.2)
+		g.tip = (g.tip as Vector3).lerp(root + feel.normalized() * maxf(l.long() - deep, 0.05) * (0.88 + 0.12 * sin(clock * 5 + g.seed)), 1 - exp(-delta * 7))
+		l.pose(root, g.tip, g.at.normalized() * 0.3 + Vector3.UP, deep)
 	for g: Dictionary in stares:
 		var here: Vector3 = hole + g.at + Vector3.UP * (swell * 0.5 + 0.02 + 0.05 * sin(clock * 1.3 + g.seed))
 		var look := (me + Vector3.UP * 0.6 - here).normalized()
@@ -1450,7 +1458,10 @@ func show_some(remains: Dictionary) -> void:
 			limb.append(bone)
 	if limb and gropes.size() < 8:
 		var a := gropes.size() * 2.4 + 0.6
-		gropes.append({id = remains.id, limb = Limb.new(limb.map(seen)), at = Vector3(cos(a) * 0.36, 0, sin(a) * 0.5), seed = randf() * 9, up = 0.0, tip = hole})
+		var bones := limb.map(seen)
+		for bone: Dictionary in bones: # or only the fists would stick out of the clods
+			bone.big *= 1.3
+		gropes.append({id = remains.id, limb = Limb.new(bones), at = Vector3(cos(a) * 0.36, 0, sin(a) * 0.5), seed = randf() * 9, up = 0.0, tip = hole + Vector3.UP * 0.1})
 	elif first == "head" and stares.size() < 3:
 		var a := stares.size() * 2.1 + 2.0
 		stares.append({id = remains.id, bone = seen(remains.bones[0]), at = Vector3(cos(a) * 0.42, 0, sin(a) * 0.52), seed = randf() * 9})
@@ -1543,7 +1554,7 @@ func cave_in(what: int) -> void:
 func bring_up(what: int) -> void:
 	if not caved or not is_instance_valid(earth):
 		return
-	var limb := Limb.new([seen(scrap("walker", 1, "arm0")), seen(scrap("walker", 1, "hand0"))])
+	var limb := Limb.new([seen(scrap("walker", 1, "arm0", 1.3)), seen(scrap("walker", 1, "hand0", 1.3))])
 	var box := Node3D.new()
 	if what == 1:
 		box.add_child(Arena.mesh_box(Vector3(0.34, 0.24, 0.16), Arena.matte(Color("d8d2c0"))))
@@ -1555,7 +1566,7 @@ func bring_up(what: int) -> void:
 		for k in 5:
 			box.add_child(Arena.mesh_box(Vector3(0.035, 0.09, 0.035), Arena.glow(Color("ffb648"), 0.7), Vector3(-0.12 + k * 0.06, 0.14, 0)))
 	earth.add_child(box)
-	gift = {what = what, limb = limb, box = box, t = 0.0, taken = -1.0, tip = hole + Vector3.DOWN}
+	gift = {what = what, limb = limb, box = box, t = 0.0, taken = -1.0, tip = hole + Vector3.UP * 0.1}
 
 # A dead arm, straight up out of the earth, with something in the hand.
 func hold_out(delta: float) -> void:
@@ -1576,14 +1587,15 @@ func hold_out(delta: float) -> void:
 			gift = {}
 			return
 	var l: Limb = gift.limb
-	var root := hole + Vector3.UP * lerpf(-0.75, 0.16, up)
+	var deep := lerpf(l.long() + 0.4, 0.14, up)
+	var root := hole + Vector3.UP * 0.03
 	var sways := Vector3(sin(clock * 1.1) * 0.05, 0, cos(clock * 0.9) * 0.05)
-	var gropes_about := Vector3(sin(clock * 9), 0, cos(clock * 8)) * 0.14 * float(gift.taken > 0) # the hand is empty. The hand feels for the gift
-	var tip := root + (Vector3.UP + sways + gropes_about).normalized() * l.long() * 0.97
+	var gropes_about := Vector3(sin(clock * 9), 0, cos(clock * 8)) * 0.3 * float(gift.taken > 0) # the hand is empty. The hand feels for the gift
+	var tip := root + (Vector3.UP + sways + gropes_about).normalized() * maxf(l.long() - deep, 0.05) * 0.97
 	gift.tip = (gift.tip as Vector3).lerp(tip, 1 - exp(-delta * 9))
-	l.pose(root, gift.tip, Vector3.RIGHT)
+	l.pose(root, gift.tip, Vector3.RIGHT, deep)
 	gift.box.visible = gift.taken < 0 and up > 0.02
-	gift.box.global_position = gift.tip + Vector3.UP * 0.05
+	gift.box.global_position = l.bones[1].mesh.global_transform * Vector3(0, -0.27, 0) # on the hand
 	gift.box.rotation.y = sin(clock * 0.7) * 0.3
 	if int((gift.t - delta) / 0.2) != int(gift.t / 0.2) and gift.t > 1.0 and gift.t < 2.0:
 		arena.only_here(arena.dig.bind(hole + Vector3.UP * 0.05, 0.6))

@@ -32,6 +32,7 @@ Other notes: [wounds](wounds.md) (losing parts, blades, blood, organs), [thrown]
 - **Pieces**: a body has 11 jointed pieces (listed at the top of `enemy.gd`; `ON` says what hangs from what), the ram 12 and the hurler 15. `own` is how many pieces an enemy was made with, and only halves come after the first `own` pieces.
 - **Second pair of arms** (`move_spare` in `hurler.gd`): the line to friends carries 11 poses, so the hurler works out the second pair of arms from the rest.
 - **Posing joints**: joints are posed every frame. `turn` and `bring` move a joint, `reach` puts a hand or foot on a spot by bending the elbow or knee. The movements are `walk`, `crawl`, `climb` (out of the grave) and `hit_out` (a blow, which lands at `WIND_UP`).
+- **Nobody turns while buried** (`climb`): the enemy turns to the player before the first hand is out, and then holds still until both feet are on the floor, or the arm is dragged half a metre through the earth.
 - **Posing the upper body** (casting, dying, burning) comes after `walk`, or the walk turns the joints back.
 
 ## Walking

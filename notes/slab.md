@@ -34,6 +34,7 @@ On some open floors the next floor hangs over the fight from the beginning (`are
 
 - **The next floor belongs 6 m over this floor, but the slab lies on this floor.** So in the moment of the blow the player and everybody in the light stand `LIFT` (4.3 m) higher, on a new ground (`pit`) over the old floor, which is hidden and lies below untouched. The view goes along, the dust hides that the city sinks 4.3 m, and all heights are right again: the loop of floors knows nothing about the slab. Nothing on an open floor is higher than 4.3 m.
 - **Who lives:** everybody in the light (`in_light`), and the player also `GRACE` metres beside the light. The floor waits until the enemies in the light are dead.
+- **The hands that stick out** (`pokes_out`) are the arms of `rush.gd`, and turn where the arms come out from under the slab.
 - **The crushed are counted and paid a few in each step** (`doomed`, `counts`), and never come apart as bodies: twenty bodies in one step took far too long.
 - **While the slab falls** nobody new comes, every enemy stands still and looks up (`stares`), and the floor can't be cleared (`lets_go`).
 - **Slow motion** (`slows`, `SLOW`) only for a player alone, and never longer than `most` real milliseconds (`rushes`: before, the next step slowed the time down once more). This is the only place in the game that slows the time.

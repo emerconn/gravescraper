@@ -22,6 +22,8 @@ func _initialize() -> void:
 			await where_bells_hang()
 			await bells()
 			await overhead()
+		"buried":
+			await rooted()
 	await finish()
 
 func alive_zombies(all := false) -> Array:
@@ -186,18 +188,19 @@ func tides() -> void:
 	# Nobody ever sees where an arm ends: the arm goes on into the earth, and over the parapet down the outside (the user saw a forearm that stood on the grave)
 	var ends := func(h: Dictionary) -> float:
 		var lowest := INF
-		for m: MeshInstance3D in ([h.claw] if h.claw is MeshInstance3D else []) + h.claw.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node3D) -> bool: return not m.top_level):
+		for bone: Node in h.claw.get_children().slice(0, 4): # and not the clods
+			var m: MeshInstance3D = bone.get_child(0)
 			var box: AABB = m.mesh.get_aabb()
 			lowest = minf(lowest, range(8).map(func(k: int) -> float: return (m.global_transform * box.get_endpoint(k)).y).min())
 		return lowest
 	var short := []
 	for i in 260:
-		var were: Array = R.hands.map(func(h: Dictionary) -> Array: return [h.claw, h.claw.global_position.y, h.there])
+		var were: Array = R.hands.map(func(h: Dictionary) -> Array: return [h.claw, h.claw.get_child(0).global_position.y, h.there])
 		await physics_frame
 		if i == 60:
 			R.dark = false
 		for h: Dictionary in R.hands:
-			highest = maxf(highest, h.claw.global_position.y - grave.y)
+			highest = maxf(highest, h.claw.get_child(0).global_position.y - grave.y)
 			if h.there and ends.call(h) > grave.y - 0.15:
 				short.append(ends.call(h) - grave.y)
 		for was: Array in were:
@@ -1148,4 +1151,118 @@ func on_the_crane() -> void:
 	check(many >= 5 and (most > 3 or not over), "and the floor leans with all the enemies (%d, %.1f degrees, a chain of the player's there: %s)" % [many, most, over])
 	var s := await fight(a, 0.4, 200)
 	check(a.next != null and s.last != "", "the floor ends with the last enemy (%d s, %s, %s)" % [s.took, s.last, s.moods])
+	a.free()
+
+# --- Arms out of the earth ---
+
+# Where the middle of a bone goes through the ground, or INF. A bone hangs down from the joint, or lies along the z of the bone: then a node is as long as the bone (stretch_out).
+func goes_through(bone: Node3D, y: float) -> Vector3:
+	var box: AABB = bone.get_aabb() if bone is MeshInstance3D else AABB(-Vector3.ONE / 2, Vector3.ONE)
+	var way := Vector3.UP if bone is MeshInstance3D and box.size.y > box.size.z else Vector3.BACK
+	var low: Vector3 = bone.global_transform * (way * box.position)
+	var high: Vector3 = bone.global_transform * (way * box.end)
+	return low.lerp(high, (y - low.y) / (high.y - low.y)) if (low.y - y) * (high.y - y) < 0 else Vector3.INF
+
+# Watches arms for so many steps: how far from the middle the place goes in which each arm leaves the ground, and how far the hand gets around.
+# arms.call() gives {name: [bones from the hand on, height of the ground]}.
+func watches(what: String, steps: int, arms: Callable, moves := 0.15) -> void:
+	var been := {}
+	for i in steps:
+		await physics_frame
+		await process_frame
+		var all: Dictionary = arms.call()
+		for id: Variant in all:
+			var bones: Array = all[id][0].filter(func(b: Node3D) -> bool: return b.is_visible_in_tree())
+			var y: float = all[id][1]
+			var at: Array = bones.map(goes_through.bind(y)).filter(func(v: Vector3) -> bool: return v.is_finite())
+			if at:
+				var seen: Dictionary = been.get_or_add(id, {ground = AABB(at[0], Vector3.ZERO), hand = AABB(bones[0].global_position, Vector3.ZERO)})
+				for v: Vector3 in at:
+					seen.ground = seen.ground.expand(v)
+				if bones[0].global_position.y > y + 0.1:
+					seen.hand = seen.hand.expand(bones[0].global_position)
+	var wide := func(box: AABB) -> float: return Vector2(box.size.x, box.size.z).length()
+	var far: Array = been.values().map(func(s: Dictionary) -> float: return snappedf(wide.call(s.ground) * 100, 0.1))
+	var hands: Array = been.values().map(func(s: Dictionary) -> float: return snappedf(wide.call(s.hand) * 100, 0.1))
+	check(been and far.max() < 3, "%s: each arm stays where the arm leaves the earth (%s cm)" % [what, far])
+	check(been and hands.max() > moves * 100, "%s: and the hand moves about (%s cm)" % [what, hands])
+
+func rooted() -> void:
+	var a: Node3D = await on_the_range()
+	var R = a.rush
+	var ground := Vector3(18, a.floor_y(1), 12)
+	a.player.god = true
+	R.inhale(ground, Vector3.FORWARD, Vector3.ZERO, 5.0, "", range(4).map(func(k: int) -> Array: return ["grave", ground + Vector3.RIGHT * k * 2, Vector3.ZERO]))
+	await watches("before a tide", 60 * 5, func() -> Dictionary:
+		var all := {}
+		for h: Dictionary in R.hands:
+			if h.there:
+				all[h.at] = [h.claw.get_children().slice(0, 4).map(func(b: Node) -> Node: return b.get_child(0)), h.at.y]
+		return all)
+	R.exhale()
+	await frames(60)
+	check(R.hands.is_empty(), "and every arm is under the earth again")
+	a.wave = 3 # the grave of the limbs that crawl (rest.gd)
+	var rest = a.rest
+	rest.open_up(ground)
+	for k in 6:
+		rest.inside.append({id = 900 + k, worth = 1, bones = [rest.scrap("walker", k % 4, "arm%d" % (k % 2)), rest.scrap("walker", k % 4, "hand%d" % (k % 2))]})
+		rest.show_some(rest.inside[-1])
+	await frames(200)
+	var meshes := func(limb: Object) -> Array:
+		var all: Array = limb.bones.map(func(b: Dictionary) -> Node3D: return b.mesh)
+		all.reverse()
+		return all
+	await watches("in the grave of the limbs", 60 * 6, func() -> Dictionary:
+		var all := {}
+		for g: Dictionary in rest.gropes:
+			all[g.at] = [meshes.call(g.limb), g.root.y]
+		return all)
+	rest.close_up()
+	rest.open_up(ground)
+	rest.cave_in(0)
+	await watches("the hand with a gift", 60 * 8, func() -> Dictionary:
+		if rest.gift and rest.gift.taken < 0 and rest.gift.t > 4:
+			rest.gift.taken = 0.0
+		return {gift = [meshes.call(rest.gift.limb), ground.y + 0.03]} if rest.gift else {}, 0.05)
+	a.wave = 1
+	var stand = a.Shop.new() # the dead hand that bets (bets.gd)
+	stand.arena = a
+	stand.kind = "bet"
+	stand.item = "dry"
+	stand.position = ground
+	a.level.add_child(stand)
+	var arm = stand.shown
+	a.player.position = ground + Vector3(0, 0, 1.5)
+	a.player.rotation.y = 0
+	var bones := func() -> Dictionary: return {bet = [[arm.fist if arm.fist.visible else arm.open, arm.fore, arm.upper], ground.y + 0.001]}
+	await frames(30)
+	await watches("the dead hand waits", 60 * 4, bones, 0.0)
+	a.bets.shaking = {stand = stand, t = 0.0, given = false}
+	await watches("and shakes", 60 * 3, bones)
+	a.bets.shows("lost", ground + Vector3(4, 0, 0), 0.0)
+	var scene = a.game.get_children().filter(func(n: Node) -> bool: return "distant_catch" in n)[-1]
+	await watches("the hand that shows the lost money", 110, func() -> Dictionary:
+		return {lost = [[scene.arm.fist, scene.arm.fore, scene.arm.upper], ground.y + 0.001]} if is_instance_valid(scene) else {})
+	var friend = load("res://game/sitter.gd").new(1, false) # a friend in the lobby, buried up to the cap (sitter.gd)
+	a.game.add_child(friend)
+	friend.up = 1.0
+	friend.buried = 1.0
+	await watches("the friend who waves for help", 120, func() -> Dictionary:
+		friend.step(1 / 60.0)
+		return {friend = [[friend.hands[0], friend.limbs.arms[0][1], friend.limbs.arms[0][0]], friend.global_position.y + friend.eyes().origin.y - 0.12]})
+	friend.free()
+	clear(a) # and an enemy who climbs out (enemy.gd)
+	for look in 4:
+		var e: Node3D = a.make_enemy("walker")
+		e.look = look
+		a.game.add_child(e)
+		e.goes_under(ground + Vector3.RIGHT * look * 2)
+		e.attack = 999.0
+	await watches("the first hand of an enemy", 60, func() -> Dictionary:
+		var all := {}
+		for e in get_nodes_in_group("enemies"):
+			if 1 - e.rising / e.RISE < 0.26:
+				all[e] = [[e.pieces[e.lower_of(3 + (e.look % 2) * 2)].mesh, e.pieces[3 + (e.look % 2) * 2].mesh], ground.y]
+		return all, 0.05)
 	a.free()

@@ -46,6 +46,7 @@ const WILD := {scuttle = 6.4} # crawlers of a tide with only crawlers
 const WRIST := 0.03 # of the model of a hand: from the middle up to the wrist
 const FOREARM := 0.34 # metres on the wall, where the arms are bigger
 const UPPER := 0.44
+const ELBOW := 0.17 # how high over the earth the elbow of an arm in a grave bends
 const GOES_BACK := 0.45 # seconds until a hand is back in the earth, or gone over the edge
 const STOPPED := 60.0 # an arena.timer longer than this means a test or the console has stopped the clock
 const REARS := 1.25 # seconds the last one screams
@@ -86,7 +87,7 @@ var breath := 1.0 # how long the breath is,
 var began := 0.0 # and when the breath began
 var spots: Array = [] # what stirs then: [how, where, which way is out]
 var halves := {} # [look, side, half]: a fist or a forearm out of the model of a hand
-var hands: Array[Dictionary] = [] # and gets hold of an edge: {it, k: whose, at, way, from}
+var hands: Array[Dictionary] = [] # and gets hold of an edge, or comes out of the earth (reach_up)
 var dark := false # a side of the floor has no lamps
 var dusk := 0.0 # how dark the floor is, 0-1: a cloud before the moon
 var hush := 0.0 # how still
@@ -890,42 +891,32 @@ func reach_up(stirs: Array) -> void:
 	spots.append_array(stirs)
 	var on := clock - began # some come later, because you've walked on
 	for k in range(first, spots.size()):
-		var out: Vector3 = spots[k][2]
-		var side_of := out.cross(Vector3.UP)
+		var how: String = spots[k][0]
+		var turn := randf() * TAU
 		for n in 2:
 			var at: Vector3 = spots[k][1]
-			var way := Vector3.UP # from the elbow to the hand
-			match spots[k][0]:
+			var out: Vector3 = spots[k][2] if how != "grave" else Vector3.FORWARD.rotated(Vector3.UP, turn + n * PI + randf_range(-0.5, 0.5))
+			var side_of := out.cross(Vector3.UP)
+			match how: # where the hand gets hold, or the arm leaves the earth
 				"edge":
 					at += out * (0.65 + Arena.PARAPET_W) + side_of * (n - 0.5) * randf_range(0.5, 0.75) + Vector3.UP * (Arena.PARAPET_H if not Tunnel.is_rim(arena, at, out) else 0.0) # the outer edge of the wall, on top
-					way = -out
 				"window":
-					at += out * 1.72 + side_of * ((n - 0.5) * 0.9 + randfn(0, 0.12)) + Vector3.UP * randf_range(1.75, 2.5)
+					at += out * 1.9 + side_of * ((n - 0.5) * 0.9 + randfn(0, 0.12)) + Vector3.UP * randf_range(1.2, 1.9)
 				"grave":
 					if n and randf() < 0.5:
 						continue
-					at += Vector3((n - 0.5) * 0.5, 0.66, randfn(0, 0.2))
-					way = Vector3(clampf(randfn(0, 0.25), -0.4, 0.4), 1, clampf(randfn(0, 0.25), -0.4, 0.4)).normalized()
+					at += out * 0.22 + Vector3.UP * 0.03
 				_:
 					continue
-			var look: int = randi() % arena.Bodies.LOOKS
-			var up_at: float = breath * (0.28 + 0.5 * (k + n * 0.35) / spots.size()) if not first else on + 0.1 + (k - first + n * 0.4) * 0.15
-			if spots[k][0] == "edge":
-				hands.append({claw = hooked(look, n), at = at, way = way, aside = side_of * (n * 2 - 1.0), deep = randf_range(0.28, 0.4) if (n + k) % 2 else randf_range(0.08, 0.2), slams = false, left = -1.0, up = up_at, goes = breath + 0.5 + k * 0.29, there = false})
-				continue
-			var claw := Arena.shown(arena.Bodies.model("walker", look, "hand%d" % n).mesh, Arena.flesh)
-			claw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			claw.visible = false
-			var turn := randf() * TAU if way.y > 0.9 else atan2(-out.x, -out.z)
-			add_child(claw)
-			claw.basis = faces(way, turn)
-			shoulders(claw, look, n, -way if spots[k][0] == "grave" else Vector3.DOWN + out * 0.2)
-			var clods: Array = earth(claw, at - way * 0.66 / way.y) if spots[k][0] == "grave" else []
-			hands.append({claw = claw, at = at, way = way, turn = turn, clods = clods, left = -1.0, up = up_at, goes = breath + 0.5 + k * 0.29, there = false})
+			var h := {how = how, claw = hooked(randi() % arena.Bodies.LOOKS, n), at = at, way = -out if how != "grave" else out, aside = side_of * (n * 2 - 1.0), slams = false, left = -1.0, goes = breath + 0.5 + k * 0.29, there = false,
+				up = breath * (0.28 + 0.5 * (k + n * 0.35) / spots.size()) if not first else on + 0.1 + (k - first + n * 0.4) * 0.15,
+				deep = randf_range(0.28, 0.4) if (n + k) % 2 else randf_range(0.08, 0.2), secs = randf_range(1.5, 2.1)}
+			h.clods = earth(h.claw, at) if how == "grave" else []
+			hands.append(h)
 
 # An arm that comes over a wall: the fist, the forearm, the upper arm and what is below the shoulder, each with the pivot at the joint. A fist bends at the
 # wrist. With fist and forearm in one piece, flat on the stone, the arm had a corner like a shelf (the user: "look like right angles").
-func hooked(look: int, n: int) -> Node3D:
+func hooked(look: int, n: int, on: Node3D = self) -> Node3D:
 	var all := Node3D.new()
 	var hand: Dictionary = arena.Bodies.model("walker", look, "hand%d" % n)
 	var arm: Mesh = arena.Bodies.model("walker", look, "arm%d" % n).mesh
@@ -939,7 +930,7 @@ func hooked(look: int, n: int) -> Node3D:
 		bone.add_child(m)
 		all.add_child(bone)
 	all.visible = false
-	add_child(all)
+	on.add_child(all)
 	return all
 
 # Half of the model of a hand: 0 the fist, 1 the forearm, with one row of blocks in both, so that no gap opens at the wrist.
@@ -986,38 +977,55 @@ func hauls(h: Dictionary, on: float, back: float) -> void:
 	var open: Vector3 = (Vector3.UP + h.way * 0.35 + h.aside * 0.2).normalized() # the fist in the air
 	var grips: Vector3 = (h.way + Vector3.DOWN * (0.34 + 0.14 * pulls + 0.1 * sin(on * 7 + h.up * 40)) - h.aside * 0.18).normalized() # and on the stone, with the claws in the cracks
 	var fist: Vector3 = open.slerp(grips, slam).slerp((h.way * 0.4 + Vector3.UP).normalized(), smoothstep(0, 0.5, back))
-	var joints := [[wrist, fist], [wrist, (wrist - elbow).normalized()], [shoulder, (elbow - shoulder).normalized()], [shoulder, (Vector3.UP - out * 0.16).normalized()]]
+	var trunk := (Vector3.UP - out * 0.16).normalized()
+	bends(h.claw, [[wrist, fist, Vector3.UP * 0.6 + h.way * (1 - slam)], [wrist, (wrist - elbow).normalized(), Vector3.UP], [shoulder, (elbow - shoulder).normalized(), Vector3.UP * 0.6 + out], [shoulder - trunk * UPPER * 0.9, trunk, out]])
+
+# Puts the four bones of an arm in place: [the joint, which way the bone points from there, which way the front looks]. Bigger than real arms, because the floor is dark.
+func bends(claw: Node3D, joints: Array) -> void:
 	for k in 4:
-		var bone: Node3D = h.claw.get_child(k)
-		var turn := along(joints[k][1], Vector3.UP * 0.6 + out * float(k > 1) + h.way * float(k == 0) * (1 - slam))
-		var at: Vector3 = joints[k][0] if k < 3 else shoulder - joints[k][1] * UPPER * 0.9
-		bone.global_transform = Transform3D(turn, at).scaled_local(Vector3.ONE * 1.4) # bigger than real hands, because the floor is dark
+		claw.get_child(k).global_transform = Transform3D(along(joints[k][1], joints[k][2]), joints[k][0]).scaled_local(Vector3.ONE * 1.4)
 
-# How a forearm is turned, with the hand at the end of `way`.
-func faces(way: Vector3, turn: float) -> Basis:
-	return Basis(Quaternion(Vector3.DOWN, way)) * Basis(Vector3.UP, turn if way.y > 0.9 else 0.0)
+# An arm that stands in a grave, `on` seconds after the arm began. The place where the arm leaves the earth never moves (issue 102): the upper arm turns around
+# that place and slides up and down through that place, and the elbow bends just over the earth. The hand shoots up, feels about, slams down on the edge of the grave,
+# pulls, slips and tries again. Behind a window the hand slaps against the glass and slides down. back: 0-1, how far the arm is on the way down.
+func feels(h: Dictionary, on: float, back: float) -> void:
+	var glass: bool = h.how == "window"
+	var odd: float = h.up * 40
+	var tries: float = on / h.secs
+	var u := fmod(tries, 1)
+	var holds := smoothstep(0.36, 0.42, u) * (1 - smoothstep(0.86, 0.94, u))
+	var pulls := smoothstep(0.46, 0.8, u) + 0.12 * sin(u * 45) * holds
+	var slips := smoothstep(0.8, 0.86, u)
+	var limp := maxf(1 - smoothstep(0.08, 0.3, on), smoothstep(0, 0.4, back)) # 1: the arm is straight, and goes through the hole like a rod
+	var sunk := 0.95 * pow(1 - minf(on / 0.14, 1), 2) + 1.1 * pow(clampf((back - 0.3) / 0.7, 0, 1), 2)
+	var aim: Vector3 = h.way.rotated(Vector3.UP, 0.5 * sin(floorf(tries) * 2.4 + odd)) # never twice the same place
+	var sways := sin(on * 3.3 + odd)
+	var ahead: float = 0.35 + 0.4 * sin(on * 2.1 + odd * 2) if not glass else -0.2
+	var upper: Vector3 = (Vector3.UP + h.way * ahead * 0.3 + h.aside * 0.25 * sways).normalized() # in the air
+	var fore: Vector3 = (Vector3.UP + h.way * ahead + h.aside * 0.8 * sways).normalized()
+	var fist: Vector3 = (fore + h.aside * 0.7 * sin(on * 3.3 + odd - 1.1) + h.way * 0.5 * sin(on * 5.3 + odd) * float(not glass)).normalized()
+	upper = upper.slerp((Vector3.UP + aim * (0.4 - 0.6 * pulls - 0.25 * slips) * float(not glass)).normalized(), holds).slerp(Vector3.UP, limp) # and on the edge
+	var elbow: Vector3 = h.at + upper * (ELBOW + (0.12 * pulls + 0.08 * slips) * holds * (1 - limp) * (1 if not glass else -1) - sunk)
+	var rise := clampf((h.at.y + 0.17 - elbow.y) / FOREARM, -0.7, 0.7)
+	fore = fore.slerp(aim * sqrt(1 - rise * rise) + Vector3.UP * rise if not glass else (Vector3.UP + aim * 0.25).normalized(), holds).slerp(Vector3.UP, limp)
+	fist = fist.slerp((aim + Vector3.DOWN * (0.3 + 0.25 * pulls + 0.1 * sin(on * 7 + odd))).normalized() if not glass else Vector3.UP, holds).slerp(Vector3.UP, limp)
+	var wrist := elbow + fore * FOREARM
+	var front: Vector3 = Vector3.UP * 0.6 - h.way
+	bends(h.claw, [[wrist, fist, front], [wrist, fore, front], [elbow - upper * UPPER, upper, front], [elbow - upper * UPPER * 1.9, upper, front]])
+	if h.clods and (holds > 0.5) != h.slams and back == 0: # crumbs fly from the edge, and fall into the hole when the hand slips
+		h.slams = holds > 0.5
+		arena.only_here(arena.burst.bind(wrist + fist * 0.2 if h.slams else h.at + Vector3.UP * 0.15, Color("2f2015"), 9, 0.06))
+	for c: Array in h.clods: # the arm pushes the earth aside, and behind the arm the earth falls after
+		c[3] = lerpf(c[3], (upper * 0.7 + fore * 0.5).dot(c[1]), 0.25)
+		c[0].transform = Transform3D(Basis(Vector3.UP.cross(c[1]), c[3] * 1.1) * c[2], h.at + c[1] * (0.19 + 0.1 * maxf(c[3], 0)) + Vector3.UP * (lerpf(-0.28, 0.04, minf(on / 0.14, 1) * (1 - smoothstep(0.75, 1, back))) + 0.06 * c[3]))
 
-# The rest of the arm, from the elbow on: deep into the earth, or down outside. Nobody ever sees where an arm ends (the user saw a forearm that stood on the grave).
-func shoulders(claw: MeshInstance3D, look: int, n: int, down: Vector3) -> void:
-	down = claw.basis.inverse() * down.normalized()
-	var elbow := Vector3.UP * 0.2
-	for k in 2: # the upper arm twice, one after the other, because some graves are deep
-		var arm := MeshInstance3D.new()
-		arm.mesh = arena.Bodies.model("walker", look, "arm%d" % n).mesh
-		arm.material_override = Arena.flesh
-		arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		arm.transform = Transform3D(Basis(Quaternion(Vector3.UP, down)), elbow + down * (0.13 + k * 0.3))
-		claw.add_child(arm)
-
-# The earth that the arm pushes up, where the arm comes out of the ground.
-func earth(claw: MeshInstance3D, foot: Vector3) -> Array:
+# The earth that the arm pushes up, where the arm comes out of the ground: [clod, on which side of the arm, how the clod is turned, how hard the arm pushes].
+func earth(claw: Node3D, foot: Vector3) -> Array:
 	var clods := []
-	for k in 5:
-		var clod: MeshInstance3D = Arena.mesh_box(Vector3(randf_range(0.14, 0.26), randf_range(0.1, 0.2), randf_range(0.14, 0.26)), arena.dirt, foot + Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 5 + randf()) * 0.19)
-		clod.rotation = Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.5, 0.5))
-		clod.top_level = true
+	for k in 6:
+		var clod: MeshInstance3D = Arena.mesh_box(Vector3(randf_range(0.14, 0.24), randf_range(0.1, 0.18), randf_range(0.14, 0.24)), arena.dirt, foot + Vector3.DOWN)
 		claw.add_child(clod)
-		clods.append(clod)
+		clods.append([clod, Vector3.RIGHT.rotated(Vector3.UP, (k + randf() * 0.6) * TAU / 6), Basis.from_euler(Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.5, 0.5))), 0.0])
 	return clods
 
 # Every hand goes back to where the hand came from: into the earth, over the edge, away from the glass. At once: the floor is gone.
@@ -1032,10 +1040,10 @@ func let_go(at_once := false) -> void:
 # Each hand slams down, feels about, and goes back when the rest of the zombie comes. Never just gone (the user).
 func grasp() -> void:
 	var on := clock - began
-	for h: Dictionary in hands.duplicate(): # bigger than real hands, because the floor is dark
+	for h: Dictionary in hands.duplicate():
 		if h.left < 0 and h.there and (on > h.goes or not dark and mood != "feint"):
 			h.left = clock
-			arena.play("fist_earth" if h.get("clods", []) else "fist_recedes", h.at, randf_range(0.8, 1.13))
+			arena.play("fist_earth" if h.clods else "fist_recedes", h.at, randf_range(0.8, 1.13))
 		if h.left < 0 and (on < h.up or not dark and mood != "feint"):
 			continue
 		var back := clampf((clock - h.left) / GOES_BACK, 0, 1) if h.left >= 0 else 0.0
@@ -1046,16 +1054,12 @@ func grasp() -> void:
 		if not h.there:
 			h.there = true
 			h.claw.show()
-			if not h.has("aside"):
+			if h.how != "edge":
 				arena.play("rush_palm", h.at, randf_range(0.7, 0.95), -2)
-		if h.has("aside"):
+		if h.how == "edge":
 			hauls(h, on - h.up, back)
-			continue
-		var up := minf((on - h.up) / 0.14, 1)
-		var claws := sin(clock * 7 + h.up * 40) * 0.12
-		for clod: MeshInstance3D in h.clods:
-			clod.position.y = h.at.y - 0.66 + lerpf(-0.25, 0.07, up * (1 - back))
-		h.claw.global_transform = Transform3D(faces(h.way, h.turn).rotated(Vector3(h.way.z, 0, -h.way.x + 0.001).normalized(), claws), h.at - h.way * (0.26 + 0.5 * (1 - up * up) + 1.0 * back * back)).scaled_local(Vector3.ONE * 1.4)
+		else:
+			feels(h, on - h.up, back)
 
 # The zombies come.
 func flood() -> void:

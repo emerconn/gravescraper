@@ -20,6 +20,7 @@ Issue 84, idea 12, picked by the user on 2026-12-30: "no reloading, only the lef
 - **The bet is about the next floor.** On that floor the player gets `BREATH` seconds to load the gun before the bet counts.
 - **Two sorts:** with `many` the bet is won as soon as so many are done, and lost when the floor ends before. Without `many` the bet is won when the floor is cleared and nothing has broken the bet. `settles` decides that, called by `open_market` in `yard.gd`.
 - **Only what the player can win** (`possible`): no bet about bullets with a scythe, nobody to throw off the tower on a floor inside, ONE GUN only with two guns, and NO RELOADING asks for no more enemies than the loaded rounds can kill (`kills_loaded`).
+- **The dead arm turns where the arm leaves the earth** (`Arm`, `sunk`), which is where the node stands. The shoulder used to be the pivot, and during the handshake the arm slid 67 cm through the floor.
 - **The stake** is a third of the player's money, never less than a bandage costs, or the player would bet the last ten dollars for a coffin.
 - **A finger slips:** running and aiming are allowed for `SLIP` seconds, standing still for `REST`. The stone on the display cracks meanwhile (`risk`).
 - **An empty gun isn't loaded alone** while NO RELOADING runs (`is_dry`, asked in `shots.gd`), or the game would lose the bet for the player.
