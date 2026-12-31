@@ -511,6 +511,7 @@ func dress() -> void:
 	if bent > 0: # the big fist where the player's fist is, and the rest of the arm behind the fist
 		var u := smoothstep(0, 1, bent)
 		var end := wrist + goes * GLOVE * 1.5
+		goes = elbows_out(eyes, root, end, goes, longer * small, long * small)
 		a = a.interpolate_with(sleeve(root, end - goes * longer * small * 0.9, right, big * small), u)
 		b = b.interpolate_with(along(end - goes * longer * small, end, right, big * small), u)
 	if blow in ["winds", "haymaker", "raised", "pound"]:
@@ -533,6 +534,19 @@ func dress() -> void:
 	arm.upper.mesh.global_transform = a
 	arm.lower.mesh.global_transform = b
 	tip = b * Vector3(0, -arm.lower.size.y / 2, 0)
+
+# Which way the forearm goes with the fist close to the shoulder, before a wall for example: the elbow bends out to the left and down. Straight on, the forearm went back through the upper arm (the
+# user). fore, upper: how long both are.
+func elbows_out(eyes: Transform3D, root: Vector3, end: Vector3, goes: Vector3, fore: float, upper: float) -> Vector3:
+	var far := maxf(end.distance_to(root), 0.05)
+	var tight := smoothstep(0.98, 0.72, far / (fore + upper))
+	if tight <= 0:
+		return goes
+	var back := (root - end).normalized()
+	var share := clampf((fore * fore + far * far - upper * upper) / (2 * fore * far), -1, 1)
+	var aside: Vector3 = eyes.basis * Vector3(-0.85, -0.4, 0.2)
+	aside = (aside - back * aside.dot(back)).normalized()
+	return goes.slerp(-(back * share + aside * sqrt(1 - share * share)), tight).normalized()
 
 # In the iron coffin nobody draws your arms.
 func hides() -> void:
@@ -844,8 +858,9 @@ func touches_wall(delta: float) -> void:
 		return
 	var deep := to.length() * 1.04 - from.distance_to(hit.position)
 	var off: Vector3 = eyes.basis.inverse() * hit.normal
-	points.at = (points.at + off * deep * 1.5).normalized()
-	hand.at += off * deep * 0.4
+	var along_wall: Vector3 = points.at - off * minf(points.at.dot(off), 0) + Vector3(0.05, 0.5, 0) # up along the wall, and never back through the upper arm (the user)
+	points.at = points.at.normalized().slerp(along_wall.normalized(), clampf(deep * 1.6, 0, 0.9)).normalized()
+	hand.at += off * minf(deep, 0.3) * 0.25
 	scrapes -= delta * me.velocity.length()
 	if scrapes <= 0 and me.velocity.length() > 1.5:
 		scrapes = 0.35

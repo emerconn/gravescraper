@@ -32,6 +32,8 @@ The player shoots off a brute's arm, shoves a hand into the arm, and hits with t
 - **The arm hangs in the air until the hand is in** (`LIES_ACROSS`), and doesn't follow the player's hand, or the player wouldn't see the fist go in.
 - **Any hit or a dodge stops the player** (`still`) while the hand goes in, and the player can't shoot. The arm then lies there again.
 
+- **Close to something the elbow bends out** (`elbows_out`, `touches_wall`; the user, 2026-12-31: "the forearm retracts and clips through the bicep"): the forearm turns up along the wall. Before, the forearm turned back towards the player, through the upper arm.
+
 ## Hitting
 
 - **V is a haymaker**, and V kept down is a jump and a pound (`HOLDS_BACK`, `pounds`), harder the further the player falls. No enemy is hit through a wall (`gets_to`), and without breath every blow is half as strong (`tired`).
