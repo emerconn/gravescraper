@@ -26,6 +26,8 @@ const BINDS := 2.5 # and until rags are round the stump
 const RAW := 4 # what friends are told: 1 to 3 is how far the veins are, 4 is a raw stump,
 const OFF := 5 # 5 a stump in rags, and 6 a hand that was sewn on
 
+static var chance := 1.0 # suites about something else set 0, so that no bite goes deep there
+
 var me: CharacterBody3D
 var arena: Node3D:
 	get: return me.arena
@@ -67,7 +69,7 @@ func reached() -> int:
 # Something has hurt the player. Only a bite into the left hand counts.
 func bitten() -> void:
 	var where := "fist" if me.limbs.on == "zombie" and me.limbs.landed else "box" if me.holds.has("jaws") else ""
-	if where and how == "" and arena.wave >= FROM and arena.wave >= healed + RESTS and not me.graft.worn() and not arena.collapse and randf() < ODDS[where]:
+	if where and how == "" and arena.wave >= FROM and arena.wave >= healed + RESTS and not me.graft.worn() and not arena.collapse and randf() < ODDS[where] * chance:
 		goes_bad()
 
 func goes_bad() -> void:

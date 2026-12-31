@@ -15,7 +15,7 @@ const HELD := ["forward", "back", "left", "right", "sprint", "shoot", "aim", "le
 const TAPS := ["dodge", "melee", "jump", "reload", "use", "slot1", "slot2", "kit1", "kit2", "gadget"]
 const Trials := preload("res://game/trials.gd")
 const Settings := preload("res://game/settings.gd")
-const FINE := ["axe", "graft", "club", "staff", "doll", "haul", "throat"] # what may still have your hand afterwards
+const FINE := ["axe", "graft", "club", "staff", "doll", "haul", "throat", "handless"] # what may still have your hand afterwards
 
 var a: Node3D
 var p
@@ -174,6 +174,7 @@ func steps(n: int) -> void:
 
 func separate_game() -> void:
 	Trials.now = -1
+	load("res://game/rot.gd").chance = 1.0
 	a = load("res://game/arena.tscn").instantiate()
 	a.need_mouse = false
 	a.tower_seed = r.randi_range(1, 99999)

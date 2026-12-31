@@ -18,6 +18,7 @@ Idea 5 of issue 84. In the console: `hand bad`, `hand off`, `hand back`. Suites 
 ## The hand on the arm
 
 - **Only a bite into the left hand** (`bitten`, from `hurt` in `player.gd`): while the hand holds a zombie off (`limbs.gd`), or while the mystery box has the arm. From floor `FROM` on, by chance (`ODDS`), and never for `RESTS` floors after medicine.
+- **In suites no bite goes deep** (`chance`, set in `test_fps.gd`), but for `rot` and `chaos`: the suite `box` failed now and then, because the box bit and the hand acted in the middle of the next check.
 - **Black veins** (`dress`): from the wrist to the elbow to the shoulder (`CLIMBS`), and with each stage the hand does something more often (`EVERY`).
 - **What the hand does** (`DEEDS`): waves (enemies near by hurry), pulls the trigger, pulls the barrel aside, goes for the player's throat, or takes an enemy by the throat. The hand twitches first (`TWITCH`), and V slaps the hand down.
 - **Never the player's life, and never control for long:** the deed is a hold (`bad` in `holds.gd`) that leaves walking, looking and shooting. The hand only begins when nothing else has the player and no reload runs.

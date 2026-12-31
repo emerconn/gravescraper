@@ -3,6 +3,7 @@ extends "res://test/test_fps.gd"
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_rot.gd -- rot    With the name of a function after `rot`, only that function.
 
 func _initialize() -> void:
+	load("res://game/rot.gd").chance = 1.0
 	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["biting", "deeds", "sawing", "one_hand", "medicine", "crawling", "upstairs"]:
 		var a: Node3D = await new_game(true)
 		a.timer = INF

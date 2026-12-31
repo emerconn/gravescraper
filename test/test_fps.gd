@@ -10,6 +10,7 @@ var failed := false
 # that check sounds make sounds. For the rest each sound is a second of nothing: the game plays, stops and counts the empty sound as ever.
 const HEARS := ["noises", "threads", "mech"]
 func _init() -> void:
+	load("res://game/rot.gd").chance = 0.0 # the player's left hand goes bad by chance, and would do something in the middle of any other suite
 	var args := OS.get_cmdline_user_args()
 	if args and args[0] in HEARS or not get_script().resource_path.get_file().begins_with("test_"): # check_sounds.gd builds on this one, too
 		return
