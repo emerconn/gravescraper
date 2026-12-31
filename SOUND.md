@@ -26,6 +26,8 @@ Silence is the strongest sound you have. Something loud only frightens after som
 
 **Power.** Everything else steps back for a moment before the biggest hits, and then the hits land with full force: a crack, a punch in the chest, and the answer from the towers. A kill is a reward, and a kill with a big gun is a bigger reward.
 
+**Which way a voice points.** `Mouth` in `sounds.gd` follows the skull, including a thrown head, and finishes the cry at the last place after the skull goes. Keep rear warnings, lunges and brute windups clear. `turn_voice` compares the same groan at the same distance.
+
 **Voices.** Each kind of zombie has a separate voice, and the voice tells the player what the zombie is about to do. Layer a human, an animal and an object, with one thing wrong about the voice: breathing in instead of out, two pitches at once, far too slow, stopping halfway. A recording rebuilt from a measured shape only keeps 20 pitch ranges, which makes voices rough, so put a throat made in code (`v` in `sfx.gd`) under or over the recording.
 
 **Everything belongs to one place.** Sounds share the same roof, stone and steel. If a sound could be from any other game, the sound isn't finished.

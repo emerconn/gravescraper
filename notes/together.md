@@ -24,6 +24,7 @@ Up to four players in one tower, each in a separate game that shows the same fig
 - **Step 3, check the message** (`fits`, first thing in `hear_pit`): the values come from another player's computer. Check kinds and ranges too, and do nothing if anything is wrong.
 - **Step 4, do the deed again inside `arena.quiet`** (`true` before, `false` after), so that the deed pays nobody and isn't told once more.
 - **Step 5, a deed that belongs to the friend's body** (a shot, an arrow, a throw): put the name into the `hear_later` line of `hear` and a branch into `reveal`. Then the deed shows `BEHIND` late, just as the friends' bodies do, or shots would come out of thin air ahead of the friend.
+- A voice adds the enemy tag to `heard`. Use the local head for the direction, or the reported place after the enemy has gone.
 - **Step 6, a sound:** `play_for_all` (`arena.gd`, `sounds.gd`). What a zombie says unprompted is a name in `SPOKEN` (`coop.gd`).
 - **Step 7, something in the player's hands:** a line in `LOOSE` (`mate.gd`), the place in `snap_hands` and the look in `loose_one`.
 - **Step 8, something in the air:** a word in `AIR` (`mate.gd`). What a gun throws gets a line in `in_air` and a look in `thing` (`smith.gd`), and what comes out of the pockets gets a line in `snap_drones` and a look in `take_drones` (`mate.gd`).

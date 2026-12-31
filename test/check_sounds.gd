@@ -1174,7 +1174,7 @@ func encounter(a, which: String) -> bool:
 			a.game_over()
 			await frames(22)
 			assert(not is_instance_valid(drone) and not s.tension)
-		"pressure", "pressure_tide":
+		"pressure", "pressure_tide", "voice_pack":
 			seed(114)
 			var tide := which == "pressure_tide"
 			a.hud.console.run("give rifle 1")
@@ -1182,7 +1182,7 @@ func encounter(a, which: String) -> bool:
 			p.endless = true
 			if not tide:
 				a.timer = INF
-				a.hud.console.run("spawn walker 25")
+				a.hud.console.run("spawn walker 15" if which == "voice_pack" else "spawn walker 25")
 			var peak_danger := 0.0
 			var peak_hush := 0.0
 			var reduction := 0.0
@@ -1208,6 +1208,88 @@ func encounter(a, which: String) -> bool:
 			print("SOUND %s danger %.2f hush %.2f reduction %.2f dB" % [which, peak_danger, peak_hush, reduction])
 			assert(peak_danger > 0.4 and "shaft_air" in a.heard and "gun_rifle" in a.heard)
 			assert(peak_hush > 0.5 if tide else not a.sounds.tension or a.sounds.tension.volume_db < -55)
+		"turn_voice":
+			seed(113)
+			var walker = put.call("walker", 0, 3)
+			await frames(75)
+			walker.set_physics_process(false)
+			walker.position = p.position + Vector3.FORWARD * 3
+			walker.rotation.y = PI
+			var head: Node3D = walker.pieces[1].mesh
+			var toward: Vector3 = (p.camera.global_position - head.global_position).normalized()
+			assert(-head.global_basis.z.normalized().dot(toward) > 0.5, str([walker.rotation, head.global_basis, toward]))
+			var same: AudioStreamWAV = a.Sfx.all.groan[0]
+			var bus := AudioServer.bus_count
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(bus, "Mouth check")
+			AudioServer.set_bus_send(bus, "World enemies")
+			var tape := AudioEffectRecord.new()
+			AudioServer.add_bus_effect(bus, tape)
+			var bright := []
+			for turn in [PI, 0.0]:
+				walker.rotation.y = turn
+				walker.position += p.camera.global_position + Vector3.FORWARD * 3 - walker.mouth()
+				await frames(12)
+				tape.set_recording_active(true)
+				var voice = a.sounds.play("groan", walker.mouth(), 1, 0, walker, "", same)
+				assert(voice and voice.emission_angle_enabled)
+				voice.bus = "Mouth check"
+				voice.pitch_scale = 1
+				await frames(90)
+				tape.set_recording_active(false)
+				var data := tape.get_recording().data
+				var top := 0.0
+				for i in range(4, data.size(), 4):
+					top += pow(data.decode_s16(i) - data.decode_s16(i - 4), 2)
+				bright.append(top)
+			AudioServer.remove_bus(bus)
+			var change := linear_to_db(sqrt(bright[0] / bright[1]))
+			print("SOUND voice turn %.2f dB" % change)
+			assert(change > 4 and change < 16, str(change))
+			var other = put.call("walker", 1, 3)
+			var remote = a.Coop.new(a, a.Net.new())
+			remote.roll[walker.tag] = walker
+			remote.hear_heard(["friend_voice", other.position, 0.7, 0.0, walker.tag])
+			var sent = get_first_node_in_group("playing_friend_voice")
+			assert(sent and sent.global_position.distance_to(walker.mouth()) < 0.01)
+			var moving = a.play("snarl", walker.mouth(), 0.62)
+			walker.rotation.y = PI
+			await frames(3)
+			assert(moving.global_position.distance_to(walker.mouth()) < 0.02 and -moving.global_basis.z.dot(toward) > 0.5)
+			var warning = a.play("lunge", walker.mouth(), 1, 0, walker)
+			assert(warning and not warning.emission_angle_enabled)
+			walker.position = p.position + Vector3.BACK * 2
+			await frames(2)
+			assert(not moving.emission_angle_enabled)
+			walker.queue_free()
+			await frames(3)
+			assert(is_instance_valid(moving) and moving.playing)
+			await frames(45)
+		"face_voice":
+			seed(113)
+			a.hud.console.run("floor 2")
+			a.timer = INF
+			a.alive = 100
+			var walker = put.call("walker", 0, 3)
+			await frames(110)
+			var start: Vector3 = p.position
+			for frame in 37 * 60:
+				await physics_frame
+				var angle := TAU * frame / 660.0
+				if frame < 660:
+					walker.rotation.y = angle
+				elif frame < 1320:
+					walker.rotation.y = PI - angle
+				else:
+					walker.rotation.y = PI if frame % 200 < 100 else 0.0
+				walker.turning = 0
+				aim(p, walker.mouth())
+				if frame % 131 == 0:
+					a.play("groan" if frame % 262 else "snarl", walker.mouth(), 0.78, 0, walker)
+				if frame % 220 == 175:
+					p.click = 0.07
+					aim(p, start + Vector3(4, 1, -1))
+			assert("groan" in a.heard and "snarl" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

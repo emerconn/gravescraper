@@ -82,12 +82,66 @@ func impact(cue: String, at: Vector3, speed: float) -> Node:
 	var pitch := lerpf(0.86, 1.12, force)
 	return play(HARD.get(cue, cue) if speed >= 7.5 else cue, at, pitch, gain)
 
+# Keep a voice in the arena. The skull can move to a ragdoll, or vanish mid-cry.
+class Mouth extends AudioStreamPlayer3D:
+	const ARC := 71.0
+	const LOSS := -13.0
+	var skull: Node3D
+	var listener: CharacterBody3D
+
+	func follows(e: Enemy, warns: bool) -> void:
+		skull = e.pieces[1].mesh
+		if not warns:
+			listener = e.arena.player
+			emission_angle_degrees = ARC
+			emission_angle_filter_attenuation_db = LOSS
+			attenuation_filter_db = 0.0
+			attenuation_filter_cutoff_hz = 850
+		_physics_process(0)
+
+	func _physics_process(_delta: float) -> void:
+		if not is_instance_valid(skull) or not skull.is_inside_tree():
+			set_physics_process(false)
+			return
+		# Enemy.mouth and the emitter both point along local -Z.
+		global_transform = Transform3D(skull.global_basis.orthonormalized(), skull.global_transform * Vector3(0, -0.12, -0.24))
+		if is_instance_valid(listener):
+			emission_angle_enabled = listener.global_basis.z.dot(global_position - listener.global_position) <= 0
+
+const VOICES := ["groan", "snarl", "scream", "roar", "rasp", "lunge", "defiance", "friend_voice", "convict_roar",
+	"last_cry", "crowd_gasp", "wall_cry", "kill"]
+const CLEAR_CALLS := ["lunge", "rasp", "bellow", "defiance", "heavy_swing", "convict_roar", "last_cry"]
+
+func speaks(e: Enemy) -> bool:
+	return (e.kind in Enemy.PEOPLE or e.kind == "brute") and e.pieces.size() > 1 and not e.pieces[1].has("gone") and is_instance_valid(e.pieces[1].get("mesh"))
+
+func spoken(sound: String) -> bool:
+	return sound in VOICES or sound in Sfx.Foley.calls
+
+# Some actions only give a place. Match the feet or mouth exactly, never a neighbour in a crowd.
+func speaker(sound: String, at: Variant, source: Node3D) -> Enemy:
+	if at == null or not spoken(sound):
+		return null
+	if source:
+		return source if source is Enemy and speaks(source) else null
+	for e: Enemy in arena.get_tree().get_nodes_in_group("enemies"):
+		if e.position.distance_squared_to(at) < 8 and speaks(e):
+			var off: Vector3 = at - e.position
+			if off.x * off.x + off.z * off.z < 0.0001 or e.mouth().distance_squared_to(at) < 0.0001:
+				return e
+	return null
+
 func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, who := "", stream: AudioStream = null) -> Node:
 	if arena.over and arena.collapse and arena.collapse.how == "out" and is_instance_valid(arena.collapse.wayout) and arena.collapse.wayout.quiet:
 		return null # Nothing on the old floor can break the silence in the grave.
+	var voice := speaker(sound, at, source)
+	if voice:
+		at = voice.mouth()
+	if source is Enemy and spoken(sound):
+		source = null # let the cry finish even after the enemy goes
 	if sound not in Sfx.all: # the sound is still being made, but a friend may have the sound already
 		if who == "":
-			say_too(sound, at, pitch, louder)
+			say_too(sound, at, pitch, louder, voice)
 		return null
 	var now := Time.get_ticks_msec()
 	var key := sound if who == "" else sound + "_" + who
@@ -133,8 +187,8 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 		louder -= 7 * arena.danger.level
 	arena.heard[key] = now
 	if who == "":
-		say_too(sound, at, pitch, louder)
-	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
+		say_too(sound, at, pitch, louder, voice)
+	var out: Node = AudioStreamPlayer.new() if at == null else Mouth.new() if voice else AudioStreamPlayer3D.new()
 	out.stream = stream if stream else Sfx.pick(sound)
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
 	out.volume_db = Sfx.LEVELS.get(sound, 0.0) + louder
@@ -156,6 +210,8 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 		out.unit_size = Sfx.RANGE.get(sound, 3.5)
 		out.max_db = out.volume_db
 		out.attenuation_filter_cutoff_hz = 9500 # keep nearby threats crisp
+		if voice:
+			out.follows(voice, urgent or sound in CLEAR_CALLS)
 	out.finished.connect(out.queue_free)
 	out.play()
 	if arena.rig and sound in ["scuff", "step", "land", "ally_step", "shuffle", "squelch", "drag", "crawl", "scramble", "stomp", "tread", "knuckle"]:
@@ -167,9 +223,9 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 	return out
 
 # What a zombie of this player's machine does unprompted, friends hear as well.
-func say_too(sound: String, at: Variant, pitch: float, louder: float) -> void:
+func say_too(sound: String, at: Variant, pitch: float, louder: float, voice: Enemy) -> void:
 	if arena.coop and at != null and not arena.quiet and (sound in Coop.SPOKEN or sound in Sfx.Foley.calls):
-		arena.coop.net.tell("heard", [sound, at, pitch, louder])
+		arena.coop.net.tell("heard", [sound, at, pitch, louder, voice.tag] if voice else [sound, at, pitch, louder])
 
 # Move a short passing sound with the sound's source, including on a friend's machine.
 func passing(sound: String, source: Node3D, at: Vector3, pitch := 1.0) -> void:
@@ -192,10 +248,10 @@ func engine(source: Node3D, sound: String, pitch: float, gain := 0.0, at = null)
 
 # A sound that goes on for as long as the caller wants: keep the returned node, and `hush` the node. Otherwise the loops among the sounds end without a `hush`.
 func play_on(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, stream: AudioStream = null) -> Node:
-	var speaker := play(sound, at, pitch, louder, source, "", stream)
-	if speaker and speaker.has_meta("ends"):
-		speaker.get_meta("ends").kill()
-	return speaker
+	var channel := play(sound, at, pitch, louder, source, "", stream)
+	if channel and channel.has_meta("ends"):
+		channel.get_meta("ends").kill()
+	return channel
 
 # Keep a single motor turning through a short release. An empty suit can still
 # have some spin left on boarding, so only a trigger pull starts the motor.
@@ -221,8 +277,9 @@ func barrels(gun: Node3D, motor: AudioStreamPlayer3D, spin: float, powered: bool
 
 # One that friends hear as well, from the same place.
 func play_for_all(sound: String, at: Vector3, pitch := 1.0, louder := 0.0) -> Node:
-	if arena.coop and not arena.quiet:
-		arena.coop.net.tell("heard", [sound, at, pitch, louder])
+	if arena.coop and not arena.quiet and sound not in Coop.SPOKEN and sound not in Sfx.Foley.calls:
+		var voice := speaker(sound, at, null)
+		arena.coop.net.tell("heard", [sound, at, pitch, louder, voice.tag] if voice else [sound, at, pitch, louder])
 	return play(sound, at, pitch, louder)
 
 func hush(playing) -> void:
@@ -354,7 +411,7 @@ func listen(delta: float) -> void:
 		return
 	breath -= delta
 	if is_instance_valid(pursuer):
-		play("rasp", pursuer.position + Vector3.UP, pursuer.throat)
+		play("rasp", pursuer.position + Vector3.UP, pursuer.throat, 0, pursuer)
 		breath = 0.66 + 0.16 * arena.player.position.distance_to(pursuer.position)
 		pursuer = null
 	if not ambience.playing and "wind" in Sfx.all:

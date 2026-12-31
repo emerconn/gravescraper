@@ -538,7 +538,7 @@ func shamble(moved: float) -> void:
 	if brood: # the parasite turns over inside the host
 		var turned := pow(maxf(sin(stride * 0.9 + groan), 0), 3)
 		if turned > 0.9 and brood.scale.x <= 1.215:
-			arena.play("brood_turn", position + Vector3.UP, throat)
+			arena.play("brood_turn", position + Vector3.UP, throat, 0, self)
 		brood.scale = Vector3.ONE * (0.9 + turned * 0.35)
 		brood.rotation = Vector3(sin(stride * 1.7) * 0.25, sin(stride * 1.1) * 0.3, sin(stride * 2.3) * 0.3)
 	if not close and strike > wind_up + STRIKE and loosened <= 0 and (Engine.get_physics_frames() + shift) % (2 if far < 24 else 3):
@@ -846,7 +846,7 @@ func climb(delta: float) -> void:
 	for k in 4: # the earth moves with every heave
 		var when: float = [0.05, 0.28, 0.52, 0.74][k]
 		if before < when and t >= when and vaults:
-			arena.play("knuckle" if k else "groan", position + Vector3.UP * 2, 1.3, -2)
+			arena.play("knuckle" if k else "groan", position + Vector3.UP * 2, 1.3, -2, null if k else self)
 			arena.burst(Vector3(position.x, ground + lip, position.z), Color("6a665e"), 12, 0.07)
 		elif before < when and t >= when:
 			arena.dig(Vector3(position.x, ground + 0.1, position.z) - basis.z * 0.2, [1.0, 0.8, 1.3, 0.7][k] * size)
@@ -912,7 +912,7 @@ func _physics_process(delta: float) -> void:
 	groan -= delta
 	if groan <= 0 and arena.debt.phase != "hush":
 		groan = randf_range(3.5, 9)
-		arena.play(Arena.Sfx.Foley.CALLS.get(kind, "groan"), position + Vector3.UP * (0.45 if crawling else 1.45), throat)
+		arena.play(Arena.Sfx.Foley.CALLS.get(kind, "groan"), position + Vector3.UP * (0.45 if crawling else 1.45), throat, 0, self)
 	if rising > 0:
 		climb(delta)
 		return
@@ -930,7 +930,7 @@ func _physics_process(delta: float) -> void:
 	if sees and not screamed and dist < 12 and harks <= 0: # the zombie has seen the player
 		screamed = true
 		if kind == "runner" or randf() < 0.25:
-			arena.play("scream" if kind == "runner" else Arena.Sfx.Foley.CALLS.get(kind, "snarl"), position + Vector3.UP * (0.45 if crawling else 1.45), throat * (0.85 if crawling else 1.0))
+			arena.play("scream" if kind == "runner" else Arena.Sfx.Foley.CALLS.get(kind, "snarl"), position + Vector3.UP * (0.45 if crawling else 1.45), throat * (0.85 if crawling else 1.0), 0, self)
 
 	# One stuck zombie would keep the next floor from ever appearing.
 	unseen = 0.0 if sees else unseen + delta
@@ -1098,7 +1098,7 @@ func attacks(delta: float, to: Vector3, dist: float, holding: bool, free: bool) 
 		if warned <= 0 and attack <= lead:
 			var closing: float = (velocity - arena.player.velocity).dot((to * Vector3(1, 0, 1)).normalized())
 			if dist < reach + lead * maxf(closing, 0) and arena.out_of_view(position):
-				arena.play("lunge", position + Vector3.UP, throat)
+				arena.play("lunge", position + Vector3.UP, throat, 0, self)
 				warned = 0.78
 		if warned <= 0 and strike > wind_up + 0.2:
 			arena.sounds.hear_breath(self, dist)
@@ -1108,7 +1108,7 @@ func attacks(delta: float, to: Vector3, dist: float, holding: bool, free: bool) 
 			blow = 2 if boss else randi() % 3
 			if warned <= 0:
 				var callout: String = "crawls" if crawling else Arena.Sfx.Foley.STRIKE.get(kind, "snarl")
-				arena.play(callout, position + Vector3.UP * (0.45 if crawling else 1.45), throat)
+				arena.play(callout, position + Vector3.UP * (0.45 if crawling else 1.45), throat, 0, self)
 	if strike < wind_up + STRIKE:
 		var landing := strike < wind_up + 0.06
 		strike += delta
@@ -1260,7 +1260,7 @@ func gapes(at: Vector3, secs: float) -> void:
 	trunk.speed += Vector3(9, 0, randf_range(-3, 3)) # the zombie's head and shoulders first
 	if not awed or slams:
 		return
-	arena.play("crowd_gasp", mouth(), throat)
+	arena.play("crowd_gasp", mouth(), throat, 0, self)
 	var roll := randf()
 	if roll < 0.2: # the zombie's legs aren't quick enough, and the zombie sits down
 		arena.later.append([get_instance_id(), "launch", [position - at, 2.6]])
@@ -1485,7 +1485,7 @@ func die() -> void:
 		volts.goes_off()
 	pours_out(middle(), away(), 1.2)
 	if not (wave and burst and arena.city.kaboom.sweeping()):
-		arena.play("kill", position, throat)
+		arena.play("kill", position, throat, 0, self)
 	remove_from_group("enemies")
 	died = Engine.get_physics_frames()
 	collision_layer = Arena.DEAD

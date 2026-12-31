@@ -64,4 +64,6 @@ Other notes: [wounds](wounds.md) (losing parts, blades, blood, organs), [thrown]
 
 ## Sound
 
+- Pass the enemy as the source of a voice. The head mesh faces local −Z, as `mouth` shows. The voice belongs to the arena so freeing the zombie leaves the end of the cry.
+
 - **The burning cry** belongs to the zombie (`fire_cry`). A floor change can free a burning zombie before `limp` has time to stop the cry. Keep the voice at the chest in world coordinates.

@@ -1494,9 +1494,11 @@ func hear_staff(v: Array) -> void:
 				b.queue_free()
 
 func hear_heard(v: Array) -> void:
-	if fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT]):
+	var tagged := fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT])
+	if tagged or fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT]):
+		var speaker = anyone(v[4]) if tagged and arena.sounds.spoken(v[0]) else null
 		arena.quiet = true
-		arena.play(v[0], v[1], clampf(v[2], 0.2, 4), clampf(v[3], -30, 10))
+		arena.play(v[0], v[1], clampf(v[2], 0.2, 4), clampf(v[3], -30, 10), speaker if is_instance_valid(speaker) else null)
 		arena.quiet = false
 
 func hear_slam(v: Array) -> void:
