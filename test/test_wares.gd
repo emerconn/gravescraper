@@ -2,6 +2,10 @@ extends "res://test/test_fps.gd"
 # Pickups, stairs, fire, reloads, upgrades, console, boss, and every sound.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_wares.gd -- wares
 
+# A stand of the next floor, which hangs over the player already.
+class Aloft extends Node3D:
+	var kind := "pap"
+
 func _initialize() -> void:
 	match Array(OS.get_cmdline_user_args()):
 		["wares"]: await wares()
@@ -773,6 +777,15 @@ func wares() -> void:
 	clear(a)
 	con.run("perk all")
 	check(p.perks.size() == a.Perks.ALL.size(), "console gives perks")
+	var aloft := Aloft.new()
+	aloft.position = Vector3(-40, 5.5, -40)
+	a.game.add_child(aloft)
+	aloft.add_to_group("shops")
+	var stood: Vector3 = p.position
+	var says: String = con.run("go press")
+	check(p.position == stood or a.map.get(a.cell_of(p.position), " ") != " ", "`go` never goes to a stand of the next floor (%s, %s)" % [says, p.position])
+	p.position = stood
+	aloft.free()
 	con.run("see") # the one that nobody can find
 	var lost = dummy(a, p.position + p.basis.z * 6 + Vector3.DOWN * 3)
 	con.run("spawn walker 2")

@@ -627,7 +627,7 @@ func places(what: String) -> Array:
 								all.append([there + Vector3(way.x, 0, way.y) * k * arena.CELL / 2, Vector3(way.x, 0, way.y) * -k, 3.4])
 		_:
 			for s: Node3D in get_tree().get_nodes_in_group("shops"):
-				if s.kind == what:
+				if s.kind == what and s.get_parent() == arena.level: # the next floor hangs up there already and has stands too: the player once landed beside the tower
 					all.append([ground.call(s.global_position), s.global_basis.z, 2.0])
 	return all
 func do_arrive() -> String:
