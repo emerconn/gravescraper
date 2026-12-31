@@ -2274,6 +2274,42 @@ func encounter(a, which: String) -> bool:
 			Input.action_release("shoot")
 			assert(p.weapon().ammo <= 1)
 			await frames(80)
+		"crossing", "train_hit":
+			p.god = true
+			a.hud.console.run("train")
+			await frames(12)
+			a.timer = INF
+			a.train.ends()
+			a.slay_all()
+			await frames(15)
+			var line = a.train
+			var mid: float = (line.from + line.to) * 0.5
+			var z: float = line.global_position.z
+			var beside := Vector3(mid, line.global_position.y + 0.05, z + 7 * signf(16 - z))
+			p.position = beside
+			p.rotation.y = 0 if beside.z > z else PI
+			var passing := which == "crossing"
+			line.comes(1 if passing else -1, -10.4 if passing else -2.15)
+			if passing:
+				await frames(245)
+				assert("red_bell" in a.heard and "track_sings" in a.heard and "rail_gate" in a.heard)
+				await frames(270)
+				var call_at: int = a.heard.yard_horn
+				for i in 5:
+					var e = dummy(a, Vector3(mid + i * 1.5 - 3, beside.y, z))
+					e.speed = 0
+				await frames(85)
+				assert(a.heard.yard_horn > call_at)
+			else:
+				p.position.z = z
+			await frames(188)
+			assert("heavy_train" in a.heard and "axle_pair" in a.heard and "car_whispers" in a.heard)
+			assert(("cowcatcher" if passing else "train_blow") in a.heard)
+			assert(not line.has_node("motor_track_sings"))
+			await frames(212)
+			line.ends()
+			await frames(20)
+			assert(not line.train.has_node("motor_heavy_train"))
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

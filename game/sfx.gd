@@ -20,6 +20,8 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	red_bell = 16.0, track_sings = 15.0, rail_gate = 14.0, yard_horn = 59.0, heavy_train = 28.0,
+	car_whispers = 15.0, axle_pair = 11.0, cowcatcher = 11.0, car_scrape = 9.0, train_coat = 10.0,
 	wad_catch = 8.0, bet_hand = 7.0, cold_grip = 5.0, stake_down = 8.0, lost_hand = 12.0, mock_coins = 11.0,
 	bet_lost = 14.0, stone_up = 10.0, wager_split = 12.0, bet_won = 13.0, bet_slabs = 11.0,
 	throat_push = 7.0, held_heel = 6.0,
@@ -243,6 +245,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	red_bell = 0.0, track_sings = 3.0, rail_gate = 3.0, yard_horn = 4.0, heavy_train = 2.0,
+	car_whispers = 4.0, axle_pair = -0.5, cowcatcher = 5.0, car_scrape = 4.0, train_blow = 9.0,
+	train_coat = 4.0,
 	bet_hand = 2.0, cold_grip = 0.0, stake_down = 4.0, bet_risk = -8.0, lost_hand = 4.0,
 	mock_coins = 1.0, bet_lost = 7.0, stone_up = 3.0, wager_split = 3.0, bet_won = 6.0,
 	bet_slabs = 5.0, wad_catch = 0.0,
@@ -587,6 +592,9 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	red_bell = 2, track_sings = 1, rail_gate = 3, yard_horn = 2, heavy_train = 1,
+	car_whispers = 1, axle_pair = 3, cowcatcher = 5, car_scrape = 3, train_blow = 1,
+	train_coat = 2,
 	bet_hand = 2, cold_grip = 2, stake_down = 2, bet_risk = 1, lost_hand = 2,
 	mock_coins = 2, bet_lost = 2, stone_up = 2, wager_split = 2, bet_won = 2,
 	bet_slabs = 2, wad_catch = 1,
@@ -1271,6 +1279,7 @@ static func recipes() -> Dictionary:
 	Foley.after_death(r)
 	Foley.fights_hand(r)
 	Foley.wager(r)
+	Foley.the_train(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

@@ -242,7 +242,7 @@ func say_too(sound: String, at: Variant, pitch: float, louder: float, voice: Ene
 # Follow range, never the player's aim. The dive already has a rising scream.
 class Flyby extends AudioStreamPlayer3D:
 	const STRENGTH := 3.65
-	const MOTORS := ["quad", "prop", "siren", "dive_air", "rotor", "transport"]
+	const MOTORS := ["heavy_train", "quad", "prop", "siren", "dive_air", "rotor", "transport"]
 	var world: Arena
 	var source_at: Vector3
 	var listener_at: Vector3

@@ -46,4 +46,4 @@ An elevated railway runs through the floor (issue 84, number 17), and again and 
 
 ## Sound
 
-- All cues are borrowed: `ding` for the bell, `rail_tap` for the singing rails, `winch_horn` and `car_horn` for the horn, `gears` for the train, `girder` for the wheels, `meat_plough` for a hit, `winch` for the gates.
+- The two bells alternate with the red lamps. The nearest rail sings from 7.5 seconds before the nose until the first axle. The train horn calls twice. Only the locomotive gets the pitch drop, and both loops stop on leaving. Check `--fight=crossing,train_hit`.

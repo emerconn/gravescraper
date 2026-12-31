@@ -222,8 +222,7 @@ func comes(to_way: int, at := -COMES) -> void:
 		arena.coop.net.tell("train", [number, way, t])
 
 func ends() -> void:
-	if train.has_node("motor_gears"):
-		arena.hush(train.get_node("motor_gears"))
+	quiet_rails()
 	train.hide()
 	hull.collision_layer = 0
 	blinks(false)
@@ -258,24 +257,28 @@ func signals(was: float, delta: float) -> void:
 	var on := t > -SIGNALS and t < gone() + 0.5
 	blinks(on)
 	if on and int(t * 2.2 + 50) != int(was * 2.2 + 50):
-		arena.play("ding", global_position + alarms[int(t * 2.2 + 50) % 2].position, 0.74, 5)
+		var crossing := int(t * 2.2 + 50) % 2
+		arena.play("red_bell", global_position + alarms[crossing].position, 0.89 if crossing else 1.06, -5 if t > 0 else 0)
 	if t > -9 and t < gone() + 6:
-		arena.sounds.engine(train, "gears", 0.46, 9.0)
+		arena.sounds.engine(train, "heavy_train", 0.97, minf(0, minf(t + 7, gone() + 4 - t) * 10))
 	var near := clampf(1 + t / SINGS, 0, 1) if t < 0 else clampf(1 - (t - gone()) / 2.0, 0, 1) # how close the train is, 0-1
 	if t > -SINGS and near > 0:
-		if randf() < delta * (2 + 14 * near): # the rails sing, higher and faster
-			arena.play("rail_tap", global_position + Vector3(randf_range(from, to), 0.2, 0), 0.8 + 0.9 * near, -12 + 13 * near)
+		if t < 0:
+			var rail := clampf(arena.player.position.x, from, to)
+			arena.sounds.engine(self, "track_sings", 0.61 + near * near * 0.83, -18 + 14 * near - 23 * smoothstep(-0.27, 0, t), global_position + Vector3(rail, 0.2, 0))
 		if randf() < delta * (12 + 50 * near):
 			trembles(near)
 		arena.player.rattle((0.12 + 0.75 * near * near) / (1 + absf(arena.player.position.z - global_position.z) / 9))
 	raises(clampf(up + delta * (1.0 if t > -SINGS + 1 and t < gone() + 0.8 else -0.8), 0, 1))
 	if now.call(-SINGS + 1) or now.call(gone() + 0.8):
 		for gate in gates:
-			arena.play("winch", gate.global_position, 1.1, 3)
+			arena.play("rail_gate", gate.global_position, 0.92 if t < 0 else 0.75)
 	for when: float in [-3.8, -1.6]:
 		if now.call(when):
-			arena.play("winch_horn", global_position + Vector3(nose() * 0.5, 3, 0), 0.62, 10)
-			arena.play("car_horn", global_position + Vector3(nose() * 0.5, 3, 0), 0.5, 8)
+			arena.play("yard_horn", global_position + Vector3(nose(), 3, 0), 0.94 if when < -2 else 1.06, 2 if when < -2 else 3)
+	if now.call(0.0):
+		arena.hush(get_node_or_null("motor_track_sings"))
+		arena.play("car_whispers", global_position + Vector3((from + to) * 0.5, 2, 0))
 	shakes(clampf((t + SHAKES) / SHAKES, 0, 1) if t < gone() else clampf(1 - (t - gone()), 0, 1))
 	if t > -BLOWS and t < gone() + 0.8 and int(t * 4) != int(was * 4): # the train pushes the air ahead, and pulls the air along
 		var at := global_position + Vector3(clampf(nose() + way * 5, from, to), 1.2, 0)
@@ -284,7 +287,7 @@ func signals(was: float, delta: float) -> void:
 	if t > 0 and t < gone():
 		var wheels := int(t * FAST / 4.6)
 		if wheels != int(was * FAST / 4.6):
-			arena.play("girder", global_position + Vector3(lerpf(from, to, randf()), 0.3, 0), randf_range(1.0, 1.25), -4)
+			arena.play("axle_pair", global_position + Vector3(clampf(arena.player.position.x + way * randf_range(-1.7, 1.7), from, to), 0.3, 0), randf_range(0.93, 1.09))
 		if randf() < delta * 22:
 			sparks()
 
@@ -377,7 +380,7 @@ func hits(e: Arena.Enemy, front: bool) -> void:
 	var side := signf(e.position.z - global_position.z)
 	var at: Vector3 = e.middle()
 	arena.only_here(arena.spray.bind(at, Vector3(way, 0.5, side * 0.6).normalized(), 3.0 if front else 1.4))
-	arena.play("meat_plough" if front else "worm_flank", at, randf_range(0.85, 1.1), 6)
+	arena.play("cowcatcher" if front else "car_scrape", at, randf_range(0.85, 1.1))
 	if front:
 		took += 1
 		taken += 1
@@ -402,8 +405,8 @@ func meets_player() -> void:
 	var side := signf(off) if absf(off) > 0.5 else signf(me.velocity.z) if absf(me.velocity.z) > 0.5 else 1.0 if randf() < 0.5 else -1.0
 	if hit_me <= 0:
 		hit_me = 1.0
-		arena.play("collision", null, 0.9, 6)
-		arena.play_for_all("hull_body", me.position + Vector3.UP, 0.7, 6)
+		arena.play("train_blow")
+		arena.play_for_all("train_coat", me.position + Vector3.UP)
 		me.rattle(3.0)
 		if me.suit:
 			me.suit.hit(HURTS + 30, me.position - Vector3(way, 0, 0))
@@ -462,5 +465,9 @@ func hear_state(v: Variant) -> void:
 	hear(v.slice(0, 3))
 
 func _exit_tree() -> void:
-	if train and train.has_node("motor_gears") and is_instance_valid(arena) and arena.is_inside_tree():
-		arena.hush(train.get_node("motor_gears"))
+	if is_instance_valid(train) and is_instance_valid(arena) and arena.is_inside_tree():
+		quiet_rails()
+
+func quiet_rails() -> void:
+	arena.hush(train.get_node_or_null("motor_heavy_train"))
+	arena.hush(get_node_or_null("motor_track_sings"))
