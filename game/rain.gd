@@ -5,6 +5,7 @@ extends GPUParticles3D
 
 const MANY := 9000 # in a storm
 const BLOCKS := 7 # to a drop: three make the falling drop, and all of the blocks fly when the drop hits
+const LAST_FLAKE := 20.0 # seconds that the slowest flake needs down from the sky
 const FIELD := Vector3(32, 24, 32) # metres around the player that the picture shows
 const FRESH := 0.1 # seconds between two pictures, because enemies walk. A picture draws the whole floor once more, some 280 draws. With nobody there three times as long
 const ONLY_RAIN := 1 << 24 # the render layer that no camera sees, only the rain: grating, which has gaps, and glass roofs, which the picture leaves out
@@ -254,6 +255,7 @@ var clock := 0.0 # for the rings in the puddles (paint.gd), which must not ask f
 var wet := 0.0 # how wet everything under the sky is
 var blasts := [] # [where and how far, how far the front has got]
 var calm := true # the shader knows of no blast
+var lingers := 0.0 # seconds that the last drops and flakes still need down to the floor, once nothing new falls
 var roofed := 0.0 # how dry everything on the player's floor is again, because the next floor hangs over the player
 
 func setup(from: Node3D) -> void:
@@ -322,7 +324,10 @@ func step(delta: float, now: Dictionary, wind: float, gust: Vector3, ash: float,
 	wet = move_toward(wet, minf(now.rain * 1.7, 1), delta * (0.4 if now.rain > 0.1 else 0.03))
 	roofed = move_toward(roofed, 1, delta * 0.4) if arena.next and arena.next.visible else 0.0 # what stands down here dries, and upstairs everything is wet from the first moment on
 	RenderingServer.global_shader_parameter_set("rain", Vector4(pours, clock, wet, roofed))
-	visible = much > 0.02 or ash > 0.01 or not arena.loaded # behind the menu, or the first drop takes 50 ms
+	if much <= 0.02:
+		much = 0.0
+	lingers = LAST_FLAKE if much > 0 or ash > 0.01 else lingers - delta # a flake falls for up to 19 seconds. All flakes in the air were gone at once (the user)
+	visible = lingers > 0 or not arena.loaded # behind the menu, or the first drop takes 50 ms
 	field.visible = visible
 	var down: Basis = arena.city.outside.basis # straight down out there, however the player's floor leans (lean.gd)
 	var rises: bool = hot and now.rain < 0.1
