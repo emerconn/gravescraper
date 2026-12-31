@@ -49,6 +49,13 @@ func until(what: Callable, most: int) -> bool:
 		await physics_frame
 	return what.call()
 
+func hear_through(a: Node3D, duration: int, moment: String) -> void:
+	var lowest := 0.0
+	for i in duration:
+		await physics_frame
+		lowest = minf(lowest, a.Sfx.blackout.volume_db)
+	check(lowest == 0, "the mix stays on through %s (%.1f dB)" % [moment, lowest])
+
 func freefall() -> void:
 	var a := await new_game()
 	var p = a.player
@@ -64,7 +71,7 @@ func freefall() -> void:
 	check(await until(func() -> bool: return f.how == "falls", 400), "the floor breaks")
 	check(a.level != level and a.wave == n and p.position.y > a.floor_y(n) + 8, "the floor is gone, the number stays")
 	check(f.adrift.things.size() > 20 and f.adrift.crowd.size() > 8, "slabs and zombies fall along (%d, %d)" % [f.adrift.things.size(), f.adrift.crowd.size()])
-	await frames(150)
+	await hear_through(a, 150, "the floor breaking")
 	check(f.fallers.size() >= 9 and there(a).size() == a.alive, "the enemies fall along, and all count (%d, %d, %d)" % [f.fallers.size(), there(a).size(), a.alive])
 	check((p.position - f.middle).length() < 9, "the slab under the player stays where the fight is %s" % (p.position - f.middle).snappedf(0.1))
 	# Steering, and a shot pushes
@@ -116,7 +123,7 @@ func freefall() -> void:
 	print("     %d steps in the air, %.2f ms of script a step, at worst %.2f" % [steps, sum / 1000.0 / maxi(steps, 1), worst / 1000.0])
 	check(f.how == "" and a.level.visible and absf(p.position.y - a.floor_y(n)) < 4, "the player has crashed through the roof")
 	check(a.wave == n and a.alive == there(a).size() and a.to_spawn == 0, "every enemy who is left counts (%d and %d, of %d)" % [a.alive, there(a).size(), before])
-	await frames(200)
+	await hear_through(a, 200, "the landing")
 	check(p.is_on_floor() and a.is_roof(p.position) and not p.dragged, "the player stands on the floor")
 	check(there(a).all(func(e: Node3D) -> bool: return a.is_roof(e.position) and absf(e.position.y - a.floor_y(n)) < 3), "and so do the enemies")
 	var spot: Vector3 = f.spot

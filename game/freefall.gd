@@ -372,7 +372,6 @@ func breaks() -> void:
 	me.fall.how = ""
 	me.shake = 2.0
 	me.neck.speed += Vector3(-2, 0, 2)
-	arena.Sfx.stunned(arena.get_tree(), 0.35)
 	for i in 7:
 		var at := me.position + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 7) * 3.0 + Vector3.DOWN
 		dust(at, 60, 9.0)
@@ -886,7 +885,6 @@ func lands() -> void:
 	me.shake = 2.0
 	arena.play("roof_burst", null, 1.0, -2.0 if soft else 0.0)
 	arena.play("roof_settle", me.position + me.basis.x * randf_range(-4, 4))
-	arena.Sfx.stunned(arena.get_tree(), 0.6 if soft else 0.9)
 	if soft: # on one knee, on top of what broke the fall
 		me.fall.how = ""
 		me.fall.lands(1.0, Vector3.ZERO)

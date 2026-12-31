@@ -8,7 +8,7 @@ paths:
 
 # Free fall: the floor breaks away once in a run, and the fight goes on in the air
 
-Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the floor drops half a metre, everything goes silent, and then the whole floor breaks. The player, slabs, crates, coffins and the enemies fall down the gutted tower for twenty seconds, shooting and biting, and crash through a roof far below. `freefall` in the console starts the moment on any floor.
+Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the floor drops half a metre, the wind dies down, and then the whole floor breaks. The player, slabs, crates, coffins and the enemies fall down the gutted tower for twenty seconds, shooting and biting, and crash through a roof far below. `freefall` in the console starts the moment on any floor.
 
 ## Files
 
@@ -74,4 +74,4 @@ Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the f
 - **`freefall`** goes through the whole moment and prints the script time of a step (0.7 to 0.9 ms). **`freefall2`** has what can come between: hanging, no health, blasts, a KABOOM, the console, a landing with little health. **`freefall3`** starts anything the console can start in the middle of the fall. **`plunge`** (`test_coop.gd`) is the fall with a friend, and `amid3` has a friend who joins in the air.
 - **For pictures** set `freefall.t` and `freefall.adrift.t` forward by the same amount, instead of waiting for twenty seconds.
 
-The crack runs out from the boots for `DROPS` seconds. Leave a gap after the half-metre drop before `gap_air`. `shaft_pass` follows each six metres of `fallen`, because the player barely moves. The roof cuts the wind. Check `--fight=freefall`.
+The crack runs out from the boots for `DROPS` seconds. Leave a gap after the half-metre drop before `gap_air`. `shaft_pass` follows each six metres of `fallen`, because the player barely moves. Keep the mix running through both impacts. The roof stops the wind while rubble settles and enemies keep fighting. Check `--fight=freefall`.
