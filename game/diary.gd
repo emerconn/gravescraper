@@ -199,7 +199,7 @@ func look() -> void:
 		writes("run", {seed = arena.tower_seed, run = runs, trying = arena.hud.Trials.title()})
 	var p: Node3D = arena.player
 	if says("floor", arena.wave):
-		writes("floor", {floor = arena.wave, theme = Floors.theme(arena.tower_seed, arena.wave).name, twist = arena.twist(), enemies = arena.to_spawn + arena.alive, health = p.health, money = arena.cash})
+		writes("floor", {floor = arena.wave, theme = Floors.theme(arena.tower_seed, arena.wave).name, twist = arena.twist(), job = arena.goal.kind if arena.goal else "", enemies = arena.to_spawn + arena.alive, health = p.health, money = arena.cash})
 	if says("cleared", arena.next != null) and arena.next:
 		writes("cleared", {floor = arena.wave, health = p.health, money = arena.cash})
 	var guns := []

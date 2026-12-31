@@ -1616,9 +1616,9 @@ func spawn_enemy(kind := "", climbs := {}, look := -1) -> Enemy:
 	var e := make_enemy(kind)
 	if carries:
 		e.look = Carrier.look_of(carries)
+		e.brings = true
 	elif look >= 0:
 		e.look = look
-		e.brings = true
 	if kind in Enemy.BOSSES:
 		boss = e
 	var prey: int = 0 if not coop else coop.net.me if climbs else coop.next_prey()
