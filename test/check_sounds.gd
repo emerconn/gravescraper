@@ -2980,21 +2980,23 @@ func encounter(a, which: String) -> bool:
 			a.alive = 0
 			a.floor_cleared()
 			await frames(156)
-			var stand = get_nodes_in_group("shops").filter(func(s): return s.get_parent() == a.level and s.offered)[0]
-			var side: Vector3 = [Vector3.BACK, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD].filter(func(w): return a.map.get(a.cell_of(stand.position + w * 1.6), " ") == ".")[0]
-			p.position = stand.position + side * 1.6 + Vector3.UP * 0.05
-			p.rotation.y = atan2(side.x, side.z)
+			var racks := get_nodes_in_group("shops").filter(func(s): return s.kind == "gun" and s.get_parent() == a.level and not s.is_queued_for_deletion())
+			assert(racks.size() == 1 and racks[0].gunrack)
+			var rack = racks[0]
+			p.position = rack.to_global(Vector3(0, 0, 1)) * Vector3(1, 0, 1) + Vector3.UP * 0.05
+			p.rotation.y = rack.rotation.y
+			p.head.rotation.x = 0
 			a.cash = 0
-			await frames(198)
-			stand.use()
-			await frames(112)
-			assert("lot" in a.heard and p.guns.size() == 1)
-			a.cash = stand.price()
-			stand.use()
-			await frames(193)
-			assert("buy_gun" in a.heard and p.guns.size() == 2)
-			for cue in ["soldier_in", "soldier_out", "shaking_stock", "gun_withheld", "empty_gloves"]:
-				assert(cue in a.heard and cue not in a.Sfx.APPROACH, cue)
+			await frames(42)
+			assert(a.shop == rack and rack.shown.visible)
+			rack.use()
+			await frames(73)
+			assert("lot" in a.heard and "buy_gun" not in a.heard and p.guns.size() == 1)
+			a.cash = rack.price()
+			rack.use()
+			await frames(131)
+			assert(a.heard.lot < a.heard.buy_gun and p.guns.size() == 2 and p.weapon().id == rack.item)
+			assert(a.cash == 0 and not rack.shown.visible)
 		"target":
 			a.go_to_floor(3)
 			a.timer = INF

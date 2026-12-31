@@ -95,3 +95,5 @@ How the game should sound, and how to listen, is in [SOUND.md](../SOUND.md). Bel
 | `test/sound_changes.mjs` | What the game plays differently since the last review in issue #40. |
 | `test/picture.mjs` | Draws sounds as pictures: time across, pitch up. |
 | `test/audio.sh` | ffmpeg, ffprobe and sox in Docker. |
+
+- `--fight=first_gun,company` checks the first gun rack with empty pockets, then exact change. The first floor no longer has a soldier handing over a gun.
