@@ -2674,6 +2674,25 @@ func encounter(a, which: String) -> bool:
 			a.soul.climbs_out()
 			await frames(136)
 			assert(not is_instance_valid(air) and "buried_bell" in a.heard and "first_air" in a.heard)
+		"bomb_run":
+			a.wave = 1
+			stand_at(a, p, Vector3(18, 0, 3))
+			await frames(4)
+			assert(p.grabs.Rodeo.brings(p))
+			await frames(30)
+			Input.action_press("use")
+			await frames(2)
+			Input.action_release("use")
+			await frames(160)
+			var ride = p.holds.on.rodeo
+			var wind = ride.wind
+			ride.slaps()
+			for i in 1800:
+				if not is_instance_valid(ride) or ride.how == "white":
+					break
+				await physics_frame
+			await frames(108)
+			assert("fin_cough" in a.heard and "warhead_stop" in a.heard and not is_instance_valid(wind))
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

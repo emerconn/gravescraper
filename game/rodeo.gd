@@ -73,6 +73,7 @@ var tack: Node3D # the chain round the warhead, for the player's fist
 var waves := 0.0 # where in the swing the hat is
 var glow: OmniLight3D # the light of the street
 var wind: Node
+var heard_street := false
 var gusts := 0.0
 var jumpers: Array[Dictionary] = [] # {on, at, speed, spin, wait, place: where beside the rider the enemy falls}
 var next_jump := 0.0
@@ -177,8 +178,8 @@ func _ready() -> void:
 	add_child(hat)
 	tack = reins()
 	add_child(tack)
-	arena.play("shell_boot")
-	arena.play("shell_lift", at)
+	arena.play("chain_boot")
+	arena.play("ledge_steel", at)
 	me.body.speed += Vector3(0, -1.2, -1.0)
 	me.rattle(0.5)
 	arena.hud.learn.call("rodeo")
@@ -222,9 +223,9 @@ func slaps() -> void:
 		return
 	spur = SPURS
 	arena.hud.learn.call("slapped")
-	arena.play("shell_knock", at, 1.15, 3)
-	arena.play("motor_split", at, 1.3, -4)
-	arena.play("struggle_up", null, 1.25, 3)
+	arena.play("hat_slap", at)
+	arena.play("fin_cough", at)
+	arena.play("spur_cry")
 	me.rattle(0.9)
 	sway.speed += Vector3(0, 1.4, 2.2)
 
@@ -287,7 +288,7 @@ func climbs(delta: float) -> void:
 		how = "back"
 		t = 0.0
 		eyes_from = eyes
-		arena.play("neck_jump")
+		arena.play("chain_boot", null, 1.31)
 		tells()
 		return
 	var rim: Vector3 = edge.foot + off * (edge.deep * 0.5 + 0.1) + Vector3.UP * (edge.high + 0.36)
@@ -298,8 +299,8 @@ func climbs(delta: float) -> void:
 		if u >= 1:
 			how = "tips"
 			t = 0.0
-			arena.play_for_all("shell_falls", at, 0.8)
-			arena.play("strain", at, 1.2)
+			arena.play_for_all("saddle_hit", at)
+			arena.play("balance_steel", at)
 			me.rattle(0.8)
 			me.edge.crumbs(edge.foot + off * edge.deep + Vector3.UP * edge.high, 26, off, 2.0)
 		return
@@ -321,10 +322,10 @@ func goes() -> void:
 	t = 0.0
 	fast = maxf(fast, 4.0)
 	arena.carriers.gone(bomb)
-	arena.sounds.passing("shell_whistle", bomb, at)
-	arena.play("drop_breath")
-	arena.play("struggle_up", null, 1.15, 4)
-	wind = arena.sounds.play_on("fall_wind")
+	arena.sounds.passing("fin_catch", bomb, at)
+	arena.play("seat_drop")
+	arena.play("ride_cry")
+	wind = arena.sounds.play_on("coat_fins")
 	me.rattle(1.2)
 	sway.speed += Vector3(0, 2.2, 1.6)
 	glow = Arena.lamp_of(Color("ffa050"), 15.0, 0.0)
@@ -374,7 +375,7 @@ func dives(delta: float) -> void:
 		var u := clampf(t / LEAPS, 0, 1)
 		eyes = eyes_from.lerp(there, smoothstep(0, 1, u)) + Vector3.UP * sin(u * PI) * 0.5
 		if u >= 1:
-			arena.play("shell_knock", at, 0.9, 3)
+			arena.play("saddle_hit", at, 1.18)
 			goes()
 		return
 	eyes = there
@@ -396,8 +397,8 @@ func flies(delta: float) -> void:
 	var u := clampf(fast / DIVES.fast, 0, 1.2)
 	var deep := 1 - (at.y - Arena.City.STREET) / high
 	if is_instance_valid(wind):
-		wind.pitch_scale = 0.62 + 0.62 * u
-		wind.volume_db = Arena.Sfx.LEVELS.fall_wind - 9 * (1 - u) - 6 * (1 - smoothstep(0, 1.5, t))
+		wind.pitch_scale = 0.58 + 0.53 * u + 0.26 * deep
+		wind.volume_db = Arena.Sfx.LEVELS.coat_fins - 9 * (1 - u) - 6 * (1 - smoothstep(0, 1.5, t))
 	me.rattle(0.12 + 0.3 * u * u + 0.5 * float(spur > 0))
 	sway.speed += Vector3(randfn(0, 0.5) - turns * 0.12, randfn(0, 0.6), randfn(0, 0.3)) * u
 	me.neck.speed += Vector3(randfn(0, 0.25), randfn(0, 0.15), randfn(0, 0.2) + turns * 0.06) * u
@@ -415,8 +416,9 @@ func flies(delta: float) -> void:
 			dust.slowest = 0
 			dust.fastest = 0.5
 			dust.life = 1.0
-	if deep > 0.85 and int(t * 11) != int((t - delta) * 11): # the street screams
-		arena.play("cab_warning", at, 1.0 + deep * 0.5, -6)
+	if deep > 0.85 and not heard_street:
+		heard_street = true
+		arena.play("street_howl", at)
 
 # Every wall around the tower, once.
 func learns_walls() -> void:
@@ -487,8 +489,8 @@ func meets(out: Vector3) -> void:
 		bits.spread = 50
 		bits.fastest = 13
 		bits.life = 0.9
-	arena.play("iron_wall", spot, randf_range(1.0, 1.25), -4)
-	arena.play("pane", spot, randf_range(0.84, 1.13), -2)
+	arena.play("steel_front", spot, randf_range(0.91, 1.18))
+	arena.play("glass_row", spot, randf_range(0.82, 1.09))
 	me.rattle(1.3)
 	sway.speed += turn.inverse() * out * 3.0
 	me.neck.speed += Vector3(1.2, randfn(0, 1.5), randfn(0, 2.5))
@@ -530,7 +532,7 @@ func breaks_out() -> void:
 		glass.spread = 40
 		glass.fastest = 11
 		glass.life = 1.6
-		arena.play("pane", pane, randf_range(0.84, 1.13), 2)
+		arena.play("glass_row", pane, randf_range(1.08, 1.27), 2)
 		jumps(pane, to * 11 + Vector3.UP * 3)
 		return
 
@@ -544,7 +546,7 @@ func fall_beside(delta: float) -> void:
 			j.on.show()
 			j.since = since
 			if j.screams:
-				arena.play("long_drop", j.at, randf_range(0.85, 1.2), 0, j.on)
+				arena.play("rider_scream", j.at, randf_range(0.85, 1.19), 0, j.on)
 		j.speed.y = maxf(j.speed.y - JUMPERS.pull * delta, -JUMPERS.most)
 		j.place = (j.place as Vector3).move_toward(Vector3(0, 0, -0.9), delta * 0.9) # arms out for the rider, nearer and nearer
 		var goes: Vector3 = nose() * fast + (at + turn * j.place - j.at) * 1.6
@@ -564,7 +566,7 @@ func fall_beside(delta: float) -> void:
 func rams(j: Dictionary) -> void:
 	for k in 3:
 		arena.spray(j.at + Vector3(randfn(0, 0.3), randfn(0, 0.3), randfn(0, 0.3)), nose() * 0.4 + Vector3.UP, 1.6)
-	arena.play("spine_wall", j.at, randf_range(0.8, 1.0), 4)
+	arena.play("fin_pulp", j.at, randf_range(0.85, 1.08))
 	me.rattle(1.2)
 	sway.speed += Vector3(randfn(0, 1.5), 1.6, 1.8)
 	j.on.queue_free()
@@ -587,8 +589,8 @@ func strikes() -> void:
 	for h in me.grabbing:
 		h.hide()
 	var way: Vector3 = ((at - arena.city.middle) * FLAT).normalized()
-	arena.play("asphalt")
-	Arena.Sfx.stunned(arena.get_tree(), 0.295, 0.18)
+	arena.play("warhead_stop")
+	Arena.Sfx.stunned(arena.get_tree(), 0.094, 1.0)
 	me.shake = 3.0
 	left = arena.still_to_come() * arena.Enemy.KINDS.walker.points
 	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies"):
@@ -809,7 +811,7 @@ func photographs() -> void:
 	flash.add_to_group("bare")
 	arena.game.add_child(flash)
 	arena.album.adds("ride", 900.0, "RODE THE BOMB HOME", film.get_texture())
-	arena.play("shell_knock", best, 2.0, -6)
+	arena.play("bulb_pop", best)
 	var wait := arena.create_tween()
 	wait.tween_interval(0.05)
 	wait.tween_callback(func() -> void:

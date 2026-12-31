@@ -20,6 +20,9 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	ledge_steel = 12.0, saddle_hit = 12.0, balance_steel = 12.0, fin_catch = 12.0, hat_slap = 9.0,
+	fin_cough = 13.0, steel_front = 14.0, glass_row = 15.0, rider_scream = 19.0, fin_pulp = 13.0,
+	street_howl = 18.0, bulb_pop = 18.0,
 	dead_grasp = 10.0, bone_grip = 9.0,
 	lug_catch = 10.0, hand_bell = 16.0, pail_head = 13.0, foam_burst = 13.0, gas_whistle = 19.0,
 	hold_bone = 8.0, tap_bone = 12.0, split_bone = 15.0, hold_china = 8.0, tap_china = 12.0,
@@ -273,6 +276,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	chain_boot = 0.0, ledge_steel = 3.0, saddle_hit = 3.0, balance_steel = 1.0, fin_catch = 1.0,
+	seat_drop = 2.0, ride_cry = 3.0, coat_fins = -5.0, hat_slap = 2.0, fin_cough = 1.0,
+	spur_cry = 1.0, steel_front = 2.0, glass_row = 1.0, rider_scream = 3.0, fin_pulp = 4.0,
+	street_howl = 3.0, bulb_pop = 1.0, warhead_stop = 6.0,
 	soul_swap = 1.0, skull_air = -12.0, skull_quiet = -3.0, dead_grasp = 2.0, buried_bell = 0.0,
 	bone_grip = 1.0, first_air = 2.0,
 	lug_grip = -6.0, lug_cast = 0.0, lug_strain = -3.0, lug_catch = 2.0, hand_bell = -1.0,
@@ -661,6 +668,10 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	chain_boot = 2, ledge_steel = 2, saddle_hit = 2, balance_steel = 1, fin_catch = 2,
+	seat_drop = 1, ride_cry = 1, coat_fins = 1, hat_slap = 2, fin_cough = 2,
+	spur_cry = 1, steel_front = 2, glass_row = 3, rider_scream = 3, fin_pulp = 3,
+	street_howl = 1, bulb_pop = 2, warhead_stop = 1,
 	soul_swap = 1, skull_air = 1, skull_quiet = 1, dead_grasp = 3, buried_bell = 2,
 	bone_grip = 2, first_air = 1,
 	lug_grip = 2, lug_cast = 2, lug_strain = 2, lug_catch = 2, hand_bell = 3,
@@ -1403,6 +1414,7 @@ static func recipes() -> Dictionary:
 	Foley.show_sounds(r)
 	Foley.loose_sounds(r)
 	Foley.soul_sounds(r)
+	Foley.rodeo_sounds(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

@@ -42,3 +42,5 @@ To try: `rodeo` in the console, then F.
 - **What the picture costs:** the second camera draws once in the warm-up (`camera`), and the pieces of a body are made only once (`sewn` in `limbs.gd` and `mate.gd`): a body cost 100 ms in the debug engine. One frame of some 20 ms is left, under the flash.
 - **The hat goes up high for the picture** (`posing`).
 - **`adds` in `album.gd`** takes a picture that something else has made.
+
+`bomb_run` rides to the street. The fins follow speed and depth. One rising street cry starts in the last fifteen percent of the drop. The hit cuts the mix for one second.
