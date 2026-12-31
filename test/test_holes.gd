@@ -252,7 +252,7 @@ func doorways() -> void:
 	var up: float = a.level.global_position.y
 	var W: int = a.WORLD
 	var kinds: Array = h.frames().keys().map(h.kind)
-	check(kinds.count("D") == a.shell.doors.size() and kinds.count("W") > 20 and a.shell.doors.size() >= 3, "the floor has door frames and window frames (%d and %d)" % [kinds.count("D"), kinds.count("W")])
+	check(kinds.count("D") == a.shell.doors.size() + a.shell.veils.size() and kinds.count("W") > 20 and a.shell.doors.size() >= 3, "the floor has door frames and window frames (%d and %d)" % [kinds.count("D"), kinds.count("W")])
 	# Bullets chip the lintel, and nothing else happens
 	var doors: Array = a.shell.doors.keys().filter(func(c: Vector2i) -> bool: return [1, -1].all(func(k: int) -> bool: return h.may_fall(beside(a, c, k))))
 	var c: Vector2i = doors[0]

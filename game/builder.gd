@@ -230,6 +230,8 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					inside.get_or_add_panels(root, at).append_array(d.boxes.slice(above))
 				if not inside and plan[at] in ".SP":
 					hangs.edges(at, middle, plan, gates)
+				if inside and at in inside.veils and not inside.veils[at].torn:
+					hangs.veil(middle + Vector3.UP * (Shell.DOOR.y - 0.02), inside.veils[at].out, Shell.DOOR.x, Shell.DOOR.y - 0.2, Flutter.VEILS[look.wall][0])
 				if plan[at] in " PHDO":
 					continue
 				d.on = Vector3i(x, 0 if plan[at] in "#c" else Clings.UNDER, y)
@@ -286,6 +288,8 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 		await batch_slowly(root, d.boxes, b)
 		await hangs.hang(root, b)
 	if not b.how.has("dark"):
+		if inside:
+			lanterns(root, plan, look, floor_number, taken, inside, litter)
 		for l: Array in d.lights:
 			var small := Dressing.light(l)
 			root.add_child(small)
@@ -301,6 +305,38 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 		vents.arena = arena
 		d.grates.map(vents.add)
 		root.add_child(vents)
+
+# A lantern on the floor behind the cloth of each doorway. The light is low, so an enemy who comes from there throws a shadow on the cloth, the bigger the nearer to the lantern.
+func lanterns(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, taken: Dictionary, inside: Shell, litter: Dictionary) -> void:
+	for cell: Vector2i in inside.veils:
+		var out: Vector3 = inside.veils[cell].out
+		var way := Vector2i(roundi(out.x), roundi(out.z)) * (1 if hash([arena.tower_seed, floor_number, cell, "lantern"]) % 2 else -1)
+		for side: Vector2i in [way, -way]:
+			var there := cell + side * 2
+			if there in taken or Floors.kept_clear(there, floor_number) or inside.veils[cell].torn:
+				continue
+			var to := Vector3(side.x, 0, side.y)
+			var at := arena.cell_center(cell.x, cell.y) + to * 3.7 + to.cross(Vector3.UP) * 0.5
+			var color := Color(Flutter.VEILS[look.wall][1])
+			var turn := Basis.looking_at(to)
+			var boxes := []
+			for box: Array in [[Vector3(0.3, 0.06, 0.24), 0.03, 0.0, Color("2a2623")], [Vector3(0.05, 0.26, 0.05), 0.18, 0.09, Color("2a2623")], [Vector3(0.24, 0.24, 0.1), 0.2, -0.01, Color("1c1a18")], [Vector3(0.3, 0.05, 0.2), 0.34, 0.0, Color("2a2623")]]:
+				boxes.append([Transform3D(turn, at + turn * Vector3(0, box[1], box[2])), box[0], Arena.matte(box[3])])
+			boxes.append([Transform3D(turn, at + turn * Vector3(0, 0.2, 0.05)), Vector3(0.2, 0.2, 0.03), Arena.glow(color, 5.0)])
+			Arena.batch(root, boxes)
+			litter.get_or_add(there, []).append_array(boxes)
+			var light := SpotLight3D.new()
+			light.light_color = color
+			light.light_energy = 5.0
+			light.spot_range = 9.0
+			light.spot_angle = 38.0
+			light.spot_attenuation = 0.7
+			light.shadow_enabled = true
+			light.position = at + Vector3.UP * 0.32 - to * 0.12
+			light.basis = Basis.looking_at(arena.cell_center(cell.x, cell.y) + Vector3.UP * 1.45 - light.position)
+			root.add_child(light)
+			Clings.note(root, Vector3i(there.x, Clings.UNDER, there.y), light.position, light)
+			break
 
 # The same as batch, for a floor under construction (mason.gd).
 func batch_slowly(root: Node3D, all: Array, site: Mason.Site) -> void:

@@ -14,6 +14,7 @@ const WASH := 62.0 # metres that the rotor's wind reaches. An Apache stays 24 to
 const NEAR := 15.0 # metres up to which rags and hair on zombies are drawn
 const CLOTH := 1.0 # what a block is made of, in the alpha of the block's colour
 const PLASTIC := 0.6
+const VEIL := 0.5 # plastic or thin linen with light behind (issue 86)
 const IRON := 0.2
 const LOOK := """
 shader_type spatial;
@@ -106,6 +107,7 @@ void fragment() {
 	}
 	IRRADIANCE = from_all_sides(here, faces);
 	ALBEDO = to_light(paint);
+	BACKLIGHT = ALBEDO * 1.7 * step(0.45, COLOR.a) * step(COLOR.a, 0.55); // a lamp behind shines through, and an enemy before the lamp is a shadow on the cloth
 	EMISSION = to_light(shine);
 }
 """
@@ -218,6 +220,9 @@ const HANGS := {
 	arch = [["banner", ["4a2468", "5a3078"]], ["chains", []]],
 	neon = [["rags", ["c45ab8", "7a56d8", "3aa8c0"]], ["banner", ["4a1c5c", "3a1448"]], ["chains", []]], # streamers from the last night. Tape hangs only on building sites (the user, about the club)
 }
+const VEILS := { # by the walls of a theme: what hangs in a doorway instead of a door, and the colour of the lantern behind
+	crypt = [["b9ab88", "a99a76", "c6ba9a"], "ffb469"], arch = [["b9ab88", "a99a76", "c6ba9a"], "ffb469"], office = [["b4c0c2", "a6b4b8", "c2ccca"], "e8f2ff"],
+	tile = [["b8c8be", "a8bab0", "c6d2c8"], "dff5e4"], container = [["b0bcbc", "9fadae", "c0c8c4"], "ffd9a0"], tank = [["b8a884", "a69672", "c4b694"], "ff9a48"], neon = [["b88ab4", "9a86c0", "8ab4bc"], "ff6ad8"]}
 const TAPE := ["d8a818", "17171a"]
 const SHROUD := ["8a7c60", "6c604a", "9c8e70"]
 
@@ -290,6 +295,15 @@ class Hangs:
 				if i % 2 and k > 1 and k < rows - 4 and dice.randf() < 0.12: # between two whole strips, or the piece below a hole hangs from nothing
 					continue
 				block(nail + Vector3.UP.cross(out) * (i + 0.5 - across / 2.0) * step, out, Vector3(step * 0.97, step, 0.014), k * step, Color(Color(pick(colors)) * some(0.86, 1.05), PLASTIC), 0.62, number, rows * step * (-1.0 if against else 1.0))
+
+	# Strips from the top of a doorway nearly to the floor, instead of a door. Each strip sways alone, so a body parts the strips.
+	func veil(nail: Vector3, out: Vector3, wide: float, long: float, colors: Array) -> void:
+		var many := roundi(wide / 0.24)
+		for i in many:
+			var number := dice.randf()
+			var rows := ceili((long - (some(0.3, 1.1) if dice.randf() < 0.22 else some(0, 0.12))) / 0.2)
+			for k in rows:
+				block(nail + Vector3.UP.cross(out) * (i + 0.5 - many / 2.0) * wide / many + out * 0.02 * (i % 2), out, Vector3(wide / many * 1.12, 0.2, 0.012), k * 0.2, Color(Color(pick(colors)) * some(0.9, 1.04), VEIL), 0.3, number, long)
 
 	# Torn tape, black and yellow.
 	func tape(nail: Vector3, out: Vector3, long: float, against := true) -> void:
