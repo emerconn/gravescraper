@@ -4713,3 +4713,9 @@ static func ropes_sounds(r: Dictionary) -> void:
 	r.cord_whips = mix([sweep(0, 0.19, 1, 291, 4571, 0.81), blow(0.142, 0.069, 0.91, 4341, 321), sweep(0.164, 0.191, 0.67, 2871, 219, 0.26)]).merged({rate = 22050, drive = 2.03, loud = 0.93})
 	r.cord_grass = mix([blow(0, 0.128, 1.06, 1197, 159), blow(0.062, 0.113, 0.76, 1654, 214), sweep(0.012, 0.34, 0.86, 3128, 477, 0.25),
 		ticks(0.037, 0.317, 0.68, 1421, 15)]).merged({rate = 22050, drive = 1.69, loud = 0.93})
+
+static func claw_sounds(r: Dictionary) -> void:
+	r.palm_dirt = mix([blow(0, 0.138, 1.26, 2179, 137), blow(0.023, 0.098, 0.76, 1238, 196), ticks(0.01, 0.213, 0.79, 1657, 14),
+		sweep(0.052, 0.236, 0.66, 2241, 471, 0.31)]).merged({rate = 22050, drive = 1.92, loud = 0.93})
+	r.slip_dirt = mix([sweep(0, 0.256, 1.03, 3248, 493, 0.56), ticks(0.031, 0.271, 0.92, 1497, 22), blow(0.18, 0.121, 0.64, 986, 167),
+		ticks(0.171, 0.241, 0.52, 774, 11)]).merged({rate = 22050, drive = 1.78, loud = 0.93})

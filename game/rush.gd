@@ -1014,6 +1014,10 @@ func feels(h: Dictionary, on: float, back: float) -> void:
 	bends(h.claw, [[wrist, fist, front], [wrist, fore, front], [elbow - upper * UPPER, upper, front], [elbow - upper * UPPER * 1.9, upper, front]])
 	if h.clods and (holds > 0.5) != h.slams and back == 0: # crumbs fly from the edge, and fall into the hole when the hand slips
 		h.slams = holds > 0.5
+		if h.slams:
+			arena.play("palm_dirt", wrist + fist * 0.2, randf_range(0.79, 1.18))
+		else:
+			arena.play("slip_dirt", h.at + Vector3.UP * 0.15, randf_range(0.82, 1.17))
 		arena.only_here(arena.burst.bind(wrist + fist * 0.2 if h.slams else h.at + Vector3.UP * 0.15, Color("2f2015"), 9, 0.06))
 	for c: Array in h.clods: # the arm pushes the earth aside, and behind the arm the earth falls after
 		c[3] = lerpf(c[3], (upper * 0.7 + fore * 0.5).dot(c[1]), 0.25)

@@ -2896,6 +2896,18 @@ func encounter(a, which: String) -> bool:
 			var ropes = a.hud.grave.gallows
 			assert(ropes.whipped > 0 and ropes.piled > ropes.whipped)
 			await frames(57)
+		"grip_dirt":
+			stand_at(a, p, Vector3(18, 0, 20))
+			var r = a.rush
+			r.inhale(p.position, Vector3.LEFT, Vector3.ZERO, 6.1, "crawlers", [["grave", p.position + Vector3(-2, 0, -2), Vector3.UP]])
+			await frames(245)
+			assert("palm_dirt" in a.heard and "slip_dirt" in a.heard)
+			var first = a.heard.palm_dirt
+			await frames(116)
+			assert(a.heard.palm_dirt > first)
+			r.relent()
+			await frames(130)
+			assert("fist_earth" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

@@ -20,6 +20,7 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	palm_dirt = 11.0, slip_dirt = 10.0,
 	banner_slap = 7.0, tape_rustle = 6.0,
 	gun_bone = 21.0, gun_shin = 19.0, gun_spit = 20.0, gun_teeth = 20.0, gun_humerus = 27.0,
 	gun_flint = 24.0, gun_bladder = 19.0, gun_staff = 23.0, gristle_pull = 9.0, acid_flesh = 11.0,
@@ -296,6 +297,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	palm_dirt = 1.0, slip_dirt = -1.0,
 	cord_whips = -11.0, cord_grass = -10.0,
 	banner_slap = -4.0, tape_rustle = -5.0,
 	gun_bone = 8.0, gun_shin = 8.0, gun_spit = 8.0, gun_teeth = 8.0, gun_humerus = 10.0,
@@ -716,6 +718,7 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	palm_dirt = 3, slip_dirt = 3,
 	cord_whips = 3, cord_grass = 3,
 	banner_slap = 2, tape_rustle = 2,
 	gun_bone = 4, gun_shin = 4, gun_spit = 4, gun_teeth = 4, gun_humerus = 4,
@@ -1500,6 +1503,7 @@ static func recipes() -> Dictionary:
 	Foley.teeth_sounds(r)
 	Foley.flag_sounds(r)
 	Foley.ropes_sounds(r)
+	Foley.claw_sounds(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)
