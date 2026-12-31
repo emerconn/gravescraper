@@ -87,6 +87,8 @@ func let_go() -> void:
 func says() -> String:
 	if reel.tight > 0.004:
 		return "The hose ends here"
+	if reel.fell:
+		return "No water any more: the wall is gone   [F] Let go"
 	return "[CLICK] Water   [F] Let go" if arena.hud.learnt("hose") <= TEACHES else ""
 
 # --- Every step ---

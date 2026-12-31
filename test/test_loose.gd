@@ -7,7 +7,7 @@ extends "res://test/test_fps.gd"
 const KEYS := ["forward", "back", "left", "right", "shoot", "jump", "sprint", "use", "melee"]
 const PARTS := {sled = ["gets_on", "never_by_accident", "blood_and_stone", "steers", "pins", "hits_the_wall", "over_the_edge", "down_the_stairs", "by_command", "keeps_the_floor"],
 	throws = ["lies_there", "every_kind", "on_a_skull", "special_things", "over_the_eyes", "calls_the_dead", "in_the_hand", "catches", "shot_at", "handed_on", "by_hand_and_command"],
-	hose = ["hangs_there", "takes_nozzle", "sprays", "sweeps", "over_with_the_crowd", "puddles", "drowns_fire", "conducts", "hose_ends", "without_hands", "on_and_off"]}
+	hose = ["hangs_there", "takes_nozzle", "sprays", "sweeps", "over_with_the_crowd", "puddles", "drowns_fire", "conducts", "hose_ends", "without_hands", "wall_falls", "on_and_off"]}
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -1014,6 +1014,30 @@ func without_hands() -> void:
 	check(not p.nozzle.reel and r.press > 0.5 and r.whips > 0, "a hose without hands thrashes about under pressure")
 	await frames(150)
 	check(r.press <= 0 and r.whips <= 0 and r.end.origin.y < 0.4 and r.jet and not r.jet.visible, "and lies still after two seconds")
+	a.free()
+
+# Without the wall behind the box, the box lies on the floor, and no water comes.
+func wall_falls() -> void:
+	var a: Node3D = await at_the_box()
+	var p = a.player
+	var r = a.hose.reels[0]
+	p.nozzle.takes(r)
+	await frames(30)
+	Input.action_press("shoot")
+	await frames(30)
+	check(r.press > 0.5, "first the water runs")
+	a.holes.falls(r.cell, r.out)
+	for i in 120:
+		await physics_frame
+		if r.fell and r.box.global_position.y < a.level.position.y + 0.3:
+			break
+	await frames(40)
+	check(r.fell and r.box.global_position.y < a.level.position.y + 0.3, "with the wall gone the box lies on the floor (%.2f m)" % (r.box.global_position.y - a.level.position.y))
+	check(r.press <= 0, "and the water is gone")
+	let_all_go()
+	await tap("use")
+	await frames(20)
+	check(not p.nozzle.reel and p.grabs.what != "hose", "nobody can take a hose without water")
 	a.free()
 
 # Another floor, a stronger hold, a blow that kills: nothing stays in the hands.

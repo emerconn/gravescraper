@@ -29,11 +29,12 @@ const HIP := 3 # that point before the nozzle runs past the hip of the player wh
 class Reel:
 	var at := Vector3.ZERO # the middle of the box, and which way the box looks
 	var out := Vector3.ZERO
-	var cell := Vector2i.ZERO # of the wall behind
+	var cell := Vector2i(9999, 9999) # of the wall behind. Without a wall from the beginning, as in the tests, the box never falls
 	var box: Node3D
 	var pane: Node3D
 	var coil: Node3D # what lies in the box until the player takes the nozzle
 	var broken := false # the pane
+	var fell := false # the wall behind the box is gone, and the box lies on the floor, without water
 	var line: Hemp # the hose, once out of the box
 	var points := PackedVector3Array() # from the box to the nozzle: now, and a step ago for the way on, and as last shown
 	var was := PackedVector3Array()
@@ -252,6 +253,8 @@ func _physics_process(delta: float) -> void:
 		return
 	clock += delta
 	for r: Reel in reels:
+		if not r.fell and Engine.get_physics_frames() % 20 == 0 and arena.map.get(r.cell, "#") != "#":
+			falls(r)
 		if not r.broken:
 			continue
 		holds(r, delta)
@@ -266,6 +269,20 @@ func _physics_process(delta: float) -> void:
 				e.skin.set_shader_parameter("wet", 0.0)
 			soaked.erase(e)
 
+# Nothing holds the box any more: down the box goes, on every machine, and the water is gone.
+func falls(r: Reel) -> void:
+	r.fell = true
+	r.calm = 0.0
+	if not is_instance_valid(r.box):
+		return
+	var down: float = arena.level.position.y + BOX.z / 2 + 0.02
+	var drop := r.box.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	drop.tween_property(r.box, "global_position", Vector3(r.at.x, down, r.at.z) + r.out * 0.35, 0.45)
+	drop.tween_property(r.box, "rotation:x", -PI / 2, 0.45)
+	drop.chain().tween_callback(func() -> void: arena.play("clack", r.at, 0.6, 4))
+	r.at = Vector3(r.at.x, down + 0.35, r.at.z) + r.out * 0.35
+	arena.burst(r.at + Vector3.UP * 0.8, Color("9fcde6"), 24, 0.04)
+
 # Where the nozzle is: in the player's hands, in a friend's, or on the floor, where a hose under pressure thrashes about.
 func holds(r: Reel, delta: float) -> void:
 	var me: CharacterBody3D = arena.player
@@ -273,18 +290,18 @@ func holds(r: Reel, delta: float) -> void:
 		r.who = null
 	if me.nozzle.reel == r:
 		r.end = me.nozzle.at
-		r.open = me.nozzle.open
+		r.open = me.nozzle.open and not r.fell
 		r.nozzle.hide()
 	elif r.who != null: # a friend (mate.gd)
 		var prop: Variant = r.who.loose.get(r.who.LOOSE.find("nozzle"))
 		if is_instance_valid(prop) and prop.visible:
 			r.end = prop.global_transform
-			r.open = prop.get_meta("code", 0) & 1 == 1
+			r.open = prop.get_meta("code", 0) & 1 == 1 and not r.fell
 		else:
 			r.open = false
 		r.nozzle.hide()
 	else:
-		r.open = r.whips > 0
+		r.open = r.whips > 0 and not r.fell
 		if r.whips > 0:
 			r.whips -= delta
 			var turn := Vector3(sin(clock * 17.0) * 2.2, cos(clock * 13.0) * 2.8, 0) * delta * 5.0
@@ -617,7 +634,7 @@ func draws(r: Reel) -> void:
 # The box right before the player, or a nozzle that lies there.
 func finds(me: CharacterBody3D) -> Node3D:
 	for r: Reel in reels:
-		if r.who != null or r.whips > 0:
+		if r.who != null or r.whips > 0 or r.fell:
 			continue
 		if not r.broken:
 			var off: Vector3 = (me.position - r.at) * FLAT

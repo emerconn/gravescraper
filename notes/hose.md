@@ -22,6 +22,7 @@ The suites are `hose` (`test_loose.gd`) and, with a friend, `loose` (`test_coop_
 ## The box and the hose
 
 - **The box** (`lays`, called in `mason.gd`): by dice from the tower's seed, on a wall with three open cells before the wall, away from doors, stands and stairs. Chosen before the floor is dressed: the cell goes into `taken`, so no cloth and no shelf covers the box (seen in the morgue).
+- **When the wall behind the box is gone** (`falls`, asked three times a second on every machine), the box falls to the floor, and no water comes any more. A box that stayed there would hang in the air.
 - **The hose is a rope of points** (`runs`), drawn with the bending shader of the helicopter's rope (`hemp.gd`), and as long as the player has pulled out of the box, up to `LONG`. The hose lies on the floor, goes round corners (`in_the_open`), and passes the player's hip (`HIP`): straight from the nozzle to the box the hose ran through the player's eyes.
 - **Pressure moves the points to and fro** and never pushes the points, or the hose flies up before the camera.
 - **At the end of the hose** (`tight`) `holds_back` takes away the speed outwards, with a jerk, and the tag says why.
