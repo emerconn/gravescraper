@@ -136,7 +136,7 @@ async function purse(Purse) {
 	check(!JSON.stringify(notes.book.given.slice(0, -10)).includes('home'), 'the note forgets the homes when the sign-ins are over');
 	minutes(60 * 24 * 32);
 	check(await p.signs('home', 'later', false) && notes.book.given.length === 1, 'and a month later the purse is full again');
-	const q = open({CLOUDFLARE_TURN_USAGE_TOKEN: 'c', CLOUDFLARE_TURN_ACCOUNT_ID: 'd'});
+	const q = open({CLOUDFLARE_TURN_ANALYTICS_API_TOKEN: 'c', CLOUDFLARE_TURN_ACCOUNT_ID: 'd'});
 	cloud.used = 100; let many = 0;
 	for (let i = 0; i < 300; i++, minutes(7)) many += !!await q.signs('h' + i, 'q' + i, false);
 	check(many === 300, 'with the statistics the real number counts, and 300 sign-ins in a row are fine');

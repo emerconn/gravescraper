@@ -190,6 +190,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **lobby**: `lobby` `plot` `sitter` `pelt` `tower_sign` `epitaph` `wakers` `clinger` `churchyard`
 - **host**: joining. `net` `host` `door`
 - **meeting**: `meet` `wire`
+- **relay**: between strict routers. `relay`
 - **tower**: a phone. `haunt` `stone_hand` `phone` `qr` `tower.html`
 
 **Tools**

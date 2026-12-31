@@ -155,7 +155,9 @@ func joins() -> String:
 		return tries.line != null, 240) # the player goes on alone
 	if not there or not game().coop:
 		return "not in the room: %s%s" % [tries.line.refused if tries.line and tries.line.refused else "no answer", tries.how]
-	say("is in the room" + (", through the routers" if game().coop.net.found else ""))
+	say("is in the room" + (", over a relay" if game().coop.net.has_relay() else ", through the routers" if game().coop.net.found else ""))
+	if Net.Host.Meet.Way.only and not game().coop.net.has_relay():
+		return "didn't come in over the relay"
 	if not await gathers(func() -> int: return 1):
 		return "no climb began out of the lobby"
 	enters()

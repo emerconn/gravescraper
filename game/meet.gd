@@ -4,10 +4,11 @@ extends RefCounted
 # the internet sees the other game: a server that anybody may ask (STUN) says so, and the meeting point (meet/worker.js) passes the two addresses on, locked with
 # the secret from the code. No word of the fight goes through the meeting point. All of this happens in a second or two, and only when a friend comes in.
 # A strict router gives each target another port, so nobody can know the port beforehand. Then the game behind the strict router opens many ports, and the other
-# game guesses. Behind two strict routers nothing helps but UPnP or an open port (door.gd).
+# game guesses. Behind two strict routers only UPnP, an open port (door.gd) or a relay helps (relay.gd): when a try has failed, the host asks the meeting point for one.
 
 const Wire := preload("res://game/wire.gd")
 const Door := preload("res://game/door.gd")
+const Relay := preload("res://game/relay.gd")
 const AT := "wss://gravescraper.emerconn.com" # --meet=ws://... takes another meeting point, and --meet=off none
 const STUN := "stun.cloudflare.com" # --stun=1.2.3.4 takes another server, and --stun=1.2.3.4,2001:db8::1 two
 const PORTS: Array[int] = [3478, 53] # of that server: a strict router answers differently for each
@@ -15,7 +16,9 @@ const ANSWER := 1500 # milliseconds for that server to answer,
 const REST := 300 # and for the slower answers, when the first is there
 const BEAT := 60 # milliseconds between two knocks
 const LATER := 500 # milliseconds until the guessing begins, because the simple ways are faster
-const LONG := 8000 # milliseconds until a try has failed
+const LONG := 10000 # milliseconds until a try has failed
+const HASTE := 3000 # milliseconds without a way, and the host asks for a relay when both routers are strict, because then nothing else will come,
+const LATE := 7000 # and otherwise
 const SILENCE := 1200 # milliseconds without any knock, and one of the two routers is strict without anybody knowing: first the friend's,
 const SWAPS := 4500 # and from then on the host's
 const PICKS_UP := 5000 # milliseconds for the meeting point to answer
@@ -145,6 +148,7 @@ class Way:
 	const HEARS := 1 # "I can hear you there",
 	const TAKES := 2 # and "this way, then"
 	static var stun := Post.said("stun", STUN)
+	static var only := Post.said("relay", "") == "only" # --relay=only: no other way counts, so that the relay can be tried behind any router
 	var seal: Wire.Seal
 	var room := false # the room's end, or a friend's
 	var word := "" # the friend's name for this try, so that nothing old counts
@@ -153,6 +157,9 @@ class Way:
 	var there: Array[Array] = [] # and the other
 	var strict := false # this game's router
 	var there_strict := false # and the other game's
+	var relay: Relay # the host's, when nothing else has helped
+	var relay_at: Array = [] # and where the friend finds that relay: [address, port]
+	var by_relay := false # the way that is open leads over the relay
 	var names := {} # address of the STUN server that is still being looked up: whether for IPv6
 	var asks := {} # what this game asked the STUN server: [address, port, answered]
 	var seen := {} # port of the STUN server: the port the server saw
@@ -196,7 +203,15 @@ class Way:
 		there_strict = is_there_strict
 		began = Time.get_ticks_msec()
 
+	# The host's address at a relay, for the friend.
+	func goes_by(place: Array) -> void:
+		relay_at = place
+		there.append(place)
+		began = Time.get_ticks_msec()
+
 	func close() -> void:
+		if relay and not by_relay:
+			relay.close()
 		for udp in ports:
 			udp.close()
 		for id: int in names:
@@ -223,12 +238,19 @@ class Way:
 				takes(udp, packet, [udp.get_packet_ip(), udp.get_packet_port()])
 				if open:
 					return
+		for one: Array in relay.poll() if relay else []:
+			takes(relay, one[0], one[1])
+			if open:
+				return
 		if there and now >= beat:
 			var beats := clampi((now - beat) / BEAT + 1, 1, BEHIND)
 			beat = now + BEAT
 			knocks(beats)
 
-	static func sends(udp: PacketPeerUDP, to: Array, what: PackedByteArray) -> void:
+	# udp: a port of this game, or the relay.
+	static func sends(udp: RefCounted, to: Array, what: PackedByteArray) -> void:
+		if udp is Relay:
+			return udp.say(to, what)
 		udp.set_dest_address(to[0], to[1])
 		udp.put_packet(what)
 
@@ -239,8 +261,9 @@ class Way:
 		if taken:
 			sends(taken[0], taken[1], knock(TAKES))
 		for to in there:
-			sends(ports[0], to, knock(HEARS if to in heard else HERE))
-		var far := there.filter(func(p: Array) -> bool: return "." in p[0] and not Door.is_private(p[0]))
+			if not only or to == relay_at:
+				sends(ports[0], to, knock(HEARS if to in heard else HERE))
+		var far := there.filter(func(p: Array) -> bool: return "." in p[0] and not Door.is_private(p[0]) and p != relay_at and not only)
 		var since := Time.get_ticks_msec() - began
 		var opens_many := strict
 		if strict == there_strict:
@@ -261,17 +284,18 @@ class Way:
 			for i in GUESSES * beats:
 				sends(ports[0], [far[0][0], randi_range(1024, 65535)], plain)
 
-	func takes(udp: PacketPeerUDP, packet: PackedByteArray, from: Array) -> void:
+	func takes(udp: RefCounted, packet: PackedByteArray, from: Array) -> void:
 		if packet.size() >= 20 and packet[0] == 1 and packet[1] == 1:
 			learns(packet)
 		elif packet.size() > 2 and packet[0] == KNOCK[0] and packet[1] == KNOCK[1]:
 			var says := seal.opens(packet.slice(2), seal.knock)
-			if says.size() != 2 + word.length() or says[0] == int(room) or says.slice(2).get_string_from_ascii() != word:
+			if says.size() != 2 + word.length() or says[0] == int(room) or says.slice(2).get_string_from_ascii() != word or only and udp != relay and from != relay_at:
 				return
 			heard[from] = true
 			if says[1] == TAKES:
-				open = [udp.get_local_port(), from[0], from[1]]
-			elif from not in there and there.size() < 2 * PLACES: # a router gave the other game a port that nobody could know
+				by_relay = udp == relay or from == relay_at
+				open = [0 if udp == relay else udp.get_local_port(), from[0], from[1]]
+			elif udp != relay and from not in there and there.size() < 2 * PLACES: # a router gave the other game a port that nobody could know
 				there.push_front(from)
 			if says[1] == HEARS and not room and (not taken or Time.get_ticks_msec() - taken[2] > 500):
 				taken = [udp, from, Time.get_ticks_msec()]
@@ -302,12 +326,12 @@ class Way:
 				return
 			i += 4 + (long + 3 & ~3)
 
-	# What this game writes to the other game, for the meeting point to pass on.
-	func letter() -> PackedByteArray:
-		var lines := ["%d%s" % [int(room), word], str(int(strict))] + here.slice(0, PLACES).map(func(p: Array) -> String: return "%s %d" % p)
+	# What this game writes to the other game, for the meeting point to pass on. over: only the address at the relay.
+	func letter(over := false) -> PackedByteArray:
+		var lines := ["%d%s" % [int(room), word], "2" if over else str(int(strict))] + ([relay.at] if over else here.slice(0, PLACES)).map(func(p: Array) -> String: return "%s %d" % p)
 		return seal.locks("\n".join(lines).to_ascii_buffer(), seal.letter)
 
-	# A letter from the other game: [the friend's name for the try, whether the router there is strict, the places], or [] if the letter makes no sense.
+	# A letter from the other game: [the friend's name for the try, whether the router there is strict, the places, whether the place is at a relay], or [] if the letter makes no sense.
 	static func reads(letter: PackedByteArray, seal: Wire.Seal, from_room: bool) -> Array:
 		var lines := seal.opens(letter, seal.letter).get_string_from_ascii().split("\n")
 		if lines.size() < 3 or lines.size() > 2 + PLACES or lines[0].length() != 17 or lines[0][0] != str(int(from_room)):
@@ -318,7 +342,7 @@ class Way:
 			if not is_place(line.get_slice(" ", 0)) or port < 1 or port > 65535:
 				return []
 			places.append([line.get_slice(" ", 0), port])
-		return [lines[0].substr(1), lines[1] == "1", places]
+		return [lines[0].substr(1), lines[1] == "1", places, lines[1] == "2"]
 
 	# Whether that can be another player's computer. A changed game could else make the host knock at this computer, or at everybody at home at once.
 	static func is_place(address: String) -> bool:
@@ -362,8 +386,12 @@ class Seeker:
 		way.poll()
 		for letter in post.poll():
 			var says := Way.reads(letter, seal, true)
-			if says and says[0] == way.word and not way.there:
-				answered = true
+			if not says or says[0] != way.word:
+				continue
+			answered = true
+			if says[3] and not way.relay_at:
+				way.goes_by(says[2][0])
+			elif not says[3] and not way.there:
 				way.goes_to(says[2], says[1])
 		if way.open:
 			way.close()
@@ -379,7 +407,8 @@ class Seeker:
 class Desk:
 	var seal: Wire.Seal
 	var post: Post
-	var ways := {} # the friend's name for the try: [the way, the friend's number at the meeting point, whether the host has written back]
+	var ways := {} # the friend's name for the try: [the way, the friend's number at the meeting point, whether the host has written back, whether the host has asked for a relay, whether the friend knows the relay]
+	var relays: Array[Relay] = [] # with a friend at the other end, or on the way there
 	var failed := false # a friend's try,
 	var began := 0 # which began then
 	var tries: Array[int] = [] # when the tries of the last minute began
@@ -392,7 +421,23 @@ class Desk:
 	func close() -> void:
 		for w: Array in ways.values():
 			w[0].close()
-		post.close()
+		post.close() # the relays that friends play over end with the room (host.gd)
+
+	# What the meeting point writes to this game begins with the number 0: which friend, or 0 for a relay that this game has already, and then the sign-in for the relay, or nothing when there is none.
+	func signs(letter: PackedByteArray) -> void:
+		var says := letter.slice(2).get_string_from_utf8().split("\n")
+		for r in relays:
+			if r.token == says[0]:
+				return r.renews(says)
+		for w: Array in ways.values():
+			if letter[1] and w[1] == letter[1] and w[3] and not w[0].relay:
+				w[0].relay = Relay.from(says)
+				if w[0].relay:
+					w[0].began = Time.get_ticks_msec()
+					relays.append(w[0].relay)
+					for p: Array in w[0].there:
+						if "." in p[0] and not Door.is_private(p[0]):
+							w[0].relay.permits(p[0])
 
 	# The ways that have just opened.
 	func poll() -> Array[Way]:
@@ -400,13 +445,21 @@ class Desk:
 		if now - looked > SLEPT:
 			post.renews()
 		looked = now
+		relays.assign(relays.filter(func(r: Relay) -> bool: return not r.over))
+		for r in relays:
+			if now > r.asks_again:
+				r.asks_again = now + 20000
+				post.send(PackedByteArray([0, 0]) + r.token.to_ascii_buffer())
 		for letter in post.poll():
+			if letter.size() > 1 and letter[0] == 0:
+				signs(letter)
+				continue
 			var says := Way.reads(letter.slice(1), seal, false)
 			if says and says[0] in ways:
 				ways[says[0]][2] = false # the answer got lost
 			elif says and ways.size() < WAYS and (tries.size() < TRIES or now - tries[-TRIES] > 60000):
 				tries.append(now)
-				ways[says[0]] = [Way.new(seal, true, says[0]), letter[0], false]
+				ways[says[0]] = [Way.new(seal, true, says[0]), letter[0], false, false, false]
 				ways[says[0]][0].goes_to(says[2], says[1])
 		var all: Array[Way] = []
 		for word: String in ways.keys():
@@ -417,6 +470,13 @@ class Desk:
 			elif not ways[word][2] and way.is_ready():
 				ways[word][2] = true
 				post.send(PackedByteArray([ways[word][1]]) + way.letter())
+			elif ways[word][2] and not ways[word][3] and now - way.began > (HASTE if way.strict and way.there_strict or Way.only else LATE):
+				ways[word][3] = true
+				post.send(PackedByteArray([0, ways[word][1], 1]))
+			elif way.relay and way.relay.at and not ways[word][4]:
+				ways[word][4] = true
+				way.began = now
+				post.send(PackedByteArray([ways[word][1]]) + way.letter(true))
 			if way.open or Time.get_ticks_msec() - way.began > LONG:
 				failed = failed or not way.open
 				began = way.began

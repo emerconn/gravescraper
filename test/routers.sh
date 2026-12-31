@@ -12,7 +12,7 @@ D
 	exec docker run --rm --init --privileged -e SCENES -v "$PWD":/game:ro --entrypoint sh godot-routers -c 'mkdir /tmp/g && cp -r game test project.godot /tmp/g && cd /tmp/g && test/routers.sh'
 fi
 godot=${GODOT:-godot}
-all="friendly touchy-host touchy-guest both-touchy slow-host hidden-host hidden-guest strict-host strict-guest both-strict six one-home one-home-firewall open-port no-meeting upnp dead-meeting wifi new-address sleep slow"
+all="friendly touchy-host touchy-guest both-touchy slow-host hidden-host hidden-guest strict-host strict-guest both-strict relay relay-touchy relay-dead relay-wrong relay-stops relay-wifi six one-home one-home-firewall open-port no-meeting upnp dead-meeting wifi new-address sleep slow"
 world=203.0.113.1
 
 net() { ip netns exec "$@"; }
@@ -47,7 +47,7 @@ player() {
 }
 
 scene() {
-	s=$1 dir=$(mktemp -d) a=friendly b=friendly where=b at=10.2.0 meet=ws://$world:8080 stun=$world outside=- want=in then= fps=60
+	s=$1 dir=$(mktemp -d) a=friendly b=friendly where=b at=10.2.0 meet=ws://$world:8080 stun=$world outside=- want=in then= fps=60 relay=off
 	case $s in
 		touchy-host) a=touchy ;;
 		touchy-guest) b=touchy ;;
@@ -57,7 +57,13 @@ scene() {
 		hidden-guest) b=hidden ;;
 		strict-host) a=strict ;;
 		strict-guest) b=strict ;;
-		both-strict) a=strict b=strict want=blocked ;;
+		both-strict) a=strict b=strict want=blocked ;; # and the meeting point has no relay
+		relay) a=strict b=strict relay=on ;; # the very last way (relay.gd), over the pretended relay in test/turn.gd
+		relay-touchy) a=touchy b=touchy relay=on ;;
+		relay-dead) a=strict b=strict relay=dead want=blocked ;; # nobody has the address of the relay
+		relay-wrong) a=strict b=strict relay=wrong want=blocked ;; # the relay doesn't know the sign-in
+		relay-stops) a=strict b=strict relay=on then=stops ;; # in the middle of a fight, and begins anew without any address
+		relay-wifi) a=strict b=strict relay=on then=wifi ;;
 		six) a=strict b=strict stun=$world,2001:db8::1 ;;
 		one-home*) where=a at=10.1.0 ;;
 		open-port) a=strict b=strict outside=203.0.113.10 ;;
@@ -84,12 +90,12 @@ scene() {
 			net "$s-host" sh -c "iptables -P INPUT DROP; iptables -A INPUT -i lo -j ACCEPT; iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT" ;;
 		six) six "$s" ;;
 		slow) for r in a b; do net "$s-$r" tc qdisc add dev wan root netem delay 150ms loss 3%; done ;;
-		wifi | new-address | sleep) changes "$s" "$dir" & ;;
+		wifi | relay-wifi | new-address | sleep) changes "$s" "$dir" & ;;
 	esac
 	[ $s = upnp ] && net "$s-a" ip addr add 5.5.5.10/32 dev wan && net "$s-b" ip route add 5.5.5.10/32 via 203.0.113.10 && net "$s-a" timeout 60 "$godot" --headless --max-fps 60 --script test/routers.gd -- router "$dir" $outside $want > "$dir/router.txt" 2>&1 &
 	for who in world host guest; do
 		[ $who = host ] && f=$fps || f=60
-		net "$s-$who" timeout 60 "$godot" --headless --max-fps $f --script test/routers.gd -- $who "$dir" $outside $want "--meet=$meet" "--stun=$stun" "--then=$then" > "$dir/$who.txt" 2>&1 &
+		net "$s-$who" timeout 60 "$godot" --headless --max-fps $f --script test/routers.gd -- $who "$dir" $outside $want "--meet=$meet" "--stun=$stun" "--then=$then" "--relay-is=$relay" > "$dir/$who.txt" 2>&1 &
 	done
 	wait
 	grep -hE "^(PASS|FAIL)" "$dir/host.txt" "$dir/guest.txt" | sed "s/^\(PASS\|FAIL\) /\1 $s: /"
@@ -102,7 +108,7 @@ scene() {
 changes() {
 	timeout 30 sh -c "until [ -e $2/code.now ]; do sleep 0.1; done" || return
 	case $1 in
-		wifi) # the guest's Wi-Fi is gone for 2 seconds, and later for 20
+		wifi | relay-wifi) # the guest's Wi-Fi is gone for 2 seconds, and later for 20
 			for long in 2 20; do
 				net "$1-b" iptables -I FORWARD -j DROP
 				sleep $long

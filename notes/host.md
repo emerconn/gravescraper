@@ -37,7 +37,7 @@ One player's game is the server, and friends connect to that computer over UDP. 
 
 ## What a home needs
 
-- **Nearly always nothing:** the two games open the way from inside ([meeting](meeting.md) says which routers let that happen). A door by UPnP or by hand is the second way, for two strict routers and for the day the meeting point is down.
+- **Nearly always nothing:** the two games open the way from inside ([meeting](meeting.md) says which routers let that happen). A door by UPnP or by hand is the second way, for two strict routers and for the day the meeting point is down. The very last way for two strict routers is a [relay](relay.md).
 - **The grave says "home only"** (`shut_out` in `hud.gd`, `why` in `door.gd`) when neither the router nor the meeting point answers.
 - **A yes from the player:** the Mac or Windows asks once whether the game may take connections. A new Mac also asks whether the game may look for devices at home.
 - **A port opened by hand** (UDP 27414, `PORT`; until 0.3.0 TCP): the player says the address with `address 1.2.3.4` in the console, or `--host --address=1.2.3.4`.
@@ -70,6 +70,6 @@ One player's game is the server, and friends connect to that computer over UDP. 
 - **Nobody waits for a guest who has given up** (2026-12-30): the host goes on with the guests who came (the file `fewer`), so only the pair that failed is red. Before, one Mac that found no host made six pairs red and the run 26 minutes long.
 - **A guest who doesn't get in says how far the search came** (`search` in `friends.gd`): whether the meeting point and the host answered, and how many knocks arrived. Never an address, because everybody can read what GitHub prints. That line showed on 2026-12-30 why a Mac now and then got to no host ([meeting](meeting.md), touchy routers).
 - **Until 2026-12-29 the machines met over Tailscale**, which left out the part that can go wrong for players: the meeting point and the two routers. The user keeps the secrets `TS_AUDIENCE` and `TS_OAUTH_CLIENT_ID` in the repo in case Tailscale is needed again, so never delete the two. The old workflow is `friends.yml` in fc341737.
-- **`node test/friends.mjs router` says whether a router is strict.** GitHub's three machines mostly have friendly routers (Linux once had a strict one, and all pairs got through). When a pair fails, look there first: behind two strict routers no pair can meet ([meeting](meeting.md)).
+- **`node test/friends.mjs router` says whether a router is strict.** GitHub's three machines mostly have friendly routers (Linux once had a strict one, and all pairs got through). When a pair fails, look there first: behind two strict routers a pair only meets over the [relay](relay.md).
 - **"NO LINE"** is a warning and never red: a machine or the meeting point didn't answer, and that says nothing about the game.
 - **Try the three-machine mode on one computer:** `PEERS="Linux=127.0.0.1:9001 Mac=127.0.0.1:9002 Windows=127.0.0.1:9003"` in front of `node test/friends.mjs everywhere <Linux, Mac or Windows>`, three times at once.

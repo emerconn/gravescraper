@@ -236,4 +236,4 @@ func friends() -> void:
 	var phone: bool = arena.haunt != null and arena.haunt.here
 	if says("friends", [line, many, phone, shut]) and (c or phone or known.has("company")):
 		known.company = true
-		writes("friends", {line = line, opened_from_inside = c != null and c.net.found.size() > 0, friends = many, leads = c != null and c.net.is_in() and c.leads(), phone = phone, shut_out = shut[0] if shut else ""})
+		writes("friends", {line = line, opened_from_inside = c != null and c.net.found.size() > 0, over_relay = c != null and c.net.has_relay(), friends = many, leads = c != null and c.net.is_in() and c.leads(), phone = phone, shut_out = shut[0] if shut else ""})

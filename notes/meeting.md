@@ -9,7 +9,7 @@ paths:
 
 # Through two routers: the meeting point, the way from inside, the locked line
 
-Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (the user, #68). So both games open the way from inside: each game sends towards the other, and each router then lets the answers in. For that each game has to know the other's address, and the meeting point passes the addresses on. The game never goes through the meeting point. The room, the code and the second way (UPnP) are in [host](host.md).
+Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (the user, #68). So both games open the way from inside: each game sends towards the other, and each router then lets the answers in. For that each game has to know the other's address, and the meeting point passes the addresses on. The game never goes through the meeting point. Only when both routers are strict, a [relay](relay.md) passes the packets on. The room, the code and the second way (UPnP) are in [host](host.md).
 
 ## Files
 
@@ -17,9 +17,9 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 |---|---|
 | `game/meet.gd` | Opening a way: the letters to the meeting point (`Post`), one try from one end (`Way`), the friend (`Seeker`) and the host (`Desk`). |
 | `game/wire.gd` | The line between two games over UDP: the lock (`Seal`), and one end of a line (`Line`) on top of ENet. |
-| `meet/worker.js` | The meeting point, a Worker on Cloudflare's free plan: a room for each code, one line from the host that stays open, and guests who come for some seconds. |
+| `meet/worker.js` | The meeting point, a Worker on Cloudflare's free plan: a room for each code, one line from the host that stays open, and guests who come for some seconds. Hands out sign-ins for the [relay](relay.md). |
 | `meet/test.mjs` | The tests, with the real Worker on this computer: `npm ci --prefix meet`, then `node meet/test.mjs`, 10 seconds. With `MEET=wss://…` against the internet. |
-| `test/routers.sh`, `test/routers.gd` | The suite `routers`: twenty-one small internets out of Linux network namespaces, with real routers in between, once with UPnP. |
+| `test/routers.sh`, `test/routers.gd` | The suite `routers`: twenty-seven small internets out of Linux network namespaces, with real routers in between, once with UPnP. |
 | `meet/domain.mjs` | Keeps the settings of the domain in line with the secret `DOMAIN_SETTINGS`, after each upload. |
 | `.github/workflows/meet.yml` | Tests the Worker and puts the Worker online after every change in `meet/` on `main`, and never from another computer. |
 
@@ -39,18 +39,18 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 | friendly | friendly | after 1.2 s |
 | strict | friendly | after 1.7 to 3.9 s |
 | friendly | strict | after 1.6 to 2.7 s |
-| strict | strict | **never**, unless both homes have IPv6 (1.3 s) or the host has UPnP or an open port (0.2 s). The friend reads why after 20 s (`SEARCH` in `net.gd`), the host after one try (`LONG`) |
+| strict | strict | over the relay after 4 s. Without a relay **never**, unless both homes have IPv6 (1.3 s) or the host has UPnP or an open port (0.2 s): the friend reads why after 20 s (`SEARCH` in `net.gd`), the host after one try (`LONG`) |
 | friendly | touchy | after 2 to 5 s, once after 11 |
 | touchy | friendly | after 0.9 s |
-| touchy | touchy | **never** |
-| strict | touchy | **never**, but the other way round the friend gets in: seen once in six runs on GitHub (2026-12-30, Linux strict, Mac touchy) |
+| touchy | touchy | over the relay after 8 s, otherwise never |
+| strict | touchy | only over the relay, but the other way round the friend gets in: seen once in six runs on GitHub (2026-12-30, Linux strict, Mac touchy) |
 | looks friendly, but strict | friendly | after 5.5 to 7.8 s |
 | friendly | looks friendly, but strict | after 2.3 to 3.6 s |
 | the same router | | at once by the address at home, and after 1 s when the host's firewall keeps strangers out |
 
 - **A touchy router remembers a stranger's packet**, and when the friend's game then writes to that stranger, the router gives the game another port. The host always knocks first, so a host behind such a router was fine, and a friend never got in. Found on GitHub's Macs (2026-12-30), which are behind such a router in about every second run, and rebuilt with a Linux router that takes strangers' packets (`INPUT ACCEPT`).
 - **No knock for `SILENCE`, and the game treats one router as strict** (`knocks`): first the friend's router, after `SWAPS` the host's. So STUN's word that a router is friendly counts only for a second. A slow computer makes up for the time between two pictures with more guesses (`BEHIND`, scene `slow-host`): at four pictures a second one friend in four never got in.
-- **Only a relay would help two strict routers** (mostly phone networks and offices). The user wants a relay only if too many players can't connect. Guessing on both sides doesn't help: both ports have to be right at once, one chance in 4 billion for each pair of packets, so even 20,000 packets from each side bring in one pair in ten (worked out, 2026-12-29).
+- **Guessing on both sides doesn't help two strict routers** (mostly phone networks and offices): both ports have to be right at once, one chance in 4 billion for each pair of packets, so even 20,000 packets from each side bring in one pair in ten (worked out, 2026-12-29). Only the relay helps.
 
 ## When the line breaks in the middle of the game (suite `routers`, 2026-12-29)
 
@@ -73,7 +73,7 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 
 ## The meeting point
 
-- **Free plan only** (the user pays nothing): a Durable Object of the SQLite class that stores nothing, and lines that sleep (`acceptWebSocket`). A host's open line costs nothing while nobody writes. Never add storage, alarms or `setInterval`.
+- **Free plan only** (the user pays nothing): rooms are Durable Objects of the SQLite class that store nothing, and lines that sleep (`acceptWebSocket`). A host's open line costs nothing while nobody writes. Never add alarms or `setInterval`, and no storage but the one note of the purse.
 - **The meeting point can't read a letter.** Cloudflare logs each request with the address that a game came from (`observability` in `wrangler.jsonc`; the user switched the logs and Issues, Cloudflare's list of errors, on, 2026-12-29; an error that the Worker catches is only in that list after `console.error`), so a privacy text has to say so before the game goes on sale. Change that setting in the file, never only in the dashboard: the next deployment takes the file. What the games write is sealed with the code, and the name of a room is a hash of the code, so the meeting point never learns the code.
 - **What an evening costs:** one request when the host asks friends in, one for each friend who comes in by a way from inside, one after each long break: under 20 of the 100,000 a day. When the 100,000 are used up (a stranger can do that on purpose, because Cloudflare counts refused requests, too), the meeting point says 429 until midnight UTC, and friends come in only by UPnP, an open port or at home.
 - **Limits:** 30 lines a minute from one home (`ratelimits`, `home`: with IPv6 a home has more addresses than anybody can count), 60 letters a minute on one line, 1,024 bytes in a letter, 8 guests at a time in one room. Then the line ends with a number that says why (`NONSENSE` and the others in `worker.js`).

@@ -25,7 +25,8 @@ var code := "" # the host's
 var ways: Array[String] = [] # the host's addresses: at home, and on the internet
 var tries: Array[Wire.Line] = [] # lines to all the addresses at once, until one of the lines is the host's
 var seeker: Meet.Seeker # looks for a way that both games open from inside,
-var found: Array = [] # and the way that opened last: [this computer's port, address, port]
+var found: Array = [] # and the way that opened last: [this computer's port, address, port],
+var by_relay := false # over a relay, because both routers are strict (relay.gd)
 var secret := new_code() # lets you have your place back when your line breaks
 var line: Wire.Line
 var greeted := -1.0 # when this game said who the player is, on the clock of `dialled`
@@ -166,10 +167,15 @@ func looks_for_host() -> void:
 		var way := seeker.poll()
 		if way:
 			found = way
+			by_relay = seeker.way.by_relay
 			tries.append(Wire.calls(way[1], way[2], line.seal, way[0]))
 
 func is_in() -> bool:
 	return me in here
+
+# Whether the player, or a friend of the player who hosts, plays over a relay right now.
+func has_relay() -> bool:
+	return by_relay and found and line.address == found[1] or Host.us != null and Host.us.has_relay()
 
 func others() -> Array:
 	return here.keys().filter(func(id: int) -> bool: return id != me)
@@ -294,6 +300,8 @@ func hear(message: Variant) -> void:
 				here[id] = message.here[id]
 				quiet[id] = 0.0
 		news.append(["in", me])
+		if has_relay():
+			news.append(["relay"])
 	elif message.get("came") in places and message.get("since") is int:
 		here[message.came] = message.since
 		quiet[message.came] = 0.0

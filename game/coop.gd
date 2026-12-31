@@ -45,7 +45,7 @@ const IN_MENU := 15.0 # and if the only players missing are in the menu
 const SHOWS := 240 # bursts of blood, sparks and the like for each message, at most
 const ALONE := {full = "THE ROOM IS FULL\nYou're on your own", gone = "THE HOST HAS LEFT\nYou're on your own now", broke = "THE LINE TO THE HOST BROKE\nYou're on your own now",
 	far = "NO WAY TO THE HOST\nThe host has stopped playing, or a router or firewall is in the way. Is your own network on?",
-	blocked = "THE ROUTERS LET NOBODY THROUGH\nThe host is there, but both routers are strict. Let another friend host, or turn on UPnP in the host's router"} # why the player goes on alone (net.gd)
+	blocked = "THE ROUTERS LET NOBODY THROUGH\nThe host is there, but both routers are strict, and no relay is free. Let another friend host, or turn on UPnP in the host's router"} # why the player goes on alone (net.gd)
 const COME_BACK := 30.0 # seconds a player in the menu has to come and help, when all other players are down
 # What a puppet has to know besides the pose.
 const LIMP := 1
@@ -350,6 +350,8 @@ func note(n: Array) -> void:
 			arena.hud.announce("A FRIEND HAS %s, YOU HAVE %s\nEverybody needs the same version" % [n[1].left(40), Net.Host.Version.text()])
 		"blocked":
 			arena.hud.announce("THE ROUTERS KEPT A FRIEND OUT\nTurn on UPnP in your router, or let the friend host")
+		"relay":
+			arena.hud.announce("PLAYING OVER A RELAY\nBoth routers are strict, so the game goes a longer way")
 		"lost":
 			lost_line = true
 			arena.play("lost_line")

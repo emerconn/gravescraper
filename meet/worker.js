@@ -127,7 +127,7 @@ export class Room extends DurableObject {
 }
 
 // Counts what the relay may still send, for all rooms. Nobody but Cloudflare knows how much a game has really sent, so each sign-in counts as if the game had sent as much as possible.
-// With the key CLOUDFLARE_TURN_USAGE_TOKEN, which may only read the account's statistics, the real number takes the place of all sign-ins from before, and the limit is hundreds of times wider.
+// With the key CLOUDFLARE_TURN_ANALYTICS_API_TOKEN, which may only read the account's statistics, the real number takes the place of all sign-ins from before, and the limit is hundreds of times wider.
 // One small note is written for each sign-in, and nothing else: far below the 100,000 a day that the free plan has.
 export class Purse extends DurableObject {
 	// One after the other, or two rooms could both take what is left.
@@ -138,7 +138,7 @@ export class Purse extends DurableObject {
 	// again: the next sign-in for a relay that is in use.
 	async gives(home, name, again) {
 		const now = Date.now(), book = await this.ctx.storage.get('book') ?? {used: 0, at: 0, given: []};
-		if (this.env.CLOUDFLARE_TURN_USAGE_TOKEN && now - book.at > 300000) {
+		if (this.env.CLOUDFLARE_TURN_ANALYTICS_API_TOKEN && now - book.at > 300000) {
 			const used = await this.asks_use(now).catch(e => console.error('nobody says how much the relay has sent: ' + why(e)));
 			if (used >= 0) Object.assign(book, {used, at: now, given: book.given.filter(g => g.until > now - 120000)}); // the statistics are half a minute late
 		}
@@ -162,7 +162,7 @@ export class Purse extends DurableObject {
 
 	// GB that Cloudflare counts for the last 31 days.
 	async asks_use(now) {
-		const {CLOUDFLARE_TURN_USAGE_TOKEN: key, CLOUDFLARE_TURN_ACCOUNT_ID: account, TEST_API: test} = this.env, day = ms => new Date(ms).toISOString().slice(0, 10);
+		const {CLOUDFLARE_TURN_ANALYTICS_API_TOKEN: key, CLOUDFLARE_TURN_ACCOUNT_ID: account, TEST_API: test} = this.env, day = ms => new Date(ms).toISOString().slice(0, 10);
 		const all = await this.asks(test ? test + '/graphql' : 'https://api.cloudflare.com/client/v4/graphql', key, {
 			query: 'query($a: string!, $from: Date!, $to: Date!) {viewer {accounts(filter: {accountTag: $a}) {callsTurnUsageAdaptiveGroups(limit: 1, filter: {date_geq: $from, date_leq: $to}) {sum {egressBytes}}}}}',
 			variables: {a: account, from: day(now - (DAYS - 1) * 86400000), to: day(now)},

@@ -8,6 +8,7 @@ const Net := preload("res://game/net.gd")
 const Host := Net.Host
 const Meet := Host.Meet
 const Wire := Host.Wire
+const Turn := preload("res://test/turn.gd")
 const FLOORS := 8 # big messages
 
 var who := ""
@@ -18,6 +19,7 @@ var news := []
 var heard := 0 # looks from the other player,
 var big := [] # and big messages
 var strict := false # the router here, as the game sees the router
+var relay := Meet.Post.said("relay-is", "off") # what kind of relay the meeting point has: on, off, dead or wrong
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -93,6 +95,8 @@ func _process(delta: float) -> bool:
 func hosts() -> void:
 	if want == "in":
 		check(await until(func() -> bool: return net.others().size() == 1, 600 if Meet.Post.said("key", "") else 25), "a friend comes in")
+		if relay == "on" or Meet.Way.only:
+			check(Host.us.has_relay() and ["relay"] in news, "over the relay, and the player who hosts reads that")
 		check(await until(func() -> bool: return heard > 20, 10), "and the friend's messages arrive")
 		if Meet.Post.said("then", "") == "floors":
 			check(await until(func() -> bool: return big.size() == FLOORS, 25) and range(FLOORS).all(func(k: int) -> bool: return big[k][1][0].size() == 50000 and big[k][1][0].count(k) == 50000), "and whole floors, complete and in order")
@@ -113,7 +117,9 @@ func guests() -> void:
 		var there := await until(func() -> bool: return net.is_in() or net.refused != "", 30)
 		if Meet.Post.said("key", ""):
 			print("the router here is ", "strict" if strict else "friendly")
-		check(there and net.is_in(), "is in the room after %.1f s, %s%s" % [net.sought, "by a way opened from inside" if net.found else "straight to an address in the code", "" if net.is_in() else " " + net.refused])
+		check(there and net.is_in(), "is in the room after %.1f s, %s%s" % [net.sought, "over a relay" if net.has_relay() else "by a way opened from inside" if net.found else "straight to an address in the code", "" if net.is_in() else " " + net.refused])
+		if net.is_in() and (relay == "on" or Meet.Way.only):
+			check(net.has_relay() and ["relay"] in news, "and the friend reads that the way leads over a relay")
 		check(await until(func() -> bool: return heard > 20, 10), "and the host's messages arrive")
 		var me := net.me
 		net.line.close()
@@ -136,6 +142,11 @@ func wifi() -> void:
 	FileAccess.open(code + ".now", FileAccess.WRITE).close()
 	await changed(".after2", "2 seconds without Wi-Fi")
 	await changed(".after20", "20 seconds without Wi-Fi")
+
+func stops() -> void:
+	FileAccess.open(code + ".now", FileAccess.WRITE).close()
+	await changed(".after", "the relay stopped for 3 seconds and forgot everybody")
+	check(net.has_relay(), "again over the relay")
 
 func moves() -> void:
 	FileAccess.open(code + ".now", FileAccess.WRITE).close()
@@ -171,6 +182,9 @@ func floors() -> void:
 var asked: Array[PacketPeerUDP] = [] # STUN
 var door: TCPServer # the meeting point, as in meet/worker.js, without the limits
 var posts: Array[WebSocketPeer] = []
+var turn: Turn # the relay
+var turns := 0 # sign-ins so far
+var stopped := 0
 
 func serves() -> void:
 	if not door:
@@ -179,6 +193,16 @@ func serves() -> void:
 		for port in Meet.PORTS:
 			asked.append(PacketPeerUDP.new())
 			asked[-1].bind(port)
+		turn = Turn.new("203.0.113.1", 3479)
+	if turn:
+		turn.poll()
+		if FileAccess.file_exists(code + ".now") and not stopped and Meet.Post.said("then", "") == "stops":
+			stopped = Time.get_ticks_msec()
+			turn.close()
+			turn = null
+	elif Time.get_ticks_msec() - stopped > 3000:
+		turn = Turn.new("203.0.113.1", 3479)
+		FileAccess.open(code + ".after", FileAccess.WRITE).close()
 	for udp in asked:
 		while udp.get_available_packet_count() > 0:
 			var q := udp.get_packet()
@@ -197,9 +221,15 @@ func serves() -> void:
 			if "/guest/" in posts[i].get_requested_url():
 				for p in posts:
 					if p.get_requested_url().ends_with("/host/" + room) and p.get_ready_state() == WebSocketPeer.STATE_OPEN:
-						p.send(PackedByteArray([i]) + letter)
-			elif letter[0] < posts.size() and posts[letter[0]].get_ready_state() == WebSocketPeer.STATE_OPEN:
-				posts[letter[0]].send(letter.slice(1))
+						p.send(PackedByteArray([i + 1]) + letter) # 0 is the meeting point
+			elif letter[0] == 0 and letter.size() > 2: # the host asks for a relay, or for the next sign-in (relays in meet/worker.js)
+				turns += 1
+				if turn:
+					turn.lets_in("friend%d" % turns, "word", 900)
+				var says := ["t%d" % letter[1] if letter[1] else letter.slice(2).get_string_from_ascii(), "900", "203.0.113.99" if relay == "dead" else "203.0.113.1", "3479", "friend%d" % turns, "nonsense" if relay == "wrong" else "word"]
+				posts[i].send(PackedByteArray([0, letter[1]]) + ("" if relay == "off" else "\n".join(says)).to_utf8_buffer())
+			elif letter[0] in range(1, posts.size() + 1) and posts[letter[0] - 1].get_ready_state() == WebSocketPeer.STATE_OPEN:
+				posts[letter[0] - 1].send(letter.slice(1))
 	if Time.get_ticks_msec() > 58000 or FileAccess.file_exists(code + ".done"):
 		quit()
 

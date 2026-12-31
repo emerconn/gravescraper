@@ -37,7 +37,7 @@ var desk: Meet.Desk # at the meeting point, once the player asks friends in
 var lines := {} # what ENet calls the other end: the Guest
 var asks := false # the router, and the router hasn't answered yet
 var asked := false # the question has gone out
-var news: Array[Array] = [] # for the player who hosts: ["code"] (the code can be copied now), ["old", the version of a friend who can't come in], ["blocked"] (the routers let no friend through)
+var news: Array[Array] = [] # for the player who hosts: ["code"] (the code can be copied now), ["old", the version of a friend who can't come in], ["blocked"] (the routers let no friend through), ["relay"] (a friend plays over a relay)
 var came := 0 # players so far
 var joined := -INF # when a friend last came in
 var told := -INF # when the player last heard about a friend who can't come in
@@ -51,6 +51,18 @@ class Gate:
 	var way: Meet.Way # null for the port of the room
 	var used := Time.get_ticks_msec() # when there was last a line
 	var beat := 0 # when the next word to the friend is due, whose game may still be knocking
+
+	func is_relay() -> bool:
+		return way != null and way.by_relay
+
+	func pumps() -> void:
+		if is_relay():
+			way.relay.pumps()
+
+	func shuts() -> void:
+		socket.destroy()
+		if is_relay():
+			way.relay.close()
 
 # The room's end of a line.
 class Guest extends Wire.Line:
@@ -79,6 +91,10 @@ func opens(at: int, many: int, way: Meet.Way = null) -> bool:
 	gate.way = way
 	if gate.socket:
 		gates.append(gate)
+		if gate.is_relay():
+			way.relay.joins(gate.socket.get_local_port())
+	elif way and way.by_relay:
+		way.relay.close()
 	return gate.socket != null
 
 # The friends' games confirm that the host has left, and the room waits for that a moment.
@@ -94,9 +110,11 @@ func close() -> void:
 	while Time.get_ticks_msec() < until and lines.values().any(func(g: Guest) -> bool: return g.is_open()):
 		OS.delay_msec(5)
 		for gate in gates:
+			gate.pumps()
 			Wire.Line.serves(gate.socket, lines)
 	for gate in gates:
-		gate.socket.destroy()
+		gate.pumps()
+		gate.shuts()
 	us = null
 	Door.shut()
 
@@ -140,6 +158,7 @@ func poll() -> void:
 				told = Time.get_ticks_msec()
 				news.append(["blocked"])
 	for gate: Gate in gates.duplicate():
+		gate.pumps()
 		Wire.Line.serves(gate.socket, lines, comes)
 		if gate.way:
 			keeps(gate)
@@ -162,12 +181,21 @@ func poll() -> void:
 			lines.erase(g.peer)
 			if g.id >= 0:
 				tell_all({left = g.id})
+	for gate in gates: # what the room has just said goes out at once, and not with the next picture
+		gate.pumps()
+
+# Whether a friend plays over a relay right now.
+func has_relay() -> bool:
+	return lines.values().any(func(g: Guest) -> bool: return g.id >= 0 and gates.any(func(gate: Gate) -> bool: return gate.socket == g.socket and gate.is_relay()))
 
 func comes(socket: ENetConnection, peer: ENetPacketPeer) -> Guest:
 	var g := Guest.new(socket, peer, seal)
 	g.room = true
 	g.most = FIRST
 	g.said = 1 << 60 # a stranger hears nothing, no sign of life either
+	for gate in gates:
+		if gate.socket == socket and gate.is_relay(): # for ENet the friend sits at this computer
+			g.address = gate.way.open[1]
 	return g
 
 # A friend's own way: the friend's game knocks until the friend's game hears that this game takes the way, too. And nobody needs a way for long that nobody uses.
@@ -175,12 +203,16 @@ func keeps(gate: Gate) -> void:
 	var now := Time.get_ticks_msec()
 	if lines.values().any(func(g: Guest) -> bool: return g.socket == gate.socket):
 		gate.used = now
-	elif now - gate.used > SHUTS:
-		gate.socket.destroy()
+	elif now - gate.used > SHUTS or gate.is_relay() and gate.way.relay.over:
+		gate.shuts()
 		gates.erase(gate)
 	elif now > gate.beat:
 		gate.beat = now + Meet.BEAT
-		gate.socket.socket_send(gate.way.open[1], gate.way.open[2], gate.way.knock(Meet.Way.TAKES))
+		var knock: PackedByteArray = gate.way.knock(Meet.Way.TAKES)
+		if gate.is_relay():
+			gate.way.relay.say([gate.way.open[1], gate.way.open[2]], knock)
+		else:
+			gate.socket.socket_send(gate.way.open[1], gate.way.open[2], knock)
 
 func players() -> Array[Guest]:
 	var all: Array[Guest] = []
@@ -225,6 +257,8 @@ func greet(g: Guest, first: PackedByteArray) -> void:
 	joined = Time.get_ticks_msec()
 	taken[g.id] = g.since
 	tell(g, {you = g.id, here = taken})
+	if gates.any(func(gate: Gate) -> bool: return gate.socket == g.socket and gate.is_relay()):
+		news.append(["relay"])
 
 func refuse(g: Guest, why: Dictionary) -> void:
 	g.refused = true

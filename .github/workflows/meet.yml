@@ -35,8 +35,8 @@ jobs:
           WRANGLER_HIDE_BANNER: 'true'
           CLOUDFLARE_TURN_SERVER_ID: ${{ secrets.CLOUDFLARE_TURN_SERVER_ID }}
           CLOUDFLARE_TURN_SERVER_API_TOKEN: ${{ secrets.CLOUDFLARE_TURN_SERVER_API_TOKEN }}
-          CLOUDFLARE_TURN_USAGE_TOKEN: ${{ secrets.CLOUDFLARE_TURN_USAGE_TOKEN }}
-          CLOUDFLARE_TURN_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TURN_USAGE_TOKEN && secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_TURN_ANALYTICS_API_TOKEN: ${{ secrets.CLOUDFLARE_TURN_ANALYTICS_API_TOKEN }}
+          CLOUDFLARE_TURN_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TURN_ANALYTICS_API_TOKEN && secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: | # the keys of the relay go along when the repository has the keys. Without the keys the meeting point says that there is no relay
           node -e 'const has = Object.entries(process.env).filter(([name, value]) => name.startsWith("CLOUDFLARE_TURN_") && value);
             if (has.length) require("fs").writeFileSync(process.env.RUNNER_TEMP + "/relay.json", JSON.stringify(Object.fromEntries(has)))'

@@ -4,6 +4,7 @@
 //   node test/friends.mjs play Mac Mac                    the first app hosts, the second app joins, and up to two more, all on this computer. Without a window,
 //                                                         but WINDOW="guest 1" gives that guest a window. On Windows the Linux app runs in WSL.
 //                                                         With MEET=1 the guests come through the real meeting point on the internet, and never otherwise
+//                                                         With RELAY=1 as well only over the real relay, as between two strict routers
 //   node test/friends.mjs everywhere <Linux, Mac or Windows>   on three computers at once, each with this command: every computer hosts a game and joins
 //                                                         all three games, all at the same time, so all nine pairs. The computers find each other through the real meeting point, as
 //                                                         players at home do (friends.yml), or at the addresses in PEERS:
@@ -73,7 +74,7 @@ function start(name, system, args, label = name) {
 	const [command, ...more] = app(system);
 	const engine = process.env.WINDOW === name ? ['--windowed', '--resolution', '640x360'] : ['--headless', '--max-fps', '60']; // or the games without a window take the processor from the game that draws
 	const game = {name: label, said: '', code: null};
-	const run = spawn(command, [...more, ...engine, '--audio-driver', 'Dummy', '--', `--seed=${name === 'host' ? 2 : 1}`, ...process.env.MEET ? name === 'host' ? ['--far=1'] : [] : ['--meet=off'], ...args], {stdio: ['ignore', 'pipe', 'pipe']});
+	const run = spawn(command, [...more, ...engine, '--audio-driver', 'Dummy', '--', `--seed=${name === 'host' ? 2 : 1}`, ...process.env.MEET ? name === 'host' ? ['--far=1'] : [] : ['--meet=off'], ...process.env.RELAY ? ['--relay=only'] : [], ...args], {stdio: ['ignore', 'pipe', 'pipe']});
 	if (process.env.WINDOW === name && run.pid) setPriority(run.pid, constants.priority.PRIORITY_LOW); // without a graphics chip that game takes every processor, and the host stood still for a minute (2026-12-30)
 	for (const from of [run.stdout, run.stderr]) from.on('data', text => {
 		game.said += text;

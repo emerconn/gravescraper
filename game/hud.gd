@@ -472,6 +472,8 @@ func friends() -> String:
 func joins() -> String:
 	if not arena.coop:
 		return told if told_for > 0 else "JOIN WITH A COPIED CODE"
+	if arena.coop.net.has_relay():
+		return "OVER A RELAY: BOTH ROUTERS ARE STRICT"
 	var why := shut_out()
 	return "HOME ONLY: " + why[1].to_upper() if why else "" # one line, or the text runs into the button above
 
