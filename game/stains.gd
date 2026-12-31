@@ -226,9 +226,12 @@ func stain() -> void:
 		landed = 0
 
 # A spray can land on ten spots at once. One wet slap follows the first
-# nearby floor hit. Leave small drips, walls and gaps quiet.
+# nearby floor hit. Smaller drops patter at the same sampled contacts.
 func blood_lands(at: Vector3, normal: Vector3, power: float) -> void:
-	if power < 0.7 or normal.y < 0.55 or arena.over or arena.player.camera.global_position.distance_squared_to(at) > 196:
+	if arena.over or arena.player.camera.global_position.distance_squared_to(at) > 196:
+		return
+	arena.sounds.clots(at, normal.y, power)
+	if power < 0.7 or normal.y < 0.55:
 		return
 	if Time.get_ticks_msec() - arena.heard.get("blood_floor", -1000) >= 155:
 		var weight := smoothstep(0.7, 2.6, power)

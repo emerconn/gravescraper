@@ -87,3 +87,5 @@ Every fifth floor (`BOSS_EVERY`) has a boss with three phases: the ram, the hurl
 - **Rain on the floor**: each drop is painted into the floor's picture (`paint` in `pools.gd`), but not written down, or the drops would push out the blood of the fight.
 
 Blood rain sounds at the fountain, selected visible splashes and drops on the player. The same roof checks keep the player dry in `redrain.gd`.
+
+In the Gravekeeper's dark circle, the wind and echo die down and the breath comes close. `dark_breath` checks crossing the rim.

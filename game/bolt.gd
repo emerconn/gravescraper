@@ -425,7 +425,7 @@ func light_up(delta: float) -> void:
 			o[1].material_override = o[2] if much > 0.35 else arena.slate
 			if delta < 1 and o[1] == o[0].get_meta("shine"):
 				if o[3] < o[6] and before >= o[6] and o[1].global_position.distance_to(arena.player.position) < 14: # the first weak strike
-					arena.play("lamp_return", o[1].global_position, randf_range(1.35, 1.6), -10)
+					arena.play("lamp_stutter", o[1].global_position, randf_range(0.87, 1.18))
 				if o[3] < o[6] * 0.14 and before >= o[6] * 0.14:
 					arena.play("lamp_return", o[1].global_position, randf_range(0.91, 1.1))
 	doused = doused.filter(func(o: Array) -> bool: return o[3] > 0)

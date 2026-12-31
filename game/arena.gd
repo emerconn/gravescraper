@@ -814,8 +814,9 @@ func _process(delta: float) -> void:
 	if yard.market:
 		yard.set_up_stand()
 	var paused := need_mouse and not playing
-	if (paused or over) and sounds.tension:
+	if (paused or over) and (sounds.tension or sounds.city_power):
 		sounds.still_tower()
+		sounds.still_city()
 	var gathers: bool = hud.grave != null and hud.grave.lobby != null and hud.grave.lobby.is_here() # the world goes on for friends who wait for each other
 	var free := paused or hud.asks() or over and hud.grave != null and hud.grave.is_ready() # a dead player can use everything in the grave, too
 	free = free and not (gathers and hud.grave.lobby.looks_about() and not hud.asks() and not hud.console.visible)

@@ -122,6 +122,8 @@ func turn_to(what: String) -> void:
 func _physics_process(delta: float) -> void:
 	since += delta
 	if mood == "called":
+		if since >= 0.45 and since - delta < 0.45:
+			arena.play("air_draw", arena.player.position.lerp(place(), 0.23))
 		if since > COMES:
 			position = place(6.0) + Vector3.DOWN * DEEP
 			heading = atan2(position.x - middle().x, position.z - middle().z)

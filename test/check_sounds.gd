@@ -142,6 +142,7 @@ func record_scene(a: Node3D, tape: AudioEffectRecord, only: String, phones: bool
 		var sound := only.trim_prefix("solo_")
 		a.set_physics_process(false)
 		a.sounds.ambience.stop()
+		a.sounds.still_city()
 		await create_timer(0.3).timeout
 		tape.set_recording_active(true)
 		var voice = a.play(sound, null)
@@ -1709,6 +1710,57 @@ func encounter(a, which: String) -> bool:
 			assert(not has_group("playing_artery_wave") and ears.cutoff_hz >= 19990)
 			p.click = 0.08
 			await frames(57)
+		"blackout":
+			a.go_to_floor(1)
+			a.timer = 1e9
+			a.alive = 1000
+			await frames(50)
+			var power = a.sounds.city_power
+			assert(power and power.playing)
+			var before: float = power.volume_db
+			p.health = 25
+			await frames(326)
+			assert(a.city.stares > 0.9 and power.volume_db < before - 27)
+			p.health = p.max_health
+			await frames(567)
+			assert(a.city.stares < 0.1 and power.volume_db > before - 6)
+			a.game_over()
+			await frames(23)
+			assert(not is_instance_valid(power) and not a.sounds.city_power)
+		"dark_breath":
+			var giant = put.call("boss", 0, 4)
+			a.boss = giant
+			giant.set_physics_process(false)
+			giant.chief.phase = 1
+			await frames(123)
+			var wind: float = a.sounds.ambience.volume_db
+			assert(a.sounds.shadow > 0.9 and "night_lungs" in a.heard)
+			p.click = 0.08
+			await frames(110)
+			giant.position.z -= 8
+			await frames(105)
+			assert(a.sounds.shadow < 0.1 and a.sounds.ambience.volume_db > wind + 15)
+		"gusts":
+			var at: Vector3 = a.level.to_local(p.position) + Vector3.UP * 3.2
+			for material in ["loose_links", "wind_tape", "wind_rag"]:
+				var hangs = a.Flutter.Hangs.new(171)
+				var start: Vector3 = at - p.basis.z * 0.5
+				match material:
+					"loose_links": hangs.chain(start, Vector3.RIGHT, 1.3)
+					"wind_tape": hangs.tape(start, Vector3.RIGHT, 1.3)
+					"wind_rag": hangs.strip(start, Vector3.RIGHT, 0.34, 1.3, ["957458"])
+				await hangs.hang(a.level)
+				var fixture = a.level.get_child(-1)
+				a.danger.quiet = 0
+				a.flutter.strong = 1.3
+				a.sounds.gust_due = 0
+				a.sounds.gust(0.1)
+				assert(material in a.heard)
+				fixture.queue_free()
+				await frames(82)
+			a.stains.blood_lands(p.position + Vector3.RIGHT * 2, Vector3.LEFT, 2.1)
+			await frames(133)
+			assert("clot_patter" in a.heard and "clot_drips" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9
@@ -2000,6 +2052,8 @@ func encounter(a, which: String) -> bool:
 				await create_timer(2.6).timeout
 			var motor: String = {drone = "quad", apache = "rotor", kamikaze = "prop"}[which]
 			assert(motor in a.heard, str(a.heard.keys()))
+			if which == "apache":
+				assert("air_draw" in a.heard)
 			if which == "apache" and "launch" in a.heard:
 				assert("exhaust" in a.heard and "prop" not in a.heard)
 			if which == "kamikaze" and "detonate" in a.heard:

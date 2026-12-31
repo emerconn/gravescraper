@@ -57,3 +57,5 @@ Blood on the floor is painted into a picture (`pools.gd`), blood that sprays lan
 ## Sound
 
 - **`blood_floor`** (`blood_lands` in `stains.gd`) comes from the first nearby floor hit of a spray, in `stain` or in the downward ray of `drip`. The next 155 ms of drops belong to that slap. No extra rays or network messages.
+
+Use the existing hits in `blood_lands` to place clot patter and drips, including after blood falls through a gap. No readback from the graphics chip. The stronger floor slap keeps a separate limit.

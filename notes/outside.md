@@ -73,3 +73,5 @@ Neighbours: [lightning](lightning.md), [the KABOOM](kaboom.md), [the skyscraper 
 
 - `--fight=street` checks a lamp, stall and car. The fall travels with the body. The impact takes time to reach the roof.
 - `--fight=car_alarm` puts a body on a car below floor 3 on seed 541946. The alarm alternates double sweeps and rapid yelps at the blink rate of the car. Only the edge facing the car brings the alarm up close. The lights can keep flashing after the sound fades (22 seconds at most).
+
+The hum follows `stares` down 39 dB with the windows, then comes back over nine seconds. Pause and death hush the hum. `blackout` checks both directions and the stop.

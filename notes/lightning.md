@@ -50,4 +50,4 @@ A bolt near the player turns the picture black, white and blood red. A bolt out 
 - **Thunder** (`thunder` in `bolt.gd`): the delay is the distance divided by `SOUND`. Keep the direction from the flash, even if another bolt comes first. At 180 m the tear gives way to a roll.
 - **A fork** has a second answer (`fork_reply`).
 - `bolt sky` tears across in `RUNS` and rolls back the other way.
-- `bolt near` leaves the burst lamp spitting. Each surviving lamp buzzes once as the lamp comes on.
+- `bolt near` leaves the burst lamp spitting. A nearby lamp crackles on the first weak strike before the steady buzz.

@@ -20,6 +20,10 @@ var rain := AudioStreamPlayer.new()
 var tension: AudioStreamPlayer # the tower under load
 var breath := 0.0 # seconds until the next breath behind the player
 var pursuer: Enemy # whose breath is heard next
+var city_power: AudioStreamPlayer
+var gust_due := 0.0
+var shadow := 0.0
+var lungs := 0.0
 var next_splash := 0
 var drip_time := 1.2
 var far_time := 3.8 # until the next sound from the city
@@ -351,7 +355,7 @@ func hush(playing) -> void:
 	for group in playing.get_groups():
 		playing.remove_from_group(group)
 	var fade: Tween = playing.create_tween()
-	if playing == tension:
+	if playing == tension or playing == city_power:
 		fade.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	fade.tween_property(playing, "volume_db", -50.0, 0.06)
 	fade.tween_callback(playing.queue_free)
@@ -447,7 +451,8 @@ func listen_room(delta: float, bridge: bool) -> void:
 			target.z *= enclosed
 	if target == Sfx.SKY:
 		enclosed = arena.dry * 0.14
-	Sfx.move_room(target, enclosed, delta)
+	target.z *= 1 - shadow * 0.9
+	Sfx.move_room(target, maxf(enclosed, shadow), delta)
 
 # The mist already knows the nearest moving bodies. Only a physical crossing
 # parts the cloth audibly. Sight lines through the same opening stay silent.
@@ -509,6 +514,10 @@ func swarm(h: Node3D, channel: Variant) -> AudioStreamPlayer3D:
 	return channel
 
 # Wind, the city, and the sound of being hunted.
+func still_city() -> void:
+	hush(city_power)
+	city_power = null
+
 func still_tower() -> void:
 	hush(tension)
 	tension = null
@@ -537,6 +546,67 @@ func tower(delta: float) -> void:
 	mix.set_sync_stream_volume(0, linear_to_db(maxf(0.0001, 0.54 * smoothstep(0, 0.48, danger))))
 	mix.set_sync_stream_volume(1, linear_to_db(maxf(0.0001, 0.62 * smoothstep(0.19, 0.83, danger))))
 	mix.set_sync_stream_volume(2, linear_to_db(maxf(0.0001, 0.77 * smoothstep(0.56, 1, danger))))
+
+# Stains already samples the spray. No need to read the positions of
+# hundreds of thousands of clots back from the graphics chip.
+func clots(at: Vector3, up: float, power: float) -> void:
+	var now := Time.get_ticks_msec()
+	if power < 0.12 or now - arena.heard.get("clot_patter", -1000) < 295:
+		return
+	var weight := smoothstep(0.12, 2.6, power)
+	play("clot_patter", at, randf_range(0.82, 1.14), lerpf(-7, 2, weight))
+	if (up < 0.55 or power >= 1.3) and now - arena.heard.get("clot_drips", -2000) > 1210:
+		play("clot_drips", at, randf_range(0.76, 1.24), lerpf(-3, 2, weight))
+
+# Pick the nearest live nail, never a detached strip or an empty peg.
+# Follow the gust front in Flutter, including the pull under a rotor.
+func gust(delta: float) -> void:
+	gust_due -= delta
+	if gust_due > 0:
+		return
+	var wind := arena.flutter
+	var force := wind.strong + wind.pull.length() * 0.45
+	gust_due = randf_range(0.58, 1.5) / clampf(force, 0.4, 1.7)
+	if force < 0.15 or arena.lights_out or arena.over or arena.gloom > 0.4 or arena.rush.hush > 0.3 or arena.danger.quiet > 0:
+		return
+	var nearest_nail := 9.0 * 9.0
+	var at := Vector3.ZERO
+	var cue := ""
+	for patch: MultiMeshInstance3D in arena.clings.hung():
+		var on: Dictionary = patch.get_meta("on")
+		for cell: Vector2i in on:
+			var bits: Array = on[cell]
+			if not bits:
+				continue
+			var part: Array = bits[0] if bits[0][3].g > 0 else bits[-1]
+			if part[3].g == 0:
+				continue
+			var nail: Vector3 = patch.to_global(part[1].origin)
+			var d := nail.distance_squared_to(arena.player.position + Vector3.UP)
+			if d < nearest_nail:
+				nearest_nail = d
+				at = nail
+				var material: float = part[2].a
+				cue = "loose_links" if is_equal_approx(material, Arena.Flutter.IRON) else "wind_tape" if is_equal_approx(material, Arena.Flutter.PLASTIC) else "wind_rag"
+	if cue:
+		var way := Arena.Flutter.WAY
+		var pos := Vector2(at.x, at.z)
+		var u := (pos.dot(way) - wind.run) / 34.0 + 0.13 * sin(pos.dot(Vector2(-way.y, way.x)) * 0.14)
+		var past := 1.0 - fposmod(u, 1.0)
+		var hard := force * (0.45 + 2.3 * smoothstep(0, 0.05, past) * exp(-past * 3.6))
+		play(cue, at, randf_range(0.8, 1.16), clampf(linear_to_db(hard), -14, 4))
+
+func in_shadow(delta: float) -> void:
+	var boss := arena.boss
+	var dark := 0.0
+	if arena.sight.night > 0 and is_instance_valid(boss) and not arena.over:
+		var far := arena.player.camera.global_position.distance_to(boss.global_position + Vector3.UP * 1.6)
+		dark = smoothstep(-0.3, 1.15, arena.sight.night - far)
+	shadow = move_toward(shadow, dark, delta * 4)
+	lungs = maxf(lungs - delta, 0)
+	if dark > 0.5 and lungs <= 0:
+		lungs = randf_range(2.1, 2.9)
+		play("night_lungs", boss.global_position + Vector3.UP * 2, randf_range(0.76, 1.05))
 
 # Only the larger drops that the floor actually receives. Skip distant
 # splashes and keep the patter sparse even under the heaviest rain.
@@ -584,6 +654,7 @@ func listen(delta: float) -> void:
 	var site := Mason.site_of(arena.level)
 	arena.gloom = move_toward(arena.gloom, float(site != null and site.how.has("dark")), delta * 1.6)
 	arena.dry = move_toward(arena.dry, float(inside or arena.is_under_next(arena.player.position) or arena.rig != null and arena.rig.covers(arena.player.position)), delta * 1.6)
+	in_shadow(delta)
 	listen_room(delta, bridge)
 	var before := arena.danger.beat
 	arena.danger.listen(arena, delta, hurt)
@@ -616,6 +687,14 @@ func listen(delta: float) -> void:
 	if arena.lights_out:
 		ambience.volume_db = -80
 		rain.volume_db = -80
+	ambience.volume_db -= 24 * shadow
+	if not is_instance_valid(city_power) and arena.wave > 0 and not (arena.need_mouse and not arena.playing):
+		city_power = play_on("window_hum", null, 1.0, -50)
+	if is_instance_valid(city_power):
+		var dim := smoothstep(0, 1, arena.city.stares)
+		var level := minf(ambience.volume_db + 2, Sfx.LEVELS.window_hum) - 39 * dim
+		city_power.volume_db = move_toward(city_power.volume_db, level, delta * 85)
+	gust(delta)
 	far_time -= delta
 	if far_time <= 0:
 		far_time = randf_range(8.5, 19)
