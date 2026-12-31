@@ -9,7 +9,7 @@ const KINDS := { # how: which part of the shader. wide: metres, across: blocks f
 	fire = {how = 1.0, wide = 0.3, across = 5.0, lasts = 0.16, paint = "ff8a28", hot = 1.5},
 	smoke = {how = 2.0, wide = 0.5, across = 7.0, lasts = 0.6, paint = "8c857c", hot = 0.0},
 }
-const SCYTHE := Vector3(-0.6, 0, -0.86) # the tip of the scythe's blade, on the model
+const SCYTHE := Vector3(-0.48, 0, -0.99) # the middle of the back of the scythe's blade, on the model. From the point, which is nearer to the eyes, the ribbon hid the whole blade in a slash
 const SWINGS := 5.5 # metres a second, seen by the holder of the blade: slower is no swing
 const FRIENDS := 9.0 # and this for a friend, because no message says whether the friend swings the blade or only takes the blade out
 const JUMPS := 14.0 # metres in one frame: whatever the ribbon goes after has been put somewhere else

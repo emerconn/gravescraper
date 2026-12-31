@@ -869,6 +869,18 @@ func guns() -> void:
 	check(plain.is_empty() and fires.size() == shoots.size() * 3, "every gun has a muzzle fire of a different shape at every level (%d) %s" % [fires.size(), plain])
 	await frames(30)
 	check(not p.fire.visible, "and the fire is gone in a moment")
+	# The blade of the scythe is one curve down to a point (issue 98): each block of the light on the edge begins where the block before ends, and is turned further
+	var edge: Array = a.Guns.Armory.MODELS.scythe.parts.filter(func(part: Array) -> bool: return part[0] == "g" and part[1].x > part[1].z)
+	var bend := []
+	var slits := []
+	var tip := Vector3.ZERO
+	for part: Array in edge:
+		var half: Vector3 = Basis.from_euler(part[4]).x * part[1].x / 2
+		if bend:
+			slits.append((part[2] + half).distance_to(tip) if part[4].y > bend[-1] else 9.0)
+		bend.append(part[4].y)
+		tip = part[2] - half
+	check(edge.size() >= 14 and bend[-1] - bend[0] > 1.2 and slits.max() < 0.005, "the edge of the scythe is one bent line (%d blocks, %.1f radians, slits of %.4f)" % [edge.size(), bend[-1] - bend[0], slits.max()])
 	# A blade leaves a ribbon in the air (trail.gd)
 	p.guns.assign([a.Guns.make("scythe")])
 	p.loadout.equip(0)
