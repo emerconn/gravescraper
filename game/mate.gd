@@ -336,10 +336,11 @@ func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArr
 func on_mount() -> Vector3:
 	return arena.player.grabs.Ride.seat(mount) - Vector3.UP * (arena.player.EYES - 0.25)
 
-# Once the enemies have moved in this frame, too: a friend put onto the brute before was a frame late, on a slow computer 1.6 m behind the brute.
+# Once the enemies have moved in this frame, too: a friend put onto the brute before was a frame late, on a slow computer 1.6 m behind the brute. And the head goes to the seat, not
+# the feet, because the friend's computer sends place and body a moment apart.
 func goes_along() -> void:
 	if is_instance_valid(mount) and mount.ridden >= 0 and mount.parts.is_empty() and visible:
-		global_position = on_mount()
+		global_position += arena.player.grabs.Ride.seat(mount) + Vector3.UP * 0.25 - parts[-1].global_position
 
 # Every frame: the friend's clock goes on, a little faster or slower if the clock is off.
 func run(delta: float) -> void:
