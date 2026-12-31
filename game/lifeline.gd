@@ -71,7 +71,7 @@ func step(delta: float) -> bool:
 			me.last.kicked = 9.0
 			me.last.kicks()
 		me.hook.gone()
-		arena.ropes.sound("rope_slam", null, 0.7, 4)
+		arena.ropes.sound("hemp_holds", null, 0.7, 4)
 		arena.ropes.crumbs(top, 24)
 		me.rattle(1.3)
 	me.safe = maxf(me.safe, 0.5)
@@ -93,7 +93,7 @@ func step(delta: float) -> bool:
 			e.eyes = e.eyes.lerp(under + Vector3.DOWN * low + sway, 1 - exp(-delta * 5))
 			e.roll = sin(t * 1.7) * 0.06 * arena.hud.movement.value
 			if t > HOLDS * 0.6 and randf() < delta * 3: # one strand after another
-				arena.ropes.sound("snag", null, 1.3, -4)
+				arena.ropes.sound("hemp_parts", null, randf_range(0.87, 1.34), 6 * (t / HOLDS - 0.6))
 				me.rattle(0.4)
 			if e.wants_up > 0 or by_friend:
 				e.wants_up = 0.0
@@ -107,7 +107,7 @@ func step(delta: float) -> bool:
 		"climbs":
 			var pull := sin(PI * fposmod(t / HAND, 1.0))
 			if floori(t / HAND) != floori((t - delta) / HAND):
-				arena.ropes.sound("hauling", null, 0.8)
+				arena.ropes.sound("rope_palm", null, 0.8)
 				me.arms.speed += Vector3(randf_range(-0.4, 0.4), -0.9, 0.6)
 			low -= CLIMBS * delta * pull * PI / 2 * (4.0 if by_friend else 1.0)
 			e.eyes = e.eyes.lerp(under + Vector3.DOWN * low + sway * 0.5, 1 - exp(-delta * 12))

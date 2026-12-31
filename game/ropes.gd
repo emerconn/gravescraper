@@ -210,7 +210,7 @@ func shoots(s: Dictionary) -> void:
 		rope.lay(from, muzzle(rope))
 	rope.long = Rope.HOOK.far
 	rope.calm = 0
-	sound("payout", null, 1.0 if not second else 1.15)
+	sound("line_out", null, 1.0 if not second else 1.15)
 	told(rope)
 
 func add(s: Dictionary, level := 0) -> Rope:
@@ -236,7 +236,7 @@ func waits(delta: float) -> bool:
 		ticks -= delta
 		if ticks <= 0:
 			ticks = 0.13
-			sound("hauling", null, randf_range(0.9, 1.05))
+			sound("knot_turn", null, randf_range(0.9, 1.05))
 			arena.player.wrist.speed += Vector3(randfn(0, 0.4), randfn(0, 0.4), randfn(0, 0.6))
 	if Input.is_action_just_pressed("reload"):
 		drops()
@@ -256,7 +256,7 @@ func drops() -> void:
 		held = null
 		rope.lets_go(1)
 		rope.ends_soon(2.5)
-		sound("payout", null, 0.7, -4)
+		sound("rope_palm", null, 0.7, -4)
 
 # The harpoon is gone from the muzzle while the player has no rope left, or holds one. The drum turns while rope runs out, and the gallows wheel when the wheel pulls.
 func moves_gun(model: Node3D, t: float, delta: float) -> void:
@@ -315,7 +315,7 @@ func saves_friend(rope: Rope, i: int, from: Vector3, to: Vector3) -> bool:
 		if rope == held:
 			held = null
 		arena.coop.net.tell("noose", ["save", [id]])
-		sound("snag", hand, 0.8, 4)
+		sound("hemp_bites", hand, 0.8, 4)
 		arena.hud.hit_marker(false)
 		told(rope)
 		return true
@@ -375,7 +375,7 @@ func sticks(rope: Rope, i: int, found: Dictionary, dir: Vector3) -> void:
 	var cell: Vector2i = arena.cell_of(found.end - found.normal * 0.15)
 	if arena.map.get(cell) == "c" and found.end.y < Arena.floor_y(arena.wave) + Arena.CRATE_H + 0.3 and found.end.y > Arena.floor_y(arena.wave):
 		e.crate = cell
-	sound("shaft", found.end, 0.7, 3)
+	sound("barb_in", found.end, 0.7, 3)
 	crumbs(found.end, 10)
 	arena.worm.shot(found.what, found.end, rope.stats.damage, dir)
 	arena.wears_down(found.what, found.end, rope.stats.damage)
@@ -391,7 +391,7 @@ func on_thing(rope: Rope, i: int, what: RigidBody3D, where: Vector3, dir: Vector
 		what.set_meta("weighs", Rope.HEAVY.warhead)
 	elif not what.has_meta("weighs"):
 		what.set_meta("weighs", clampf(what.mass / 60, 0.1, 2.5))
-	sound("shaft", where, 0.9, 1)
+	sound("barb_in", where, 0.9, 1)
 	settles(rope)
 
 # One more end is stuck. With both stuck the knot begins to wind.
@@ -420,7 +420,7 @@ func ties(rope: Rope) -> void:
 				rope.least = maxf(rope.least, e.spot.y - Arena.floor_y(rope.floor_no) - 1.5)
 	if not any: # a tripwire
 		rope.long = rope.measure(rope.spot(0), rope.spot(1)) * 0.995
-		sound("cable_snap", rope.along(0.5), 1.2)
+		sound("hemp_bites", rope.along(0.5), 1.2)
 		return
 	for i in 2: # whatever the rope pulls belongs to this machine
 		var who: Variant = rope.enemy(i)
@@ -429,7 +429,7 @@ func ties(rope: Rope) -> void:
 	rope.winds = true
 	rope.wound = 0.0
 	rope.reel = 5.0
-	sound("cable_snap", rope.along(0.5), 1.05)
+	sound("hemp_bites", rope.along(0.5), 1.05)
 	arena.player.arms.speed += Vector3(0, -0.4, 1.0)
 
 # --- Every step ---
@@ -483,7 +483,7 @@ func _process(_delta: float) -> void:
 # An enemy at the edge, with the rope pulling, goes up the parapet and over, and nothing solid is in the way meanwhile.
 func heaves(who: Node3D, edge: Vector3, out: Vector3) -> void:
 	heaved[who] = [edge, out, 0.0]
-	sound("rake_deck", edge, 0.9, 2)
+	sound("hemp_holds", edge, 0.9, 2)
 	crumbs(edge, 18)
 
 func heave_on(delta: float) -> void:
@@ -607,8 +607,8 @@ func yanks() -> bool:
 		rope.reel = 14.0
 	if any:
 		yanked = YANKS
-		sound("hauling", null, 0.7, 4)
-		sound("rope_slam", null, 0.7)
+		sound("rope_palm", null, 0.7, 4)
+		sound("hemp_holds", null, 0.7)
 	return any
 
 # --- Drawing ---

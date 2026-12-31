@@ -6,14 +6,16 @@ extends RefCounted
 const Sfx := preload("res://game/sfx.gd")
 const BASES := ["World", "Rooftop", "Behind", "Across", "Contact", "Reload"]
 const GROUPS := {
-	guns = ["pistol_arc", "pistol_palm", "pistol_turn", "first_slide",
+	guns = ["gun_hangman", "line_out", "barb_in", "hemp_bites", "hemp_holds", "hemp_parts", "hemp_torn", "knot_turn", "rope_palm", "knot_closes", "two_bodies", "fuse_spits", "charred_fibre",
+		"pistol_arc", "pistol_palm", "pistol_turn", "first_slide",
 		"boom", "blast", "rocket", "detonate", "missile", "launch", "barrage", "cannon", "burst_fire", "airburst", "shrapnel", "gatling", "barrel_catch", "barrel_drive", "barrel_brake", "judgement", "inferno", "repulse", "shell", "brass", "casing", "nock", "draw", "snag", "click", "spin", "rack", "clack",
 		"chain_snap", "kicking", "pull_free", "purge", "split_wood", "case_bursts", "belt_crack", "belt_pass", "belt_strike", "belt_scorch", "brass_pile", "round_pops", "snatch", "wire_cut", "flare_light", "fuse_pull", "ignition", "circuit", "spool", "deploy", "ripcord", "ice_fall", "skid", "glaze", "smoked", "brass_links", "blade_hit", "catch_chain", "monument_hit",
 		"fling_stone", "grind_bone", "shred", "saw_up", "wrench", "hauling", "fizzing", "wick", "impale", "pottery", "clay_launch", "urn_full", "ashes", "mains", "jar_full", "jar_step", "full_load", "install", "shaft_stick", "shaft_thrust", "cord_hand", "gun_up", "rail_tap", "thread_turn", "part_loose", "peg_free",
 		"brass_feeds", "short_belt", "belt_haul", "tailspin", "lock_on", "battery", "shorted", "dive_air", "siren", "prop", "concussion", "exhaust", "blade_turn", "granite", "cable_snap", "dragon_breath", "crackle", "discharge", "damned", "quench", "die_stamp", "vise", "forge_open", "pit_burst", "snap_shut", "swallow_pit",
 		"pulled_under", "uncork", "let_out", "plant_pit", "extinct", "pillar_down", "sentence", "vortex", "gun_hook", "rake_deck", "drone_brass", "belt_brass", "cannon_brass", "swallowed_load", "links_taut", "cut_through", "mill_steel", "peg_back", "gun_down", "pin", "ricochet", "mag_drop", "casing_hiss", "reload_minigun", "rotor", "quad",
 		"winch", "gear_slam", "gun_lands", "stock_smack", "links_crash", "mag_bounce", "brass_skip", "shell_skip"],
-	enemies = ["night_lungs",
+	enemies = ["noose_gasp",
+		"night_lungs",
 		"hole_knuckles", "hole_pull", "hole_rake", "hole_spill",
 		"wall_swarm", "wall_claws", "wall_howls", "swarm_comes", "swarm_hit", "swarm_break",
 		"waker_bark", "waker_howl", "rope_latch", "rope_scrape",

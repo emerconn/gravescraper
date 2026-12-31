@@ -74,7 +74,7 @@ const ALL := {
 		again = {what = "a chain that cuts, lean to tilt the chain", volley = 3, mag = 3, reserve = 96},
 	},
 	hangman = { # one shot is a rope with two ends (ropes.gd). slams: what the two ends do to each other. haul: how hard the knot pulls
-		weight = 6.5, name = "HANGMAN'S ROPE", what = "ties two enemies together, or one to a wall", floor = 4, price = 1600, mode = "rope", report = "crossbow", damage = 45, slams = 95, haul = 1.0, delay = 0.28, mag = 2, reserve = 20, reload = 2.6, glow = "e8b04a",
+		weight = 6.5, name = "HANGMAN'S ROPE", what = "ties two enemies together, or one to a wall", floor = 4, price = 1600, mode = "rope", report = "hangman", damage = 45, slams = 95, haul = 1.0, delay = 0.28, mag = 2, reserve = 20, reload = 2.6, glow = "e8b04a",
 		muzzle = -0.5,
 		pap = {name = "THE LONG DROP", what = "pulls harder, breaks more bones", damage = 90, slams = 220, haul = 1.35, mag = 4, reserve = 36},
 		again = {what = "barbed rope that cuts the crowd", slams = 520, haul = 1.6, barbs = true},

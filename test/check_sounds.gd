@@ -1839,6 +1839,38 @@ func encounter(a, which: String) -> bool:
 			await frames(185)
 			assert(passes > 60 and "roof_rise" in a.heard and "roof_burst" in a.heard and "roof_settle" in a.heard)
 			assert(not get_first_node_in_group("playing_shaft_roar"))
+		"harpoons", "noose":
+			stand_at(a, p, Vector3(18, 0, 20))
+			p.guns.assign([a.Guns.make("hangman", 0, "fuse" if which == "harpoons" else "")])
+			p.loadout.equip(0)
+			await frames(33)
+			if which == "harpoons":
+				var pair := [dummy(a, p.position + Vector3(-2.5, 0, -8)), dummy(a, p.position + Vector3(2.5, 0, -8))]
+				await frames(3)
+				for e in pair:
+					aim(p, e.pieces[0].mesh.global_position)
+					await frames(24)
+					aim(p, e.pieces[0].mesh.global_position)
+					Input.action_press("shoot")
+					await frames(3)
+					Input.action_release("shoot")
+					await frames(22)
+				await frames(237)
+				for cue in ["gun_hangman", "line_out", "hemp_bites", "knot_turn", "two_bodies", "fuse_spits", "charred_fibre"]:
+					assert(cue in a.heard, cue + str(a.heard.keys()))
+			else:
+				var e = dummy(a, p.position + Vector3(0, 0, -7))
+				e.health = 300
+				e.max_health = 300
+				await frames(3)
+				var post := {collider = a.level, position = p.position + Vector3(0, 3.8, -7.5), normal = Vector3.BACK}
+				a.box(a.level, post.position - Vector3(0, 0, 0.12), Vector3(0.2, 0.3, 0.2), a.stone)
+				var rope = a.ropes.strings([e, 1], post, 0.0)
+				await frames(255)
+				assert("knot_closes" in a.heard and "noose_gasp" in a.heard, str(a.heard.keys(), rope.hung, rope.going))
+				rope.snaps()
+				await frames(100)
+				assert("hemp_torn" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

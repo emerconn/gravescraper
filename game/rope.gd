@@ -164,7 +164,7 @@ func snaps(how := "torn") -> void:
 	if going:
 		return
 	var middle := at[POINTS / 2]
-	ropes.sound("cable_snap" if how != "burnt" else "charred_wood", middle, 0.8)
+	ropes.sound("hemp_torn" if how != "burnt" else "charred_fibre", middle, 0.8)
 	var chips = arena.burst(middle, Color("b8935a"), 26, 0.035)
 	chips.fastest = 4
 	chips.life = 0.7
@@ -249,6 +249,8 @@ func pulls(a: Vector3, b: Vector3, delta: float) -> void:
 	if winds:
 		wound += delta
 		reel = minf(reel + WINDS.gains * delta * stats.haul, WINDS.fastest * stats.haul)
+		if floori(long / 1.6) > floori(maxf(minf(long, far) - reel * delta, least) / 1.6):
+			ropes.sound("knot_turn", (a + b) / 2, 0.7 + reel * 0.025)
 		long = maxf(minf(long, far) - reel * delta, least)
 	var over := far - long
 	if over <= 0:
@@ -269,6 +271,8 @@ func pulls(a: Vector3, b: Vector3, delta: float) -> void:
 	var speed := minf(over * 13, WINDS.fastest * stats.haul + 6) if winds else minf(over * 12, 17) if tied < 0 or bend != Vector3.INF or hung else minf(over * 6, 7) # a leash holds, and doesn't throw the enemy back
 	fast = maxf(fast * 0.96, speed)
 	if bend != Vector3.INF and speed > 2.0 and Engine.get_physics_frames() % 7 == 0: # the rope saws over the stone
+		if Engine.get_physics_frames() % 28 == 0:
+			ropes.sound("hemp_holds", bend, 0.74 + speed * 0.025)
 		ropes.crumbs(bend, 5)
 	var parted := false
 	for i in 2:
@@ -339,12 +343,12 @@ func stands(i: int, dir: Vector3, speed: float, other: float, delta: float) -> v
 			who.limp()
 			who.resting = 0 # or the enemy would stand up again in the same step
 			who.thrown = who.health > 0
-			ropes.sound("wrench", who.position)
+			ropes.sound("hemp_holds", who.position)
 		return
 	who.move_and_collide(flat * minf(speed * delta, 0.12)) # no further than the leash
 	if other == INF and who.health > 0 and who.velocity.dot(flat) < -0.4 and ropes.first(who, randf_range(1.1, 2.2)): # runs into the rope, and is yanked back
 		who.stagger(flat, 7)
-		ropes.sound("snag", ends[i].spot, 0.9, -3)
+		ropes.sound("hemp_bites", ends[i].spot, 0.9, -3)
 		if ends[i].piece == 1:
 			chokes(who, 0.5)
 
@@ -411,7 +415,7 @@ func drags(i: int, dir: Vector3, to: Vector3, speed: float, other: float) -> boo
 func jerks(i: int, speed: float) -> bool:
 	var e := ends[i]
 	var who: Node3D = e.who
-	ropes.sound("rope_slam", e.spot, 0.8, 3)
+	ropes.sound("hemp_bites", e.spot, 0.8, 3)
 	arena.spray(e.spot, Vector3.UP, 2.0)
 	who.shove(who.parts[0].linear_velocity * 0.25)
 	if e.piece < 1 or e.piece == who.HIPS or e.piece >= who.own or randf() > (speed - JERK) / 6 + (0.45 if e.piece == 1 else 0.15):
@@ -425,6 +429,9 @@ func jerks(i: int, speed: float) -> bool:
 
 func chokes(who: Node3D, secs: float) -> void:
 	if who.health > 0:
+		if Time.get_ticks_msec() >= who.get_meta("gasp_after", 0):
+			who.set_meta("gasp_after", Time.get_ticks_msec() + randi_range(670, 1530))
+			ropes.sound("noose_gasp", ends[0 if ends[0].who == who else 1].spot, randf_range(0.71, 1.11), randf_range(-4, 1))
 		who.hurt(maxi(int(who.max_health * CHOKES * secs * stats.get("noose", 1.0)), 1), false)
 
 # Whether one end sits higher up than an enemy stands, so whatever is on the other end hangs in the air.
@@ -450,10 +457,10 @@ func meets(a: Vector3, b: Vector3) -> void:
 			e.who.linear_velocity *= 0.3
 			if "speed_was" in e.who: # the rope stops the crate, and no wall
 				e.who.speed_was = e.who.linear_velocity
+	ropes.sound("knot_closes", (a + b) / 2, 1.0 if hung else 0.85, 2 if hung else -1)
 	if not hard:
 		return
 	var much := clampf(fast / 22, 0.35, 1.3)
-	ropes.sound("rope_slam", a, 0.85, 3)
 	for i in 2:
 		var who: Variant = enemy(i)
 		if who == null:
@@ -464,7 +471,7 @@ func meets(a: Vector3, b: Vector3) -> void:
 			Ragdoll.slam_into(who, way)
 		arena.later.append([who.get_instance_id(), "smash", [int(stats.slams * much)]])
 	if fixed < 0:
-		arena.play_for_all("body_wall", (a + b) / 2, 1.05)
+		arena.play_for_all("two_bodies", (a + b) / 2, 1.14 - much * 0.18, linear_to_db(much))
 		arena.player.rattle(0.35 * clampf(1.4 - a.distance_to(arena.player.position) / 14, 0, 1))
 	if stats.has("fuse"):
 		burns = 0.0
@@ -533,7 +540,7 @@ func catches(who: Node3D, where: Vector3, goes: Vector3, sweeps: Vector3) -> voi
 			who.stagger(-goes, 12)
 			snaps()
 		return
-	ropes.sound("snag", where, 0.85, 3)
+	ropes.sound("hemp_bites", where, 0.85, 3)
 	if stats.has("barbs"): # wire in the rope: the rope cuts the enemies who walk into the rope
 		arena.spray(where, (goes + Vector3.UP).normalized(), 2.0)
 		arena.later.append([who.get_instance_id(), "halve", [where - who.position, Vector3.UP, (goes if goes else sweeps).normalized(), stats.slams, 8.0]])
@@ -547,6 +554,8 @@ func catches(who: Node3D, where: Vector3, goes: Vector3, sweeps: Vector3) -> voi
 func burns_on(delta: float) -> void:
 	burns += delta / 1.5
 	var here := along(clampf(burns, 0, 1))
+	if floori(burns * 12) != floori((burns - delta / 1.5) * 12):
+		ropes.sound("fuse_spits", here, 0.8 + burns * 0.45)
 	arena.city.kaboom.flame(here, 0.12, 2)
 	if Engine.get_physics_frames() % 3 == 0:
 		var all = arena.burst(here, Color("ffd890"), 5, 0.03)

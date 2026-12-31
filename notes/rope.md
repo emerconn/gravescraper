@@ -91,4 +91,4 @@ The gun's numbers are the line `hangman` in `guns.gd` ([guns](guns.md)), and the
 
 ## Sound
 
-- **All cues are borrowed:** `payout`, `cable_snap`, `rope_slam`, `hauling`, `wrench` and `shaft` for the rope, `gun_crossbow` for the shot (`report` in `guns.gd`), `rake_deck` when an enemy goes over the stone.
+- `--fight=harpoons,noose` checks the powder charge, line whistle, winding knot, noose and fuse. Send each short pull through `ropes.sound` so friends hear the same rope. The fuse follows `along` to the second end. A hanging player hears individual strands break before the snap.
