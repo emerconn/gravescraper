@@ -336,6 +336,7 @@ func lanterns(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: in
 			light.basis = Basis.looking_at(arena.cell_center(cell.x, cell.y) + Vector3.UP * 1.45 - light.position)
 			root.add_child(light)
 			Clings.note(root, Vector3i(there.x, Clings.UNDER, there.y), light.position, light)
+			inside.veils[cell].lit = side
 			break
 
 # The same as batch, for a floor under construction (mason.gd).

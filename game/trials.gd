@@ -6,6 +6,10 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[86, "TODAY", "Shadows on the cloth", "god;ammo;give rifle;floor 2;calm;wait 1;go cloth;spawn walker 6", 0, "In some doorways hangs cloth, with a lantern behind. Wait: enemies who come from there are black shadows on the cloth, and part the strips. Shoot through. Frightening? Too bright?"],
+	[86, "TODAY", "The Gravekeeper in the dark", "god;ammo;give rifle 2;floor 5", 0, "Shoot the bell off. From then on the light goes out around the boss, and later around half of the roof. Dark enough, or too dark to see the blows coming?"],
+	[86, "TODAY", "Doors that hang crooked", "god;ammo;give rifle;floor 2;calm;go door", 0, "Shoot at a door: first a hinge tears, then the door bursts. At some doors a torn piece stays on one hinge, swings and groans. Walk past close by. Real enough?"],
+	[86, "TODAY", "An explosion in the rain", "god;floor 1;calm;go 9 14 0;sky storm;give kamikaze;spawn walker 9", 0, "Send the drone down with 3 and look at the rain around the blast: all drops fly outwards, and for a moment no rain falls there. Strong enough to be seen?"],
 	[0, "TODAY", "The start after the click", "", 0, "Click CLIMB OUT and leave the mouse alone. The view stays still, the writing goes out, the letters fall, and only then the helicopter comes. Now look around. Too long, or right?"],
 	[0, "TODAY", "The helicopter flies for real", "arrive", 93745, "Touch nothing. The view stays still, the letters fall, the helicopter circles the tower and leans into every turn, and the player turns to the soldier the short way. Does the light look real?"],
 	[0, "TODAY", "Church windows", "god;ammo;give rifle;floor 2;calm;go church", 0, "One picture for both sides, and soft colours on the floor. Shoot the glass, look through, then jump through with SPACE. Beautiful enough? Do the colours stay when you walk away?"],
