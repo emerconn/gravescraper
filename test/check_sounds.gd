@@ -2396,6 +2396,35 @@ func encounter(a, which: String) -> bool:
 			b.tears_thread()
 			await frames(87)
 			assert("regrow" in a.heard and "floor_cannon" in a.heard)
+		"ledger":
+			a.go_to_floor(6)
+			a.timer = INF
+			a.to_spawn = 0
+			await frames(5)
+			a.cash = 2000
+			p.god = true
+			var debt = a.collector
+			debt.calls()
+			var spot: Array = debt.place()
+			p.position = spot[0] + spot[1] * 4.5 + Vector3.UP * 0.05
+			var knocks := 0
+			var knock := -1
+			for i in 60 * 21:
+				await physics_frame
+				if a.heard.get("lower_knock", -1) != knock:
+					knock = a.heard.lower_knock
+					knocks += 1
+			assert(knocks == 3 and "book_heel" in a.heard)
+			var c = debt.figure
+			c.hurt(20)
+			c.reaches_for(p.position)
+			await frames(88)
+			if not "entered_debt" in a.heard:
+				debt.takes(c.position)
+			await frames(94)
+			c.turns_to("falls")
+			await frames(167)
+			assert("coat_falls" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

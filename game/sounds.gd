@@ -200,9 +200,12 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 		say_too(sound, at, pitch, louder, voice)
 	var out: Node = AudioStreamPlayer.new() if at == null else Mouth.new() if voice else Flyby.new() if flying or (source and sound in Flyby.MOTORS) else AudioStreamPlayer3D.new()
 	out.stream = stream if stream else Sfx.pick(sound)
-	if at != null and is_instance_valid(arena.player) and arena.player.tiny.is_small():
-		pitch *= lerpf(1.0, 0.74, arena.player.tiny.share())
-	out.pitch_scale = pitch * randf_range(0.95, 1.05)
+	if sound in ["book_heel", "lower_knock", "lamp_tick"]:
+		out.pitch_scale = 1.0 # count the Collector by the same heel every time
+	else:
+		if at != null and is_instance_valid(arena.player) and arena.player.tiny.is_small():
+			pitch *= lerpf(1.0, 0.74, arena.player.tiny.share())
+		out.pitch_scale = pitch * randf_range(0.95, 1.05)
 	out.volume_db = Sfx.LEVELS.get(sound, 0.0) + louder
 	if not urgent and now - arena.heard.get("gun_pillow", -1000) < 100:
 		out.volume_db -= Sfx.UNDER_PILLOW.get(sound, 0)

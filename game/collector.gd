@@ -159,8 +159,7 @@ func knocks() -> void:
 	if knocked < 3 and t > 0.4 + knocked * 2.4:
 		knocked += 1
 		var spot: Array = place()
-		arena.play("stone_knock", spot[0] + Vector3.DOWN, 0.5 - knocked * 0.03, 4)
-		arena.play("below", spot[0] + Vector3.DOWN, 0.7, -4)
+		arena.play("lower_knock", spot[0] + Vector3.DOWN)
 		arena.player.rattle(0.12 + knocked * 0.05)
 		arena.only_here(Wreck.dust.bind(arena, spot[0] + Vector3.UP * 0.05, 0.25))
 	if t > KNOCKS and leads():
@@ -226,7 +225,7 @@ func opens(at: Vector3, way: Vector3) -> void:
 		if c not in hole.cells and not arena.grid.is_point_solid(c):
 			hole.cells.append(c)
 			arena.grid.set_point_solid(c)
-	arena.play("tomb_weight", at, 0.8)
+	arena.play("old_stair", at)
 	arena.only_here(func() -> void:
 		Wreck.dust(arena, at + Vector3.UP * 0.1, 1.3)
 		Wreck.cracks(arena, at + Vector3.UP * 0.02, 2.4, 9))
@@ -309,7 +308,7 @@ func closes() -> void:
 	for stone: Node3D in was.stones:
 		falls.tween_property(stone, "rotation:z", 0.0, 0.55)
 	falls.chain().tween_callback(func() -> void:
-		arena.play("hatch_shut", was.at, 0.6, 3)
+		arena.play("shut_stair", was.at)
 		arena.player.rattle(clampf(0.7 - arena.player.position.distance_to(was.at) * 0.04, 0.05, 0.6))
 		arena.only_here(Wreck.dust.bind(arena, was.at + Vector3.UP * 0.1, 0.8)))
 	falls.chain().tween_property(was.root, "position:y", was.root.position.y - 0.05, 0.7).set_delay(0.3)
@@ -324,6 +323,8 @@ func is_here(delta: float) -> void:
 	var far: float = figure.position.distance_to(arena.player.position)
 	if not arena.over:
 		arena.faint = maxf(arena.faint, 0.5 * (1 - smoothstep(2.0, 10.0, far))) # near the Collector all sounds go quiet, and the colours go
+	if far < 10 and not arena.over and int(t * 2) != int((t - delta) * 2):
+		arena.play("lamp_tick", figure.position + Vector3.UP * 1.6)
 	next_word -= delta
 	if arena.coop and leads() and next_word <= 0 and figure.mode in ["walks", "reaches", "lifted", "flies"]:
 		next_word = 0.2
@@ -389,7 +390,6 @@ func takes(from: Vector3) -> void:
 			arena.cash -= half
 			took.append(["money", half])
 			said = "HALF OF THE MONEY IS GONE: $%d" % half
-			arena.play("coins", null, 0.7)
 		"upgrade":
 			var id: String = me.perks.pick_random()
 			me.perks.erase(id)
@@ -412,7 +412,7 @@ func takes(from: Vector3) -> void:
 	arena.faint = 0.85
 	me.rattle(0.7)
 	me.body.speed += Vector3(0, -0.8, 1.2)
-	arena.play("draw_breath", null, 0.7)
+	arena.play("entered_debt")
 	arena.hud.hurt_flash(0.0)
 	arena.only_here(arena.burst.bind(me.camera.global_position - me.camera.global_basis.z * 0.8 + Vector3.DOWN * 0.2, Color("cfe8f0"), 26, 0.05))
 	arena.hud.announce("%s\nNext the Collector takes %s" % [said, {upgrade = "an upgrade", gun = "the gun in your hand", life = "you"}[wants()]], true)
@@ -444,7 +444,8 @@ func goes_over() -> void:
 	left = QUIET
 	dusty = 1.0
 	var any := gives_back()
-	arena.play("jackpot" if any else "tower_below", null, 0.8)
+	if is_instance_valid(figure):
+		arena.play("coat_falls", figure.position + Vector3.UP, 1.0, 0.0, figure)
 	arena.hud.announce("TWO QUIET MINUTES\n%s" % ("The Collector lets go of everything" if any else "The Collector always comes back"), true)
 	if arena.coop and leads() and is_instance_valid(figure):
 		tells(["falls", figure.position, figure.velocity])
@@ -462,7 +463,7 @@ func shrugs() -> void:
 
 # The same footstep every time, and frost on the stone where the foot stood.
 func footstep(at: Vector3, way: Basis) -> void:
-	arena.play("stone_knock", at, 0.62, -5)
+	arena.play("book_heel", at)
 	if not prints:
 		prints = MultiMeshInstance3D.new()
 		prints.multimesh = arena.many_of(arena.box_mesh(Vector3.ONE), PRINTS, "colors")

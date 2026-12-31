@@ -38,3 +38,5 @@ To try: `collector` in the console, on any floor.
 ## With friends
 
 - **The machine of the player who leads** moves the Collector and says where the Collector is five times a second. Every machine finds out for the player at that machine whether the hand has met the player, and keeps what was taken. A friend's push goes to the leader (`push`, `grab`, `thrown`).
+
+`--fight=ledger` checks the three knocks, the approach and the account. The knocks, heels and lamp use one take at a fixed pitch. The coat follows the body down past the rim.

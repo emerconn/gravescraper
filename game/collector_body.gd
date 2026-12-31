@@ -285,7 +285,7 @@ func opens_doors(way: Vector3) -> void:
 func reaches_for(at: Vector3) -> void:
 	aim_at = at
 	turns_to("reaches")
-	arena.play("grasp", position + Vector3.UP * 1.8, 0.62)
+	arena.play("sleeve_pull", position + Vector3.UP * 1.8)
 
 func reaches(delta: float) -> void:
 	treads(delta)
@@ -315,7 +315,7 @@ func edge_ahead(way: Vector3, far: float) -> Dictionary:
 func leans_out(edge: Dictionary) -> void:
 	rim = edge
 	turns_to("leans")
-	arena.play("rim_creak", edge.rim, 0.7)
+	arena.play("coat_rim", edge.rim)
 
 func leans(delta: float) -> void:
 	bend_to = 1.25 * smoothstep(0, 0.5, t) * (1 - smoothstep(LEANS - 0.7, LEANS, t))
@@ -392,7 +392,7 @@ func over_the_edge(edge: Dictionary) -> void:
 		arena.shell.break_pane(edge.pane, edge.out)
 	collision_mask = 0
 	turns_to("tips")
-	arena.play("rim_stagger", edge.rim, 0.7)
+	arena.play("coat_slips", edge.rim)
 	collector.tells(["tips", edge.rim, edge.out])
 
 # A shot, a blow or a blast: dust out of the cloth, and no wound.
@@ -402,7 +402,7 @@ func hurt(amount: int, _head := false) -> void:
 	arena.only_here(arena.burst.bind(position + Vector3.UP * randf_range(0.9, 1.9) - from * 0.3, Color("4a453e"), clampi(amount / 12, 3, 14), 0.05))
 	if Engine.get_physics_frames() - recent_frame > 6:
 		recent_frame = Engine.get_physics_frames()
-		arena.play("coat_fists", position + Vector3.UP * 1.4, 0.7, -4)
+		arena.play("felt_hit", position + Vector3.UP * 1.4)
 	collector.shrugs()
 	if mode == "leans":
 		shoves(from, 20)
@@ -484,7 +484,7 @@ func flies(delta: float) -> void:
 		collision_mask = Arena.SOLID | Arena.FENCE
 		body.rotation = Vector3.ZERO
 		way_points.clear()
-		arena.play("backfall", position, 0.6)
+		arena.play("book_heel", position, 1.0, 4)
 		arena.dig(position, 0.4)
 		rests_for = 2.0
 		turns_to("walks")
