@@ -2,7 +2,7 @@
 //   node test/check_sounds.mjs              how loud each one is, and how loud a fight gets
 //   node test/check_sounds.mjs step head    also draws all variants of the named sounds: reference/game_<name>.png
 //                                           (time across, pitch up from 50 Hz to 15 kHz, brighter is louder)
-import {spawn} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 import {createInterface} from 'node:readline';
 import {mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
@@ -10,18 +10,41 @@ import {join} from 'node:path';
 import {picture} from './picture.mjs';
 import {checkCalls} from './sound_changes.mjs';
 
-const root = join(import.meta.dirname, '..'), dir = join(root, 'reference/.game');
-rmSync(dir, {recursive: true, force: true});
-mkdirSync(dir, {recursive: true});
-writeFileSync(join(root, 'reference/.gdignore'), '');
+const root = join(import.meta.dirname, '..'), reference = join(root, 'reference');
 const args = process.argv.slice(2), requested = args.filter(s => !s.startsWith('--'));
+const folder = args.findLast(s => s.startsWith('--out='))?.slice(6);
+if (folder !== undefined && !/^[a-z0-9][\w.-]*$/i.test(folder)) throw Error('Use --out with a new folder name under reference/');
+if (process.platform === 'darwin' && spawnSync('pgrep', ['-x', 'Gravescraper']).status !== 1)
+	throw Error('Record only when Gravescraper is closed and the process list is available');
+const out = join(reference, folder ?? ''), dir = join(out, '.game');
+mkdirSync(reference, {recursive: true});
+if (folder) mkdirSync(out); // Refuse a reused name, including a link or another run in progress.
+else rmSync(dir, {recursive: true, force: true});
+mkdirSync(dir);
+writeFileSync(join(reference, '.gdignore'), '');
 const scenes = args.findLast(s => s.startsWith('--fight='))?.slice(8).split(',');
 if (scenes?.some(s => !s)) throw Error('Expected a name for each --fight scene');
+if (args.includes('--both')) {
+	if (!scenes || args.includes('--headphones')) throw Error('Use --both with --fight and without --headphones');
+	scenes.push(...scenes);
+}
 const timeout = 180 * (scenes?.length ?? 1);
 // Only the recordings need a writable mount. Keep Godot errors in order with
 // the scene markers, so a failed assertion names the right encounter.
-const inside = 'cp -r game test project.godot export_presets.cfg /tmp/g && cd /tmp/g && exec timeout "$@" 2>&1';
-const run = spawn('docker', ['run', '--rm', '--init', '-v', `${root}:/game:ro`, '-v', `${root}/reference:/tmp/g/reference`,
+// compare_sounds only changes the private copy of the sound scripts.
+const design = JSON.parse(process.env.SOUND_DESIGN ?? '{}');
+for (const [file, edits] of Object.entries(design)) {
+	if (!folder || !['sfx', 'foley', 'sounds', 'mixer'].includes(file)) throw Error('Expected a sound script and --out');
+	let source = readFileSync(join(root, 'game', file + '.gd'), 'utf8');
+	for (const [before, after] of Object.entries(edits)) {
+		if (!before || source.split(before).length !== 2 || typeof after !== 'string') throw Error(`Expected one match in ${file}.gd for ${before}`);
+		source = source.replace(before, () => after);
+	}
+	writeFileSync(join(dir, file + '.gd'), source);
+}
+const overlay = Object.keys(design).length ? 'cp reference/.game/*.gd game/ && ' : '';
+const inside = 'cp -r game test project.godot export_presets.cfg /tmp/g && cd /tmp/g && ' + overlay + 'exec timeout "$@" 2>&1';
+const run = spawn('docker', ['run', '--rm', '--init', '-v', `${root}:/game:ro`, '-v', `${out}:/tmp/g/reference`,
 	'--entrypoint', 'sh', 'godot-arm', '-c', inside, 'sh', String(timeout), 'godot', '--headless', '--script', 'test/check_sounds.gd', '--', ...args],
 	{stdio: ['ignore', 'pipe', 'inherit']});
 const exit = once(run, 'close');
@@ -41,7 +64,8 @@ for await (const line of createInterface({input: run.stdout})) {
 		// The limiter ceiling is -0.5 dB. A silent or saturated recording can
 		// still pass timing checks, particularly when switching output modes.
 		if (scene?.startsWith('room_') || scene?.startsWith('crowd_') || ['landings', 'roof', 'roof_pillow', 'ammo_roof', 'ammo_cross', 'ammo_half', 'ammo_floor', 'spinup', 'mech', 'behind', 'surrounded', 'vigil', 'black_room'].includes(scene)) {
-			const name = `fight_${scene}${args.includes('--headphones') ? '_phones' : ''}.wav`;
+			const phones = args.includes('--headphones') || (args.includes('--both') && Number(index) >= scenes.length / 2);
+			const name = `fight_${scene}${phones ? '_phones' : ''}.wav`;
 			try {
 				const {x} = read(join('..', name));
 				const peak = x.reduce((p, v) => Math.max(p, Math.abs(v)), 0);
@@ -94,7 +118,7 @@ function loudest({rate, x}) {
 	}
 	return 10 * Math.log10(best + 1e-12);
 }
-const sfx = readFileSync(join(root, 'game/sfx.gd'), 'utf8').match(/const LEVELS := \{([\s\S]*?)\}/)[1];
+const sfx = readFileSync(design.sfx ? join(dir, 'sfx.gd') : join(root, 'game/sfx.gd'), 'utf8').match(/const LEVELS := \{([\s\S]*?)\}/)[1];
 const volume = Object.fromEntries([...sfx.matchAll(/(\w+) = (-?[\d.]+)/g)].map(m => [m[1], +m[2]]));
 const files = readdirSync(dir).filter(f => f.endsWith('.wav')).sort();
 const names = [...new Set(files.map(f => f.split('.')[0]))];
@@ -102,10 +126,10 @@ const loud = names.map(n => [n, loudest(read(`${n}.0.wav`)) + (volume[n] ?? 0)])
 const pistol = loud.find(l => l[0] === 'gun_pistol')[1];
 console.log('How loud on laptop speakers, compared to a pistol shot (a sound below about -15 dB is hardly noticed in a fight):');
 for (const [n, v] of loud) console.log(`${(v - pistol).toFixed(0).padStart(4)} dB  ${n}`);
-console.log(`\n${lines.join('\n')}\n(keep average estimated reduction under 1 dB, listen to reference/fight_*.wav)`);
+console.log(`\n${lines.join('\n')}\n(keep average estimated reduction under 1 dB, listen to ${out}/fight_*.wav)`);
 for (const n of requested) {
 	const all = files.filter(f => f.split('.')[0] === n).map(read);
 	if (!all.length) { console.log('no sound called', n); continue; }
-	picture(join(root, `reference/game_${n}.png`), all.map(s => s.x), all[0].rate, 1);
-	console.log(`drew reference/game_${n}.png`);
+	picture(join(out, `game_${n}.png`), all.map(s => s.x), all[0].rate, 1);
+	console.log(`drew ${out}/game_${n}.png`);
 }

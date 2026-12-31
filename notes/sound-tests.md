@@ -1,6 +1,7 @@
 ---
 paths:
   - "test/check_sounds.*"
+  - "test/compare_sounds.mjs"
   - "test/match_sounds.*"
   - "test/sound_changes.mjs"
   - "test/hear.*"
@@ -16,10 +17,24 @@ How the game should sound, and how to listen, is in [SOUND.md](../SOUND.md). Bel
 ## Run a scene
 
 - `node test/check_sounds.mjs --fight=blood,shock,pillow` runs the real mixer in real time. One render, a fresh arena for each name, 180 seconds per name. A failed check names the scene at the end. A broken `sfx.gd` stops the whole run before rendering, so a compile error never costs the timeout for every scene.
-- Run one command at a time because each run replaces `reference/.game`. Add `gun_pillow` to save all takes of that sound. Without `--fight`, every take is saved. The shockwave peak is checked in memory on every run.
+- At most three recordings at once, none while the user plays. `--out=take1` keeps the waves, pictures and `.game` in a new `reference/take1/` folder. Without `--out` only one run can use `reference/.game`. Add `gun_pillow` to save all takes of that sound. Without `--fight`, every take is saved. The shockwave peak is checked in memory on every run.
 - `--fight=behind,brute_rush,pistol_II,reload_pistol,stairs,black_room --headphones --stress` checks both master peaks, the temporary crate and pressing and releasing keys across scenes.
 - `--fight=flyby,airlift,apache,kamikaze,drone,crow,plummet,window,hurler` checks passing sounds. `flyby` takes the same path past the player for each motor and tests a turn, slow movement and a jump in position.
 - The playback map and `checkCalls` also follow `toss`, `on_landing`, `show_blast`, `blast` and `engine`. Count commas outside nested calls, lists, strings and dictionaries. Check computed choices in a recorded scene.
+
+## Compare three designs
+
+`node test/compare_sounds.mjs reference/blood.json --fight=blood blood_floor gore` records three designs at once. Put three names in `reference/blood.json`. Each change replaces one exact match in the container copy of `sfx`, `foley`, `sounds` or `mixer`. An empty design uses the checkout unchanged.
+
+```json
+{
+  "light": {"sfx": {"blood_floor = 0.0": "blood_floor = -15.0"}},
+  "base": {},
+  "heavy": {"sfx": {"blood_floor = 0.0": "blood_floor = 7.0"}}
+}
+```
+
+`--both` records the same list on speakers and headphones after one render. Each `compare-*` folder keeps the mix and short listening copies, filtered mono for laptop and stereo for headphones. Compare integrated loudness, sample peaks and four frequency bands before MP3 encoding. Masking estimates how much energy in the first 1.2 seconds of `blood_floor` would hide under `gore` (default cover `gun_pistol`) starting together. Compare the two separate recordings in 20 ms steps. Listen to the fight for real timing and distance.
 
 ## Guns and wounds
 
@@ -69,6 +84,7 @@ How the game should sound, and how to listen, is in [SOUND.md](../SOUND.md). Bel
 | File | What the file does |
 |---|---|
 | `test/check_sounds.mjs`, `test/check_sounds.gd` | Records the real mix, single sounds or whole scenes, and says how loud each is. |
+| `test/compare_sounds.mjs` | Records three designs and compares both outputs. |
 | `test/match_sounds.mjs`, `test/match_sounds.json` | Measures real recordings and writes `game/shapes.gd`. |
 | `test/fetch_references.sh` | Downloads the CC0 recordings into `reference/`. Never commit or ship the recordings. |
 | `test/hear.mjs`, `test/hear.gd` | Estimates which sounds get lost on laptop speakers. |

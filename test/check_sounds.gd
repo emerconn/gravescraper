@@ -2,6 +2,7 @@ extends "res://test/test_fps.gd"
 # Run by check_sounds.mjs. Share only the rendered sounds between encounters.
 
 const CRATE := Vector2i(10, 13)
+var second_output := false
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -31,7 +32,11 @@ func _initialize() -> void:
 				check_shockwave(wave, i)
 			if scenes[0] == "" or n in wanted or (n == "gun_pistol" and i == 0):
 				save_wave(wave, ".game/%s.%d" % [n, i])
+	var first_count := scenes.size()
+	if "--both" in args:
+		scenes.append_array(scenes.duplicate())
 	for i in scenes.size():
+		second_output = i >= first_count
 		print("BEGIN ", i)
 		began = Time.get_ticks_msec()
 		randomize() # roof and vigil seed the global generator
@@ -51,7 +56,7 @@ func _initialize() -> void:
 		root.add_child(a)
 		a.timer = 1e9
 		await create_timer(1).timeout
-		var phones := "--headphones" in args
+		var phones := second_output or "--headphones" in args
 		sfx.output(phones)
 		var tape := AudioEffectRecord.new()
 		AudioServer.add_bus_effect(0, tape)
@@ -97,6 +102,8 @@ func clear_scene(a, sfx, layout: AudioBusLayout) -> void:
 	failed = true
 
 func save_wave(wave: AudioStreamWAV, name: String) -> void:
+	if second_output and not name.ends_with("_phones"):
+		name += "_phones"
 	var err := wave.save_to_wav("res://reference/" + name + ".wav")
 	if err != OK:
 		push_error("Could not save %s.wav (%s)" % [name, error_string(err)])
@@ -122,6 +129,19 @@ func record_scene(a: Node3D, tape: AudioEffectRecord, only: String, phones: bool
 	var p = a.player
 	p.god = true
 	assert(a.Sfx.headphones == phones)
+	# Compare the cue and the masking sound through the same output as the fight.
+	if only.begins_with("solo_"):
+		var sound := only.trim_prefix("solo_")
+		a.set_physics_process(false)
+		a.sounds.ambience.stop()
+		await create_timer(0.3).timeout
+		tape.set_recording_active(true)
+		var voice = a.play(sound, null)
+		assert(voice, "Missing sound " + sound)
+		await create_timer(1.2).timeout
+		tape.set_recording_active(false)
+		save_wave(tape.get_recording(), only)
+		return
 	var captured := false
 	var reloads := ["pistol", "sawed_off", "revolver", "rifle", "pair"]
 	if only in ["reload_belt", "reload_tape", "reload_smg", "reload_minigun", "reload_nail_gun", "reload_tesla", "reload_gravity", "reload_freeze"]:

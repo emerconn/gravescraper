@@ -52,6 +52,8 @@ The sound has to work on laptop speakers as well, where there's no deep bass and
 - Record new findings in the issue, including the action, temporary cue or silence, and a way to hear the action. Focus on the changed events and leave unrelated work in place. Publish each clear improvement and check the publish workflow. Then update the issue with the commit, listening check and remaining gaps. Advance the reviewed revision only after checking the intervening game changes.
 - Work in `.worktrees/sound-design` and never remove the worktree: some recordings are only in the worktree's `reference/`. Another worktree has none. Copy `reference/` from there with `cp -Rc`, which takes no extra space.
 
+- Commit and start `scripts/try.sh` in the background. Work on the next sound in this worktree. Never overlap two runs with the same suites. After green, fetch. If main moved, rebase and check again. Otherwise push exactly the checked commit with `git push origin <commit>:main`. Never push while the release pull request is ready.
+
 ## Making sounds
 
 - Every sound is generated in code on worker threads, and no recordings ship. The user has confirmed the rule, so don't suggest shipping recordings again.
@@ -72,7 +74,8 @@ The sound has to work on laptop speakers as well, where there's no deep bass and
 
 ## Listening
 
-- `node test/check_sounds.mjs --fight=blood,shock,pillow` makes all sounds once, then records each scene in a fresh arena. Run one command at a time. Each run replaces `reference/.game`. Add names after the flag, as in `--fight=pillow gun_smg gun_pillow`, to save and draw every take of each named sound. Without `--fight`, the full check saves every take.
+- `node test/check_sounds.mjs --fight=blood,shock,pillow` makes all sounds once, then records each scene in a fresh arena. Run at most three checks at once on the Mac and none while the user plays. Give each check a fresh folder with `--out=take1` under `reference/`. With no `--out`, the check replaces `reference/.game`. Add names after the flag, as in `--fight=pillow gun_smg gun_pillow`, to save and draw every take of each named sound. Without `--fight`, the full check saves every take.
+- `node test/compare_sounds.mjs reference/blood.json --fight=blood blood_floor gore` compares three designs at once, first on laptop speakers and then on headphones. Listen to the MP3s beside the original WAVs. See [sound tests](notes/sound-tests.md) for the three designs and the masking estimate.
 - `node test/check_sounds.mjs --fight=roof` records a minute on floor 4 to `reference/fight_roof.wav`. `--fight=roof_pillow` swaps the revolver for Dead Man's Pillow. The test stages the entrances and turns to shoot. In play the same sounds follow any zombie that comes for the player, whenever the zombie gets there.
 
 - **Codex can hear (Astra models), so listen, don't only measure.** There is no playback, but the exec tool's `audio()` passes a file straight to the model. Make a small clip with `test/audio.sh ffmpeg -v error -y -i reference/a.wav -t 8 -ac 1 reference/clip.mp3`. Then, in one exec call, read the clip with `base64 -i reference/clip.mp3` (set `max_output_tokens` high enough that nothing is cut off) and call `audio("data:audio/mpeg;base64," + text)`. Use `-ac 2` to judge where a sound comes from. Claude Code can't hear and must say so.
