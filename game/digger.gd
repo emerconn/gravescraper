@@ -68,7 +68,7 @@ func _ready() -> void:
 
 # --- What the gravedigger is made of ---
 
-# Where the gravedigger comes up: right before the player's eyes, a few steps off, with nothing in between.
+# Where the gravedigger comes up: a few steps off with nothing in between, before the player's eyes if there is room.
 func grave() -> Vector3:
 	var best: Vector3 = me.position - me.basis.z * 5
 	var most := -INF
@@ -77,7 +77,7 @@ func grave() -> Vector3:
 		var to: Vector3 = (at - me.position) * FLAT
 		if arena.map[c] != "." or to.length() < 4 or arena.Floors.kept_clear(c, arena.wave) or arena.ray(me.camera.global_position, at + Vector3.UP * 0.5, Arena.WORLD):
 			continue
-		var worth: float = to.normalized().dot(-me.basis.z) * 6 - absf(to.length() - 6.5) * 0.35
+		var worth: float = to.normalized().dot(-me.basis.z) * 3 - absf(to.length() - 6.0) * 0.7 # after the helicopter the player looks out over the edge, and there is no floor ahead
 		for way: Vector2i in arena.Floors.WAYS: # with room for the lantern, the spade and the earth
 			worth -= float(arena.map.get(c + way, " ") != ".")
 		if worth > most:
