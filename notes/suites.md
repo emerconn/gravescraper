@@ -35,6 +35,7 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `bulk`, `struggles` | `test_bulk.gd`, `test_muscles.gd` | No body walks through another. Muscles |
 | `ram`, `hurler`, `climber`, `wheel` | `test_bosses.gd` | One boss each |
 | `collector` | `test_afterlife.gd` | THE COLLECTOR |
+| `soul` | `test_soul.gd` | The dead play on |
 | `rest`, `heap`, `fights`, `hunts`, `hunts2` | `test_heap.gd` | What crawls. What climbs out of the grave, against every gun |
 | `rush`, `lies`, `ends`, `turns`, `bell` | `test_rush.gd` | Tides and feints. The last zombie. One big event at a time. The bell, and who waits over the stairs |
 | `starts`, `arrives` | `test_start.gd`, `test_arrival.gd` | The first floors for a new player. The helicopter |
@@ -60,6 +61,7 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `hangs`, `over`, `owed`, `fallen` | `coop` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `coop` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
 | `collects` | `coop` | THE COLLECTOR with a friend |
+| `souls` | `coop` | The dead play on beside a friend |
 | `bells`, `late`, `amid`, `amid2`, `unfound` | `coop` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |
 | `flown`, `gathers`, `parts`, `deserted`, `picks`, `restless`, `latecomer` | `coop` | Helicopter. The lobby |
 | `alone`, `hosts` | `coop` | Games through a slow line see the same. Strangers, too many players, a host who leaves |

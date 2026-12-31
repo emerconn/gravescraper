@@ -548,7 +548,7 @@ func step(delta: float) -> void:
 	if opens > 0:
 		waits_for_stairs(delta)
 	if how == "":
-		astray = astray + delta if me.down and not friends() and not arena.over else 0.0
+		astray = astray + delta if me.down and not friends() and not arena.over and not arena.soul.alone else 0.0
 		if astray > 2.0: # nothing has you, and nobody will ever get you up
 			arena.game_over()
 		return

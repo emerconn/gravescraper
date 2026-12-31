@@ -270,6 +270,8 @@ func _input(event: InputEvent) -> void:
 		Keys.presses(event)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if arena.soul.looks(event):
+		return
 	if event is InputEventMouseMotion and arena.playing and not arena.over and holds.can_you(Holds.LOOK):
 		var turn: Vector2 = event.screen_relative * SENSITIVITY * arena.hud.sensitivity.value * tan(deg_to_rad(camera.fov) / 2) / tan(deg_to_rad(fov) / 2) * lerpf(1, Settings.now.aim_speed, aim) # slower the further you zoom
 		if Settings.now.flipped:
@@ -305,6 +307,8 @@ func _physics_process(delta: float) -> void:
 	flight.step(delta)
 	last.step(delta)
 	knacks.step(delta)
+	if arena.soul.rides(): # the player walks on as an enemy, and only the body lies here
+		return
 	var move := Vector2.ZERO
 	var speed: float = SPEED * weapon().stats.get("run", 1.0) * (1.2 if "feet" in perks else 1.0)
 	if fall.helpless():

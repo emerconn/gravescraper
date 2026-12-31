@@ -719,7 +719,7 @@ func paint_ammo() -> void:
 	if g.has("away"): # the gun is in the machine, and not the player's until the player takes the gun out (the user)
 		shows.ammo = 0.0
 		return
-	var seen := see("ammo", p.suit == null, ago) # always, also while the player runs or has busy hands, or the player doesn't know how much ammo is left (the user). The iron coffin has gauges in the cabin
+	var seen := see("ammo", p.suit == null and not arena.soul.rides(), ago) # always, also while the player runs or has busy hands, or the player doesn't know how much ammo is left (the user). The iron coffin has gauges in the cabin
 	if seen <= 0:
 		return
 	var low := runs_low()
@@ -1108,7 +1108,7 @@ func carried() -> Array:
 func paint_side() -> void:
 	var p = arena.player
 	var low: bool = runs_low() > 0.6
-	var seen := see("side", p.suit == null, ago)
+	var seen := see("side", p.suit == null and not arena.soul.rides(), ago)
 	var under: float = ink.size.y - 20 - 98 * shows.get("ammo", 0.0) # over what's in your gun
 	var at := Vector2(ink.size.x - 16 + 30 * (1 - seen), under)
 	if seen > 0:
@@ -1368,7 +1368,9 @@ func paint_prompt() -> void:
 
 # When the player is down, when the player helps a friend, and when the friends aren't there yet.
 func paint_friends() -> void:
-	var said: Array = arena.coop.words()
+	var said: Array = arena.coop.words() if arena.coop else arena.soul.words()
+	if said.is_empty(): # over since the tag was chosen
+		return
 	var at := Vector2(ink.size.x / 2, ink.size.y - 84)
 	var big := fitting(said[0], ink.size.x - 80, [48, 38, 30, 24], heavy)
 	if arena.player.down:

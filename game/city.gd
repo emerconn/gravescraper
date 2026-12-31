@@ -804,7 +804,7 @@ func apply() -> void:
 	air.visible = since > 2.4 and since < kaboom.ARRIVES + kaboom.CROSSES + 0.3
 	wash.visible = since > 3.0 and since < kaboom.ARRIVES + kaboom.CROSSES + 0.7
 	var dazed: float = arena.player.fall.daze
-	daze.visible = (dazed > 0.01 or arena.player.fall.lids < 1) and not (arena.hud and arena.hud.grave and arena.hud.grave.eye.current)
+	daze.visible = (dazed > 0.01 or arena.player.fall.lids < 1) and not (arena.hud and arena.hud.grave and arena.hud.grave.eye.current) and not arena.soul.rides()
 	daze.material_override.set_shader_parameter("twice", arena.player.fall.twice)
 	daze.material_override.set_shader_parameter("lids", arena.player.fall.lids)
 	daze.material_override.set_shader_parameter("much", dazed)

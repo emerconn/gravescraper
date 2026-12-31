@@ -104,11 +104,12 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **ride**: `ride` `saddle`
 - **sled**: a ride on the dead. `sled`
 - **loose**: throwing. `loose` `lug`
-- **shock**: current holds up a crowd. `shock`
+- **shock**: `shock`
 - **kinds**: bloated, gargoyles, spitters. `floater` `downpour` `gargoyle` `orb`
 - **parasite**: `leech` `stab` `maw`
 - **crows**: `crow` `flock`
 - **rituals**: summoners, friendly zombies. `rites` `revival` `feud`
+- **soul**: dead friends. `soul`
 - **strays**: loose limbs crawl. `rest`
 - **heap**: out of the grave. `heap`
 - **carriers**: warhead, belts. `carrier` `gear` `warhead` `belts`

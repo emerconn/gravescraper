@@ -73,6 +73,7 @@ const ALL := [
 	["STRANGE THINGS", "A tunnel", "[WASD] Walk in", "Up or down. The one who dug the tunnel may be home.", ["tunnel"], "god;ammo;worm floor;worm", 0, true],
 	["TOGETHER", "Talk", "[B] Keep B down and talk", "Switch VOICES on, on the page SOUND. Your friend hears you from where you stand.", ["talked"], "friend", 0, false],
 	["TOGETHER", "Get a friend up", "[WASD] Stand beside your friend", "Stay there until your friend stands.", ["helped"], "friend", 0, false],
+	["TOGETHER", "Play on when you are dead", "[RIGHT] Hold the enemies near your body fast", "A dead player walks on inside an enemy. Three saves, and you climb out of a grave.", ["soul"], "ammo;give rifle;floor 2;calm;spawn walker 7;wait 5;soul", 0, true],
 	["TOGETHER", "By the wrist", "[F] Take your friend by the wrist", "When your friend hangs over the edge.", ["wrist"], "friend", 0, false],
 	["TOGETHER", "Ring your bell", "[F] Pull the cord", "In the cemetery: ready. Bones and earth fly until all bells ring.", ["cord bell"], "friend", 0, false],
 ]

@@ -6,6 +6,7 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[84, "TODAY", "Dead friends play on", "ammo;give rifle;floor 2;calm;spawn walker 7;wait 5;soul", 0, "You lie dead, and look out of an enemy's eyes. Right click holds an enemy fast, click claws, F takes your gun. Three saves by your body, and you climb out of a grave. Fun? Too hard?"],
 	[84, "TODAY", "The night train", "god;ammo;give rifle;train", 0, "Stand across the tracks from the crowd. Red lamps, a bell, singing rails: ten seconds. Enemies stare into the light, then the train comes. Then stand on the tracks yourself. Enough warning?"],
 	[84, "TODAY", "THE COLLECTOR", "money 2000;ammo;give rifle;perk deep;floor 6;clear;wait 4;collector", 0, "Three knocks, and a tall figure comes up the old stairs. Bullets do nothing. Let the hand miss you at the edge, then push. Or kick, throw, or go up. Frightening? Too slow?"],
 	[7, "TODAY", "The dead tree in your cemetery", "tree 24;tree", 0, "Point at the branches and click: nails go in, and a thing hangs there in colour. Esc leads back, the tab THE DEAD TREE returns. Clear without reading much? Worth coming back to after a death?"],

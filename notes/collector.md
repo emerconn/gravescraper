@@ -3,7 +3,6 @@ paths:
   - "game/collector.gd"
   - "game/collector_body.gd"
   - "test/test_afterlife.gd"
-  - "test/test_coop_after.gd"
 ---
 
 # THE COLLECTOR: who comes when a player stays too long on a floor
@@ -33,6 +32,7 @@ To try: `collector` in the console, on any floor.
 - **A touch** (`takes`): half of the money, an upgrade, the gun in the hand, the player. The display always says what comes next. Over the edge with the Collector, and everything comes back (`gives_back`).
 - **The lure** (`reaches`, `leans`): the hand goes for the place where the player stood when the arm came up. Is there an edge behind that place, and the player not, the Collector hangs over the stone for `LEANS` seconds, and one bullet is enough. Otherwise pushes add up (`pressed`, `HARD`): about three kicks at an edge.
 - **The coat** is real cloth, as in `drapes.gd`: 15 strips of 8 points in the world, so the hem drags, the coat swings on after a turn and streams upwards in a fall without another line. The body in the middle pushes the strips out (`ROUND`). The coat throws no shadow, the body inside does.
+- **What the Collector costs** (2026-12-31, 1728x1080x2, a crowd of 14): 354 frames a second instead of 375, 0.2 ms of the chip and 0.1 ms of a step.
 - **Lamps go down near the Collector** because of a light that takes light away (`dark`, `light_negative`), so no lamp has to be changed and given back. That light is taken out of `bounce.lights`, which only adds up.
 
 ## With friends

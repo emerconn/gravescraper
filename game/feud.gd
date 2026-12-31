@@ -184,7 +184,7 @@ static func befriend(who: Enemy) -> void:
 	who.max_health = 100
 	who.health = 100
 	who.told = 100 # no friend has to hear of that
-	who.feud = new(who, null, true)
+	who.feud = new(who, null, true) if not arena.soul.who.has(who.tag) else arena.Soul.Rider.new(who, null, true)
 	who.feud.usual = usual
 	who.feud.place = who.get_tree().get_node_count_in_group("allies") * TAU / MANY
 	who.feud.marks()

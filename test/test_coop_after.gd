@@ -1,5 +1,77 @@
 extends "res://test/test_coop.gd"
-# THE COLLECTOR with friends (collector.gd). test/coop.sh starts the games.
+# What dead friends do (soul.gd), and THE COLLECTOR with friends (collector.gd). test/coop.sh starts the games.
+
+# ONE dies and walks on as a zombie. TWO sees the name, holds nobody, and gets saved.
+func souls() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	var p = a.player
+	var c = a.coop
+	await empty_floor()
+	p.god = who == 1
+	p.position = Vector3(12 + who * 8, 0, 14)
+	await wait(0.5)
+	if who == 0:
+		for k in 5:
+			a.spawn_enemy("walker")
+			var e = get_nodes_in_group("enemies")[-1]
+			e.vaults = Vector3.ZERO
+			e.rising = 0.0
+			e.position = Vector3(13 + k * 1.8, 0, 6)
+			e.health = 300
+	check(await until(func() -> bool: return c.roll.size() >= 5, 6), "there are zombies (%d)" % c.roll.size())
+	await all_at("zombies")
+	if who == 0:
+		p.hurt(500, p.position + Vector3.FORWARD)
+		check(p.down and not a.over, "ONE is down")
+		check(await until(func() -> bool: return a.soul.rides(), 14), "and slips into a zombie")
+		var e = a.soul.rider.e
+		check(c.pals.has(e.tag) and not c.roll.has(e.tag), "and nobody counts that zombie")
+		await all_at("inside")
+		e.position = Vector3(16, 0, 12)
+		a.soul.rider.life = 9999.0
+		var from: Vector3 = e.position
+		a.soul.yaw = 0.0
+		Input.action_press("back")
+		await wait(1.0)
+		Input.action_release("back")
+		check(e.position.distance_to(from) > 0.7, "ONE walks (%.2f m)" % e.position.distance_to(from))
+		note("walked")
+		for n in 3:
+			var foe = null
+			for tag: int in c.roll:
+				if not a.soul.saved.has(tag) and c.roll[tag].health > 0:
+					foe = c.roll[tag]
+			if not foe or not a.soul.rides():
+				check(false, "there is a zombie for save %d (inside: %s)" % [n + 1, a.soul.rides()])
+				break
+			c.take(foe)
+			foe.position = c.mates[1].global_position + Vector3(1.8, 0, 0)
+			e = a.soul.rider.e
+			a.soul.rider.life = 9999.0
+			e.position = foe.position + Vector3(1.3, 0, 0)
+			a.soul.yaw = PI / 2
+			await frames(2)
+			Input.action_press("aim")
+			await until(func() -> bool: return a.soul.saves > n or not p.down, 4)
+			Input.action_release("aim")
+			await wait(0.3)
+			check(a.soul.saves == n + 1 or not p.down, "save %d" % (n + 1))
+			if n < 2 and is_instance_valid(foe):
+				foe.position = Vector3(30, 0, 30)
+		check(await until(func() -> bool: return not p.down, 3), "after three saves ONE stands again")
+		check(p.camera.current and p.health > 0 and not a.soul.rides(), "in the own body (health %d)" % p.health)
+	else:
+		check(await until(func() -> bool: return c.mates[0].down, 6), "TWO sees that ONE is down")
+		check(await until(func() -> bool: return c.pals.size() == 1 and a.soul.who.size() >= 1, 14), "and that ONE is in a zombie (%d, %s)" % [c.pals.size(), a.soul.who])
+		var e = c.pals.values()[0] if c.pals else null
+		check(e != null and "sign" in e.feud and e.feud.sign != null and e.feud.sign.text == c.name_of(0), "with the name of ONE over the head")
+		check(not a.over, "and the game goes on")
+		await all_at("inside")
+		await noted(0, "walked")
+		check(await until(func() -> bool: return not c.mates[0].down, 40), "TWO sees ONE stand again")
+		check(await until(func() -> bool: return c.pals.is_empty(), 4), "and the zombie falls apart (%d)" % c.pals.size())
+	await all_at("over")
 
 # The Collector comes for the nearest player, takes only from the player who was touched, and goes over the edge for both.
 func collects() -> void:

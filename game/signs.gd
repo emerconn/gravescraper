@@ -189,7 +189,7 @@ func loud() -> String:
 		return "leech"
 	if me.reach.how in ["bitten", "tug"]:
 		return "tear"
-	return "friends" if arena.coop and arena.coop.words() and (me.down or not tag_held()) else ""
+	return "friends" if (arena.coop and arena.coop.words() or arena.soul.rides()) and (me.down or not tag_held()) else ""
 
 # The first entry in `all` that has something to say: [which, what the entry said].
 func first(all: Dictionary, prefix: String, most: int, delta := 0.0) -> Array:

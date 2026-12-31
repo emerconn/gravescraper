@@ -9,6 +9,7 @@ const Sfx := preload("res://game/sfx.gd")
 const Floors := preload("res://game/floors.gd")
 const Worm := preload("res://game/worm.gd")
 const Collector := preload("res://game/collector.gd")
+const Soul := preload("res://game/soul.gd")
 const Shop := preload("res://game/shop.gd")
 const Perks := preload("res://game/perks.gd")
 const Guns := preload("res://game/guns.gd")
@@ -275,6 +276,7 @@ var stage := Stage.new(self) # which part of a fight comes next
 var worm := Worm.new() # which eats through the floors (worm.gd)
 var studio: Studio # the TV studio with the dead audience, or null
 var bets := Bets.new() # what the player has wagered on this floor
+var soul := Soul.new() # a dead player who plays on inside an enemy (soul.gd)
 var collector := Collector.new() # who comes when a player stays too long (collector.gd)
 var digger: Digger # the gravedigger, while the gravedigger teaches
 var astray := Astray.new(self) # and the last enemies, if the player can't find the last enemies
@@ -339,6 +341,8 @@ func _ready() -> void:
 	game.add_child(worm)
 	collector.arena = self
 	game.add_child(collector)
+	soul.arena = self
+	game.add_child(soul)
 	carriers.arena = self
 	game.add_child(carriers)
 	loose.arena = self
