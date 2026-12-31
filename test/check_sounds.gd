@@ -51,7 +51,7 @@ func _initialize() -> void:
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
 			a.tower_seed = 11
-		if scenes[i] in ["spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] in ["blocks", "burrow", "breach"]:
 			for tower_seed in range(1, 200): # same long way round as the holes suite
@@ -2537,6 +2537,38 @@ func encounter(a, which: String) -> bool:
 			friend.free()
 			v.free()
 			await frames(86)
+		"sled_run":
+			for run in 3:
+				stand_at(a, p, Vector3(18, 0, 27))
+				a.alive = 50
+				p.rotation.y = 0
+				p.fall.how = ""
+				var body = dummy(a, p.position + Vector3.FORWARD * 0.6)
+				body.limp()
+				body.health = 100
+				body.hurt(100)
+				body.shove(Vector3.FORWARD)
+				await frames(70)
+				p.velocity = Vector3.FORWARD * (9.0 / p.sled.KICK)
+				p.sled.ran = p.velocity.length()
+				p.sled.mounts(body)
+				if run == 0:
+					for z in range(5, 22):
+						a.splat(Vector3(18, 0, z), Vector3.UP, 2.4, a.BLOOD)
+					for i in 4:
+						dummy(a, Vector3(18, 0, 23 - i))
+				await frames(45)
+				if run == 1:
+					a.sounds.rides[p.get_instance_id()].queue_free()
+				await frames(11)
+				assert(is_instance_valid(a.sounds.rides.get(p.get_instance_id())))
+				match run:
+					0: p.sled.crash(Vector3.BACK, 7.1)
+					1: p.velocity = p.sled.jumps()
+					2: p.sled.steps_off()
+				await frames(68)
+				assert(a.sounds.rides.is_empty())
+			assert("sled_shins" in a.heard and "sled_wall" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

@@ -758,7 +758,37 @@ func pulse() -> void:
 		var way := -arena.player.basis.z
 		ring.create_tween().tween_property(ring, "global_position", at + way * Arena.Sight.FAST, 1.0)
 
+# The friend's own copy of the sled also calls once a step. Fade both layers
+# together when the ride ends, even if the body or the friend is gone.
+var rides := {}
+
+func sled(rider: Node3D, speed: float, blood: float, grounded: bool, delta: float) -> void:
+	var id := rider.get_instance_id()
+	var channel: Variant = rides.get(id)
+	if not is_instance_valid(channel):
+		var layers := Sfx.together(["sled_cloth", "sled_spray"])
+		if not layers:
+			return
+		channel = play_on("sled_cloth", rider.global_position, 1, -50, rider, layers)
+		if not channel:
+			return
+		rides[id] = channel
+	channel.set_meta("last_slide", Engine.get_physics_frames())
+	var fast := clampf(speed / 13, 0, 1)
+	var mix: AudioStreamSynchronized = channel.stream
+	mix.set_sync_stream_volume(0, -8 * blood)
+	mix.set_sync_stream_volume(1, linear_to_db(maxf(blood, 0.001)))
+	channel.pitch_scale = lerpf(channel.pitch_scale, 0.61 + 0.84 * fast, 1 - exp(-delta * 16))
+	channel.volume_db = move_toward(channel.volume_db, -9 + fast * 10 if grounded else -60, delta * 720)
+	channel.max_db = channel.volume_db
+
 func listen(delta: float) -> void:
+	if rides:
+		for rider: Variant in rides.keys():
+			var slide: Variant = rides[rider]
+			if not is_instance_valid(slide) or arena.over or Engine.get_physics_frames() - slide.get_meta("last_slide") > 2:
+				hush(slide)
+				rides.erase(rider)
 	if arena.over and arena.collapse and arena.collapse.how == "out" and is_instance_valid(arena.collapse.wayout) and arena.collapse.wayout.quiet:
 		return
 	breath -= delta

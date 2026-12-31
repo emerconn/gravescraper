@@ -42,4 +42,4 @@ To try: `sled` in the console, then run with SHIFT and jump onto the body with S
 
 ## Sound
 
-- Borrowed until Codex has made new cues (issue 40): `knee_break` for the boots on the chest, `sliding_dead` again and again for the rub, `run_flat` for each pin, `body_wall` for the wall.
+- One player per sled mixes cloth and blood at the speed of the ride. Friends use the motion of the boots and the blood ahead. After two missed steps both layers fade. A friend's channel can disappear during the ride. Keep the lookup a Variant until the validity check. `--fight=sled_run` checks the mount, the pins and the end.

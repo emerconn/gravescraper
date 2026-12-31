@@ -42,7 +42,6 @@ var over: bool: # the ride
 	get: return body == null
 var up := Vector3.UP # of the floor under the sled
 var belly := 1.0 # 1 when the body lies face up
-var rubs := 0.0 # seconds until the body rubs over the floor again
 var met: Array[int] = []
 
 func _init(player: CharacterBody3D) -> void:
@@ -136,7 +135,7 @@ func mounts(e: Node3D) -> void:
 	me.rattle(0.5)
 	me.body.speed.y -= 1.6
 	arena.spray(torso.position, Vector3.UP + way * 0.4, 1.6)
-	arena.play_for_all("knee_break", torso.position, 0.9)
+	arena.play_for_all("sled_ribs", torso.position)
 	arena.hud.learn.call("sled")
 	if arena.coop:
 		arena.coop.net.tell("sled", [e.tag])
@@ -237,7 +236,7 @@ func carries(delta: float) -> void:
 	var under: Vector3 = me.position + real * delta + way * 0.1 + up * THICK * body.size
 	under.y += me.velocity.y * delta if not me.is_on_floor() else -(up.x * real.x + up.z * real.z) / up.y * delta
 	drives(body, under, Basis(Vector3.UP, tips * 0.35 * belly), way, up, belly, delta, smoothstep(0, 0.35, t))
-	sounds(delta)
+	arena.sounds.sled(me, go.length(), wet, me.is_on_floor(), delta)
 	var fast := go.length()
 	me.rattle(clampf(fast * 0.02, 0, 0.26) * (1 - wet * 0.7) * float(me.is_on_floor()))
 
@@ -269,13 +268,7 @@ func follows(friend: Node3D, tag: int, delta: float) -> void:
 	var along := went.normalized() if went.length() > 0.01 else spine.normalized() if spine.length() > 0.1 else Vector3.FORWARD
 	drives(e, friend.global_position + went + along * 0.1 + Vector3.UP * THICK * e.size, Basis(), along, Vector3.UP, 1.0 if e.parts[0].basis.z.y < 0 else -1.0, delta, 1.0)
 
-# The body rubs over the floor: one rub after another, the quicker the higher.
-func sounds(delta: float) -> void:
-	rubs -= delta
-	if rubs <= 0 and me.is_on_floor():
-		var fast := go.length()
-		rubs = lerpf(0.42, 0.24, clampf(fast / 12, 0, 1))
-		arena.play_for_all("sliding_dead", body.parts[0].position, clampf(0.72 + fast * 0.05, 0.7, 1.4), -5 + 5 * wet)
+	arena.sounds.sled(friend, went.length() / maxf(delta, 0.001), blood_at(friend.global_position + along * SEES) if arena.level else 0.0, friend.aloft == 0 and friend.visible, delta)
 
 # --- What is in the way ---
 
@@ -322,7 +315,7 @@ func crash(out: Vector3, into: float) -> void:
 		b.linear_velocity = out * randf_range(0.5, 2.5) + e.random_direction() * 1.5 + Vector3.UP
 	arena.stains.crater(at, out, way, true)
 	arena.holes.shot(at - out * 0.05, 0.4, way)
-	arena.play_for_all("body_wall", at, 0.9, 1)
+	arena.play_for_all("sled_wall", at, 1.0, clampf(into - 8, -4, 3))
 	me.velocity = out * 2.4 + Vector3.UP * 1.5
 	me.edge.yours()
 	me.bump(out)
@@ -347,7 +340,7 @@ func bowls() -> void:
 				e.hurt(int(fast * 14))
 			return
 		var side := way.cross(Vector3.UP) * signf((e.position - me.position).dot(way.cross(Vector3.UP)) + 0.001)
-		arena.play_for_all("run_flat", e.position)
+		arena.play_for_all("sled_shins", e.position)
 		arena.spray(e.position + Vector3.UP * 0.6, (way + Vector3.UP).normalized(), 1.2)
 		arena.later.push_front([e.get_instance_id(), "launch", [way + side * 0.45, clampf(fast * 1.1, 6, 13)]])
 		e.hurt(int(30 + fast * 9))
@@ -387,7 +380,7 @@ func jumps() -> Vector3:
 	me.body.speed.y -= 0.9
 	me.arms.speed.y -= 1.1
 	me.wrist.speed.x -= 1.6
-	arena.play("push_off")
+	arena.play("sled_leap")
 	return speed + Vector3.UP * me.JUMP
 
 func steps_off() -> void:
@@ -395,7 +388,7 @@ func steps_off() -> void:
 	let_go()
 	me.velocity = speed + Vector3.UP * 0.5
 	me.edge.yours()
-	arena.play("boot_brake", null, 1.1)
+	arena.play("sled_brake")
 
 # --- What the player sees ---
 
