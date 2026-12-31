@@ -609,6 +609,20 @@ func in_the_hand() -> void:
 	await tap("melee")
 	await frames(60)
 	check(a.loose.things.values().all(func(b: Variant) -> bool: return not is_instance_valid(b) or b.global_position.y > -0.5), "nothing goes through the parapet")
+	# An urn beside the warhead: F is for the warhead
+	stand_at(a, p, Vector3(18, 0, 14))
+	a.alive = 50
+	p.rotation.y = 0
+	await lay(a, "urn", Vector3(18.5, 0, 12.7))
+	a.carriers.lays("bomb", Transform3D(Basis(), Vector3(18, 0.6, 12.6)), Vector3.ZERO)
+	await frames(60)
+	look_along(p, Vector3.FORWARD, 0.6)
+	await frames(4)
+	check(p.grabs.what == "warhead", "beside a warhead F takes the warhead and not the urn (%s)" % p.grabs.what)
+	for loot: Variant in a.carriers.loose.values():
+		if is_instance_valid(loot):
+			loot.queue_free()
+	await frames(3)
 	# A blow that kills, and another floor
 	await picks_up(a, p, "stool")
 	p.holds.drop("lug")

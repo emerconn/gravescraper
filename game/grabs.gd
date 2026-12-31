@@ -41,8 +41,8 @@ const ALL := {
 	club = {near = 2.0, ahead = 0.3}, # or an ordinary arm, to beat enemies with (club.gd)
 	hose = {}, # the fire hose on the wall, or the nozzle on the floor (hose.gd)
 	rodeo = {early = 0.25}, # a warhead at the edge, or just over the edge, to ride down (rodeo.gd)
-	thing = {early = 0.45}, # whatever lies about to be thrown, or flies by (loose.gd)
 	warhead = {near = 1.9, ahead = 0.75}, # that lies there (warhead.gd)
+	thing = {early = 0.45}, # whatever lies about to be thrown, or flies by (loose.gd). The last of all: things lie everywhere, and an urn beside the warhead once took F away from the warhead
 }
 const TEACHES := 4 # times the tag tells the player about an enemy's throat
 const SMALL := ["throat", "axe", "collar", "club", "staff", "doll"] # what doesn't push an arm out of the player's hand (rank in holds.gd)

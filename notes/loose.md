@@ -34,6 +34,7 @@ The suites are `throws` (`test_loose.gd`) and, with a friend, `loose` (`test_coo
 
 ## In the hand
 
+- **`thing` is the last line in `grabs.gd`**, because things lie everywhere: an urn beside the warhead once took F away from the warhead.
 - **Two holds** in `holds.gd`: `lug` for the left hand, `load` for both hands with the gun away. V throws, with both hands full the trigger, too. F puts the thing down, so nothing is bought by accident with a sink in the hands.
 - **The weight** (`kg`) says how far the thing swings on the spring, how long the arm winds up, how fast the thing flies (`full_speed`), how slowly the player walks and how much breath a throw costs.
 - **The throw** goes to where the player looks, a little higher the further away that is, plus half of the player's run.
