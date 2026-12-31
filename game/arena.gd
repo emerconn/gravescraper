@@ -75,6 +75,7 @@ const FreeFall := preload("res://game/freefall.gd")
 const Album := preload("res://game/album.gd")
 const Arrival := preload("res://game/arrival.gd")
 const Epitaph := preload("res://game/epitaph.gd")
+const Nails := preload("res://game/nails.gd")
 const Warmup := preload("res://game/warmup.gd")
 const Sounds := preload("res://game/sounds.gd")
 const Voices := preload("res://game/voices.gd")
@@ -275,6 +276,7 @@ func _ready() -> void:
 	Warmup.hides(self)
 	Sfx.start()
 	Epitaph.begins()
+	Nails.begins(self)
 	process_mode = PROCESS_MODE_ALWAYS
 	climbs_again = goes_on and need_mouse and not Net.us and Trials.now < 0 and not Arrival.off and not option("cmd") and not option("seed")
 	playing = goes_on and not climbs_again # after dying and starting again
@@ -351,6 +353,8 @@ func _ready() -> void:
 	add_child(hud)
 	get_window().size_changed.connect(lines.resized)
 	lines.resized()
+	if Nails.kit and not Trials.helps():
+		Nails.packs(self)
 	if need_mouse:
 		Pointer.goes_with(get_window())
 	Bodies.Giants.make_all() # the biggest first
@@ -736,6 +740,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # Everything is built and drawn once again, for a second or so. Until then you see the last picture there was. The change waits for the end of the frame, because
 # the engine takes this game out of the tree at once, and the code that called still wants the tree: after a click on JOIN every release app crashed there (0.2.0).
 func start_over() -> void:
+	Nails.ends(self) # also a climb that the player leaves for a friend's tower
 	goes_on = playing
 	if not is_instance_valid(veil):
 		veil = CanvasLayer.new()
@@ -793,6 +798,7 @@ func _notification(what: int) -> void:
 # The last step of the engine sometimes hangs for good, too: no window any more, and the Dock said "Running in Background" until the user forced the game to quit
 # (2026-12-29). So a Mac ends the process at once, because everything is saved by then. On other systems the engine keeps finished shaders only in that last step, and gets ten seconds.
 func quit() -> void:
+	Nails.ends(self) # a player who leaves in the middle of a climb gets the nails so far
 	if coop:
 		coop.end()
 	var from := Time.get_ticks_msec()
@@ -952,7 +958,7 @@ func start_wave() -> void:
 	wave += 1
 	if wave >= Horde.FROM - 2:
 		Horde.prepare()
-	to_spawn = usual(wave) * (3 if twist() == "crowd" else 2) / 2
+	to_spawn = usual(wave) * {crowd = 3, march = 4}.get(twist(), 2) / 2
 	if coop:
 		to_spawn = coop.more(to_spawn)
 	to_spawn = player.last.still_owed(to_spawn)
@@ -973,6 +979,7 @@ func start_wave() -> void:
 # middle of a floor gets the same, and is told after that how far each part is (`state` and `hear_state` in coop.gd). So anything new
 # that begins with a floor belongs in `given`, and if the new part changes during play, in `state` and `hear_state` too.
 func given() -> void:
+	Nails.since = Nails.since if Nails.since else wave
 	city.turn_to(Floors.weather(tower_seed, wave) if twist() != "blackout" else "mist")
 	carriers.begin()
 	rare.clear()
@@ -1019,7 +1026,7 @@ func floor_cleared() -> void:
 		goal.finish(true)
 	var called := rush.finish()
 	if coop and coop.leads():
-		coop.net.tell("clear", [wave, called])
+		coop.net.tell("clear", [wave, called, Floors.opened()])
 	if player.down:
 		player.get_up(player.max_health / 2)
 	var before: bool = player.last.settled.has(wave) # and the player fell from the floor afterwards
@@ -1528,6 +1535,8 @@ func spawn_enemy(kind := "") -> void:
 			kind = "host"
 		else:
 			kind = "walker"
+	if kind == "runner" and twist() == "march":
+		kind = "walker"
 	var e := make_enemy(kind)
 	if carries:
 		e.look = Carrier.look_of(carries)
@@ -1659,6 +1668,8 @@ func earn(points: int, promised := false) -> void:
 	if twist() == "crowd" and not next:
 		points *= 2
 	var got := roundi(points * (1.5 if has("goods") else 1.0) * (minf(float(RICH) / maxi(wave, 1), 1) if not promised else 1.0))
+	if not next and (twist() == "charity" or wave == 1 and Nails.worn == "bearer"):
+		got = 0
 	cash += got
 	made += got
 	score += points
@@ -1682,6 +1693,7 @@ func enemy_died(e: Enemy) -> void:
 	if has("rob"):
 		player.shots.rob()
 	if not quiet:
+		player.knacks.killed()
 		if not city.kaboom.sweeping() and Time.get_ticks_msec() - heard.get("knell", -1000) > 100:
 			play("knell", null, 0.73 if e.boss else 1.0)
 		player.smith.killed(e)

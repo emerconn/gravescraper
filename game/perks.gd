@@ -2,6 +2,7 @@ extends RefCounted
 # Every upgrade there is. Upgrades with a price are sodas from the machine (soda.gd), and coffins hold the rest. Upgrades without a build help anybody. The rest belong to one build, and feed other upgrades of that build: the upgrades
 # should change what the player does, not only make a number bigger. What each upgrade does is where the effect happens: search for the upgrade's id in quotes.
 
+const Nails := preload("res://game/nails.gd")
 const ALL := {
 	skull = {name = "THICK SKULL", what = "75 more health", build = "", color = "ff5a4a", price = 2500},
 	hands = {name = "QUICK HANDS", what = "reload twice as fast", build = "", color = "ffc83a", price = 2000},
@@ -34,6 +35,17 @@ const ALL := {
 	chill = {name = "COLD CASE", what = "headshot kills freeze enemies near", build = "undertaker", also = "cold", color = "8a9aff"},
 	trophies = {name = "TROPHY HUNTER", what = "+5% damage a head, until hurt", build = "butcher", also = "undertaker", color = "e05ac8"},
 	locker = {name = "MEAT LOCKER", what = "cold enemies lose a limb every hit", build = "cold", also = "butcher", color = "ff9ab0"},
+	# Only in the coffins once the player has nailed the upgrade to the dead tree (nails.gd). What each does is in knacks.gd.
+	slam = {name = "HARD LANDING", what = "jump off something: enemies near fall", build = "evictor", color = "ffb040", grown = true},
+	chute = {name = "GOLDEN PARACHUTE", what = "each enemy off the roof loads your gun", build = "evictor", also = "undertaker", color = "e07ac0", grown = true},
+	missile = {name = "MEAT MISSILE", what = "crawlers you throw explode on landing", build = "evictor", also = "butcher", color = "ff8a3a", grown = true},
+	penalty = {name = "PENALTY KICK", what = "V shoots loose limbs at enemies", build = "butcher", color = "ff4a4a", grown = true},
+	trip = {name = "TRIP HAZARD", what = "limbs you shoot off trip an enemy", build = "butcher", also = "evictor", color = "ff8a3a", grown = true},
+	silence = {name = "MOMENT OF SILENCE", what = "stand 2 seconds: the next shot does 3x", build = "undertaker", color = "b06bff", grown = true},
+	rites = {name = "LAST RITES", what = "a kill with the last round loads your gun", build = "undertaker", color = "b06bff", grown = true},
+	shoulder = {name = "COLD SHOULDER", what = "an enemy that hits you freezes", build = "cold", color = "7adfff", grown = true},
+	ice = {name = "THIN ICE", what = "each dodge leaves ice, and enemies slip", build = "cold", color = "7adfff", grown = true},
+	pick = {name = "ICE PICK", what = "cold heads cost no ammo", build = "cold", also = "undertaker", color = "8a9aff", grown = true},
 }
 const LUCK := 0.2 # how often a perk gives you ammo back. Always was too much: you never ran out (the user)
 const LEANING := 1.3 # how much likelier each upgrade of a build makes the others
@@ -58,7 +70,7 @@ static func deal(owned: Array, many: int, rng: RandomNumberGenerator) -> Array[S
 		for build in builds(id):
 			started[build] = started.get(build, 0) + 1
 	while dealt.size() < many:
-		var pool := ALL.keys().filter(func(id: String) -> bool: return id not in owned and id not in dealt and not ALL[id].has("price"))
+		var pool := ALL.keys().filter(func(id: String) -> bool: return id not in owned and id not in dealt and not ALL[id].has("price") and (not ALL[id].has("grown") or Nails.has(id)))
 		var other := pool.filter(func(id: String) -> bool:
 			return ALL[id].build == "" or not dealt.any(func(d: String) -> bool: return ALL[d].build == ALL[id].build))
 		if other:

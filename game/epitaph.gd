@@ -48,6 +48,7 @@ static func falls(arena: Node3D) -> void:
 static func ends(arena: Node3D) -> void:
 	falls(arena)
 	floor_now = maxi(floor_now, arena.wave)
+	arena.Nails.ends(arena)
 	if DisplayServer.get_name() == "headless" or arena.Trials.helps(): # no test and no console writes on the player's headstone
 		return
 	arena.hud.config.set_value("last", "climb", [floor_now, far, death])

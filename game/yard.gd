@@ -6,6 +6,7 @@ const Player := preload("res://game/player.gd")
 const Floors := preload("res://game/floors.gd")
 const Shop := preload("res://game/shop.gd")
 const Perks := preload("res://game/perks.gd")
+const Nails := preload("res://game/nails.gd")
 const Guns := preload("res://game/guns.gd")
 const Gore := preload("res://game/gore.gd")
 const Mason := preload("res://game/mason.gd")
@@ -30,7 +31,7 @@ func _init(from: Arena) -> void:
 # the sodas. The other stands are along the side of the stairs.
 # left: how many you hadn't taken yet when you fell from here.
 func open_market(left := -1) -> void:
-	picks = (2 if arena.wave % Arena.BOSS_EVERY == 0 else 1) + int(arena.twist() == "restless") + int(arena.rush.won) + arena.bets.settles() if left < 0 else left
+	picks = (2 if arena.wave % Arena.BOSS_EVERY == 0 else 1) + int(arena.twist() == "restless") + 2 * int(arena.twist() == "charity") + int(arena.rush.won) + arena.bets.settles() if left < 0 else left
 	deals = 0
 	coffins.clear()
 	if picks:
@@ -45,7 +46,7 @@ func open_market(left := -1) -> void:
 		for i in 2:
 			market.append(["way", ["", "other"][i]] + before_stairs(2.8 * (i * 2 - 1), 0.7, 0.35 * (i * 2 - 1)) + [0.7 + i * 0.2])
 	for i in stands.size():
-		market.append([stands[i], Guns.for_floor(arena.wave + 1, rng) if stands[i] == "gun" else "", arena.by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(arena.by_stairs(1, 0).x - arena.by_stairs(0, 0).x), 1.0 + i * 0.15])
+		market.append([stands[i], Nails.inherits(arena.wave, Guns.for_floor(arena.wave + 1, rng)) if stands[i] == "gun" else "", arena.by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(arena.by_stairs(1, 0).x - arena.by_stairs(0, 0).x), 1.0 + i * 0.15])
 	if picks:
 		market.append(["redeal", ""] + beside_stairs(ALTAR.x + 2.35, ALTAR.y - 0.45, 0.3) + [1.4])
 	if arena.wave >= Bets.FROM and not Floors.one_way(arena.wave + 1) and not arena.memory.note(arena.wave + 1): # at the other end of the coffins, looking at the same place
@@ -91,10 +92,16 @@ func deal_coffins() -> void:
 	coffins.clear()
 	deals += 1
 	var rng := Arena.seeded(hash("%d/%d/coffins %d" % [arena.tower_seed, arena.wave, deals]))
-	var dealt := Perks.deal(arena.player.perks, 3, rng)
+	var down: bool = arena.slab != null and arena.slab.is_down() # room for three
+	var many := 3 + int(Nails.has("fourth") and not down)
+	var dealt := Perks.deal(arena.player.perks + Nails.buried, many, rng)
+	if dealt.size() < many: # everything else is buried
+		Nails.buried.clear()
+		dealt = Perks.deal(arena.player.perks, many, rng)
 	for i in dealt.size():
-		var off := i - (dealt.size() - 1) / 2.0
-		var place: Array = arena.slab.niche(off) if arena.slab and arena.slab.is_down() else beside_stairs(ALTAR.x + off * 1.42, ALTAR.y - absf(off) * 0.42, off * 0.44) # the outer coffins look at the same place as the middle coffin
+		var four := dealt.size() > 3 # closer together, between the stone that bets and the shovel
+		var off := (i - (dealt.size() - 1) / 2.0) * (1.0 if not four else 0.85)
+		var place: Array = arena.slab.niche(off) if arena.slab and arena.slab.is_down() else beside_stairs(ALTAR.x + off * 1.42 - 0.45 * float(four), ALTAR.y - absf(off) * 0.42, off * 0.44) # the outer coffins look at the same place as the middle coffin
 		var at: Vector3 = place[0]
 		coffins.append(stand("coffin", dealt[i], at, place[1], 0.5 + i * 0.3 if deals == 1 else 0.9 + i * 0.15))
 		arena.grid.set_point_solid(arena.cell_of(at))
@@ -105,6 +112,8 @@ func coffin_taken(c: Shop) -> void:
 	c.sink(0.6)
 	if picks == 0:
 		arena.memory.turned_down = coffins.map(Memory.what_stands)
+		if Nails.has("peace"):
+			Nails.buried.append_array(coffins.map(func(other: Shop) -> String: return other.item))
 		for other in coffins:
 			other.sink(0.2)
 		coffins.clear()

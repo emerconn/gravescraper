@@ -75,6 +75,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `hand`, `hand2`, `arm`, `staff`, `ride`, `sled` | `test_hand.gd`, `test_arm.gd`, `test_staff.gd`, `test_ride.gd`, `test_loose.gd` | Every pair of holds, one-handed guns, throats. Brute: arm, back. Sled |
 | `bets` | `test_bets.gd` | Bets |
 | `box`, `carry` | `test_box.gd`, `test_carriers.gd` | The mystery box. Zombies that wear what the player wants |
+| `graveyard` | `test_graveyard.gd` | The dead tree |
 | `crowds` | `test_crowds.gd` | A crowd walks to a far player, and all arrive. `-- crowds narrow 1:2-9` measures narrow passages |
 | `bulk`, `struggles` | `test_bulk.gd`, `test_muscles.gd` | No body walks through another. Muscles |
 | `ram`, `hurler`, `climber`, `wheel` | `test_bosses.gd` | One boss each |
@@ -85,7 +86,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `shaft`, `valves`, `job`, `skipped`, `headroom` | `test_derrick.gd` | BLOW THE RIG. No floor reaches the next floor |
 | `bridge`, `bridge2`, `bridge3`, `crossing` | `test_bridge.gd` | The fallen skyscraper |
 | `slab` to `slab7` | `test_slab.gd` | The next floor crushes the crowd. Mistakes. A bot |
-| `clings`, `stands`, `balls` | `test_clings.gd` | No scenery floats (`-- together`). Walls break, and nothing, not even blood, hangs in the air. Mirror balls |
+| `clings`, `stands`, `balls` | `test_clings.gd` | No scenery floats (`-- together`). Walls break, and nothing hangs in the air. Mirror balls |
 | `holes`, `doorways`, `upstairs`, `dashes`, `blaze`, `horde` | `test_holes.gd`, `test_blaze.gd`, `test_horde.gd` | Walls, doors and windows break. Fire spreads. Thousands on the wall |
 | `flush` | `test_flush.gd` | No two faces lie in the same place, in any theme |
 | `ring`, `down1` to `down3`, `real`, `trouble`, `again` | `test_waydown.gd` | The boss's bell. A bot runs down. Ten real towers. What can come between. Known floors |

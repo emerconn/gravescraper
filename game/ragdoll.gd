@@ -153,6 +153,8 @@ static func launch(e: Enemy, dir: Vector3, power: float) -> void:
 	e.toss_time = TOSS_TIME if power > 0 else 0.0
 	e.shove(e.toss + Vector3.UP * minf(power * 0.6, 9))
 	e.parts[0].angular_velocity = e.random_direction() * randf_range(2, 9)
+	if e.crawling and power > 5 and e.arena.has("missile"):
+		e.arena.player.knacks.flung.append([e, 0.0])
 
 # By the gravity gun: straight to each point in turn, and the zombie doesn't stop for any enemy on the way.
 # solid: the last point is on a floor or a wall. Otherwise the zombie goes on if no enemy is there. eye: where the player is aiming from, to

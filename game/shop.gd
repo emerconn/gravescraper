@@ -5,6 +5,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
 const Perks := preload("res://game/perks.gd")
+const Nails := preload("res://game/nails.gd")
 const Dressing := preload("res://game/dressing.gd")
 const Floors := preload("res://game/floors.gd")
 const Press := preload("res://game/press.gd")
@@ -46,6 +47,7 @@ var press: Press # Black Forge
 var offers := {} # the other floor, or nothing for the usual one
 var cans: Array[MeshInstance3D] = [] # in the soda machine, and the light behind each
 var lamps: Array[MeshInstance3D] = []
+var tags: Array[Label3D] = [] # and what each can costs
 var taken: Array[String] = [] # sodas that the player has pulled out of this machine
 var hole: Hole # in the mystery box
 var paid := false # the box is the player's until the player has got something out of the box, or the box has got the player
@@ -509,8 +511,9 @@ func build_machine(color: Color) -> void:
 		add_child(one)
 		var name_tag := label(perk.name, Color(perk.color), Vector3(x, 2.02, 0.43), true)
 		name_tag.pixel_size = 0.0018
-		var tag := label("$%d" % (perk.price / (2 if arena.twist() == "infested" else 1)), Color("fff4dc"), Vector3(x, 0.78, 0.43), true)
+		var tag := label("", Color("fff4dc"), Vector3(x, 0.78, 0.43), true)
 		tag.pixel_size = 0.0026
+		tags.append(tag)
 	for y: float in [2.12, 2.48]:
 		add_child(Arena.mesh_box(Vector3(2.1, 0.025, 0.02), Arena.glow(color), Vector3(0, y, 0.425)))
 	light(color, Vector3(0, 1.6, 1.3))
@@ -752,7 +755,7 @@ func build_coffin() -> void:
 	Arena.shadeless(shown)
 	light(color, Vector3(0, 1.4, 0.9))
 	var name_of := label(PERKS[item].name, vivid(color), Vector3(0, 2.36, 0.12)) # no wider than the coffin is, or the name would lie on the next coffin's name
-	name_of.pixel_size = minf(0.0062, 1.24 / (name_of.text.length() * 23.0))
+	name_of.pixel_size = minf(0.0062, (1.24 if not Nails.has("fourth") else 1.08) / (name_of.text.length() * 23.0))
 	says = label(PERKS[item].what, Color("e8e0c8"), Vector3(0, 2.72, 0.3), true) # only the one you look at
 	says.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	for text: Label3D in [name_of, says]:
@@ -826,6 +829,9 @@ func _physics_process(delta: float) -> void:
 			cans[k].scale = cans[k].scale.lerp(Vector3.ONE * (5.0 if mine else 4.4), 0.2)
 			cans[k].visible = sold[k] not in arena.player.perks and sold[k] not in taken
 			lamps[k].visible = cans[k].visible and (mine or randf() > 0.015)
+			var costs := "$%d" % can_price(sold[k]) if can_price(sold[k]) else "FREE"
+			if tags[k].text != costs:
+				tags[k].text = costs
 	if kind == "bench":
 		restock()
 		pick_part(delta)
@@ -860,13 +866,16 @@ func price() -> int:
 		"coffin": return 0
 		"box": return 0 if paid else BOX_PRICE
 		"pap": return 0 if press.at >= 0 else PAP_PRICES[mini(arena.player.weapon().level, 1)] / (2 if arena.twist() == "brutes" else 1)
-		"ammo": return 200 + 50 * arena.wave
-		"heal": return 300 + 50 * arena.wave
-		"soda": return PERKS[item].price / (2 if arena.twist() == "infested" else 1)
+		"ammo": return 200 + 50 * arena.wave if arena.twist() != "gas" else 0
+		"heal": return 300 + 50 * arena.wave if arena.twist() != "gas" else 0
+		"soda": return can_price(item)
 		"way", "bet": return 0
 		"bench": return 0 # each part has a price (bench.gd)
-		"redeal": return 250 << mini(arena.yard.deals - 1, 6) # twice as much each time
-	return Guns.ALL[item].price if kind == "gun" else Kit.ALL[item].price if gifted or arena.twist() != "blackout" and Kit.UNLOCKS.get(arena.wave) != item else 0
+		"redeal": return 250 << mini(arena.yard.deals - 1 - int(Nails.has("shovel")), 6) if arena.yard.deals > int(Nails.has("shovel")) else 0 # twice as much each time
+	return Nails.gun_price(arena, item) if kind == "gun" else Kit.ALL[item].price if gifted or arena.twist() != "blackout" and Kit.UNLOCKS.get(arena.wave) != item else 0
+
+func can_price(id: String) -> int:
+	return Nails.soda(PERKS[id].price / (2 if arena.twist() == "infested" else 1))
 
 # Why the shop can't be used right now, or "" if the shop can.
 func blocked() -> String:
@@ -1030,10 +1039,12 @@ func use() -> void:
 					arena.coop.net.tell("press", [arena.wave, g.id, g.level])
 		"gun":
 			p.loadout.take(item)
+			Nails.surprises(p)
 			arena.play("buy_gun")
 		"soda":
 			var k: int = Soda.sold().find(item)
 			taken.append(item)
+			Nails.drunk = true
 			p.kit.drink(item, cans[k].global_transform)
 			cans[k].hide()
 		"way":

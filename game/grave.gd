@@ -11,6 +11,7 @@ const Strewn := preload("res://game/strewn.gd")
 const Report := preload("res://game/report.gd")
 const Pages := preload("res://game/pages.gd")
 const Lobby := preload("res://game/lobby.gd")
+const Yew := preload("res://game/yew.gd")
 const DEEP := 1.5 # from the bottom to the edge
 const OUTLINE := [Vector2(-1.32, -1.9), Vector2(1.32, -1.9), Vector2(2.05, -0.3), Vector2(1.4, 1.3), Vector2(-1.4, 1.3), Vector2(-2.05, -0.3)] # like a coffin, seen from above. Your feet are at -z
 const EYE := Vector3(0, 0.42, 0.55)
@@ -90,6 +91,7 @@ var lidded := 0.0 # how far the lid is shut
 var lid_walker: Node3D # the walker who lies under the lid with the player
 var leans_in := 0.0
 var around := Node3D.new() # the ground and what stands on the ground, which makes room for the friends' graves
+var yew: Yew # the dead tree behind the grave, with what lasts from climb to climb
 var lobby: Lobby # where friends gather, once the player plays with friends
 var staged := false # a run begins, and the grave is only what the player sees around the player (arrival.gd)
 var parted := 0.0 # how far the grave has turned from a menu into that, 0-1: everything goes in plain view, so nothing goes at once
@@ -132,7 +134,10 @@ func _ready() -> void:
 			e.rags.free()
 			e.rags = null
 		leaners.append({zombie = e, at = Vector3(of[1].x, DEEP, of[1].y), lean = of[2], phase = randf() * 20, near = 0.0, grab = 0.0})
+	yew = Yew.new(self)
+	add_child(yew)
 	pages = Pages.new(self)
+	pages.door(Yew.TAB, yew.opens)
 	write_walls()
 	remember()
 	crumbs.multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE), CRUMBS, "colors", 0)
@@ -156,7 +161,7 @@ func dig() -> void:
 	for i in 70:
 		var at := Vector3(rng.randf_range(-24, 24), DEEP, rng.randf_range(-24, 22))
 		at = Vector3(snappedf(at.x, 2.6), DEEP, snappedf(at.z, 3.4) - 1.0)
-		if absf(at.x) < 3.4 and absf(at.z + 1) < 3.6:
+		if absf(at.x) < 3.4 and absf(at.z + 1) < 3.6 or absf(at.x) < 9.5 and at.z > 3.5: # there stands the dead tree, with the stones of the player's climbs (yew.gd)
 			continue
 		var tall := rng.randf_range(0.7, 1.7)
 		var lean := Vector3(rng.randfn(0, 0.09), rng.randfn(0, 0.12), rng.randfn(0, 0.12))
@@ -341,7 +346,7 @@ func reveal() -> void:
 
 # A player who stands with friends sees the friends, and not the menu's letters under the player's hands.
 func is_read(node: Node3D) -> bool:
-	return is_written() and pages.shows(node) and not (lobby and lobby.stood)
+	return is_written() and pages.shows(node) and not (lobby and lobby.stood) and not yew.wants and yew.up <= 0
 
 # What's on every page, and the first page. The other pages are in pages.gd.
 func write_walls() -> void:
@@ -577,6 +582,8 @@ func carve() -> void:
 			engrave(str(arena.wave), 0.96, 0.38, red)
 			engrave("0", 0.62, 0.15)
 			engrave("NEW BEST" if arena.score >= arena.best and arena.score > 0 else "BEST %s" % hud.thousands(arena.best), 0.43, 0.09, red if arena.score >= arena.best and arena.score > 0 else Color("120f0d"))
+			if yew.total() > 0:
+				engrave("%d COFFIN NAILS" % yew.total(), 0.28, 0.075)
 
 # --- The code for a friend who wants to be the tower ---
 
@@ -1023,6 +1030,7 @@ func _process(delta: float) -> void:
 		lobby.step(delta)
 		if not arena.coop and lobby.is_over():
 			end_lobby()
+	yew.step(delta)
 	hear(delta)
 	arena.air.ambient_light_energy = GLOOM # city.gd puts the light back
 	clear_eyes(delta)
@@ -1203,7 +1211,8 @@ func lean(w: Dictionary, quick: float) -> void:
 		home += home.normalized() * 1.1 * (1 - w.near) * smoothstep(0, 1, parted)
 	if lobby: # the zombies duck while the player stands up in the grave and looks at friends
 		arrives *= 1 - lobby.crowded_out()
-	if arrives <= 0.02 and e.visible and lobby:
+	arrives *= 1 - smoothstep(0, 0.2, yew.up) # and while the player goes to the dead tree
+	if arrives <= 0.02 and e.visible and (lobby or yew.up > 0):
 		e.hide()
 		w.ducks = true
 	elif arrives > 0.02 and w.get("ducks", false): # only a zombie that has ducked: strewn.gd hides others, to make room for bodies
@@ -1319,7 +1328,7 @@ func is_covered(s: Dictionary) -> bool:
 func react(delta: float) -> void:
 	var before := over
 	over = {}
-	if not is_written() or hud.asks():
+	if not is_written() or hud.asks() or yew.up > 0 or yew.wants:
 		return
 	if lobby and lobby.wants_up:
 		says_friends()
@@ -1420,6 +1429,9 @@ func _input(event: InputEvent) -> void:
 	if how == "":
 		return
 	if pages.hears(event): # the player's new key for something
+		get_viewport().set_input_as_handled()
+		return
+	if yew.takes(event):
 		get_viewport().set_input_as_handled()
 		return
 	if not is_written():

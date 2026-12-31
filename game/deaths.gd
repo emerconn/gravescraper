@@ -109,6 +109,8 @@ static func goes_over(e: Enemy) -> void:
 		if not e.unpaid:
 			if e.arena.crane:
 				e.arena.crane.goes_down()
+			if e.arena.has("chute"):
+				e.arena.player.knacks.loads()
 			if evicted:
 				if e.points and (not e.arena.goal or e.arena.goal.pays(e)): # what a coffin promised, but not for enemies who come without end
 					if not hangs:

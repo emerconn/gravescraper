@@ -69,6 +69,11 @@ const TWISTS := {
 	blackout = {name = "BLACKOUT", bad = "no lamps, thick fog", good = "a free drone at the end", from = 2, color = "7adfff"},
 	infested = {name = "INFESTED", bad = "parasites in many", good = "sodas for half the price", from = 4, color = "a8e05a"},
 	brutes = {name = "HEAVYWEIGHTS", bad = "two more brutes", good = "the Black Forge at half the price", from = 4, color = "c04dff"},
+	# Only once the player who leads has nailed the twist to the dead tree (`grown`, nails.gd).
+	march = {name = "SLOW MARCH", bad = "twice as many enemies", good = "no enemy runs", from = 2, color = "c8b48a", grown = true},
+	charity = {name = "CHARITY NIGHT", bad = "enemies pay nothing", good = "take two more coffins", from = 2, color = "7dff8a", grown = true},
+	glass = {name = "GLASS BONES", bad = "blows hurt twice as much", good = "your shots do, too", from = 3, color = "d8f0ff", grown = true},
+	gas = {name = "BAD GAS", bad = "the dead burst a moment later", good = "ammo and bandages are free", from = 3, color = "9ab83a", grown = true},
 }
 const PATCHES := [
 	[["....", ".cc.", "....", "...."], ["#...", "....", "....", "...#"], ["....", "..c.", ".c..", "...."], [".##.", ".#..", "....", "...."], ["....", "...#", "...#", "...."]],
@@ -83,6 +88,7 @@ static var made := {} # the last few maps, because each takes a moment
 static var roofed := {} # the same keys: what `covered` says about the maps
 static var drawing := {} # and the map that another thread is working on: [task, the task's answer]. Never two at once, see `ahead`
 static var picked := {} # floor number: {plan, twist}, where you chose the other one
+static var grown: Array[String] = [] # what the leader has nailed to the dead tree (nails.gd): the twists in there are open
 static var courses := {} # tower and block: the shells of the block's floors
 
 static func block_of(floor_number: int) -> int:
@@ -165,6 +171,13 @@ static func theme(tower: int, floor_number: int) -> Dictionary:
 		return other_theme(tower, floor_number, themes_of(shell(tower, floor_number)))
 	return usual_theme(tower, floor_number)
 
+# Which twists of the dead tree are open: the leader says so, and friends hear that.
+static func opened() -> Array:
+	return grown.filter(func(id: String) -> bool: return id in TWISTS)
+
+static func hears(said: Array) -> void:
+	grown.assign(said.filter(func(id: Variant) -> bool: return id is String and id in TWISTS))
+
 # The other floor you could climb to instead: another plan than this one and the next, and a twist.
 static func other_way(tower: int, floor_number: int) -> Dictionary:
 	if floor_number < 2: # no twist is that early, and a number divided by nothing ends the app on Windows and Linux
@@ -178,7 +191,7 @@ static func other_way(tower: int, floor_number: int) -> Dictionary:
 	var plans := PLANS.keys().filter(func(k: String) -> bool: return k not in taken_plans and (k != "crane" or floor_number > HOIST and usual_plan(tower, floor_number - 1) != "crane"))
 	if rng.randf() < 0.75: # something else altogether
 		plans = plans.filter(func(k: String) -> bool: return PLANS[k].shell != turn_of(tower, floor_number)[0])
-	var twists := TWISTS.keys().filter(func(k: String) -> bool: return TWISTS[k].from <= floor_number)
+	var twists := TWISTS.keys().filter(func(k: String) -> bool: return TWISTS[k].from <= floor_number and (not TWISTS[k].has("grown") or k in grown))
 	var plan: String = plans[rng.randi() % plans.size()]
 	if plan == "crane": # in the fog the player wouldn't see the floor lean
 		twists = twists.filter(func(k: String) -> bool: return k != "blackout")

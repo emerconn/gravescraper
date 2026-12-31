@@ -1502,6 +1502,8 @@ func die() -> void:
 	add_to_group("bodies")
 	if crawling and arena.has("splash"):
 		arena.blast.call_deferred(position + Vector3.UP * 0.4, 3.4, 90)
+	if arena.twist() == "gas" and not boss and position.y > ground - 1:
+		arena.player.knacks.swells(self, not arena.quiet)
 	var fell := not rope.is_empty()
 	if vaults: # the zombie lets go, and the fall is long
 		rising = 0

@@ -416,6 +416,8 @@ static func lose(e: Enemy, i: int) -> void:
 	e.arena.play("crack", e.position)
 	if i > 1 and e.health > 0 and e.arena.has("drinker") and not e.clutch: # zombies in the player's fist lose limbs to other attackers
 		e.arena.player.mend(8)
+	if i > 1 and e.arena.has("trip"):
+		e.arena.player.knacks.trips(e)
 	if i < 2:
 		if not e.boss and e.health > 0:
 			e.doomed = true

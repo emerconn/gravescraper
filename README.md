@@ -43,6 +43,7 @@ Every key and mouse button can be changed on the page CONTROLS of the menu, and 
 - Shots take off chunks, limbs and heads. Headshots pay more. Throw enemies off the roof, cut enemies up, freeze enemies solid.
 - From floor 3 on, a limb you shot off crawls to a grave. Stamp on the limb, or something made of all the limbs climbs out.
 - Some zombies wear what you want: a warhead that burns the city, belts of ammunition, an axe in the skull.
+- Each death brings coffin nails and a gravestone. Behind your grave stands a dead tree (THE DEAD TREE in the grave): nail something to a branch, and the next climb has new upgrades, floors, sodas and starting kits to choose from.
 - Kills earn money for guns, ammo, healing, attachments and two rounds of Black Forge. The mystery box is a coffin with a hole: put your arm in, and hold F to go deeper.
 
 **The edge**

@@ -1168,6 +1168,8 @@ func paint_cross() -> void:
 		ink.draw_circle(at, 2.6, Color(BONE, shown))
 	elif Settings.now.cross < 3:
 		ink.draw_circle(at, 1.1 if not big else 2.4, Color(BONE if not big else GLARING, shown))
+	if p.knacks.breath() > 0.15: # MOMENT OF SILENCE: the ring closes while the player holds still
+		ink.draw_arc(at, 17, -PI / 2, -PI / 2 + TAU * p.knacks.breath(), 28, Color("b06bff") if p.knacks.hushed() else Color(BONE, 0.35), 2.6 if p.knacks.hushed() else 1.4)
 	paint_marker(at)
 	var empty: bool = s.mag and p.weapon().ammo == 0 and p.reloading <= 0 and s.get("mode") != "swing" and not s.has("heat") and not p.weapon().has("away")
 	if empty: # right where you look

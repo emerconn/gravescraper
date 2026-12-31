@@ -105,6 +105,7 @@ func update_gun(delta: float) -> void:
 
 func shoot(g: Dictionary) -> void:
 	var s: Dictionary = g.stats
+	me.knacks.fires()
 	var mode: String = s.get("mode", "bullet")
 	if mode == "well":
 		me.caught = me.caught.filter(func(e) -> bool: return is_instance_valid(e) and e.held > 0)
@@ -259,10 +260,12 @@ func trace(dir: Vector3, pierce: int, from := me.camera.global_position, reach :
 
 # What one hit does. Returns whether the hit saved the player the round.
 func deal(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
-	hurts = int(hurts * (1 + TROPHY * trophies))
+	hurts = int(hurts * (1 + TROPHY * trophies) * me.knacks.harder())
+	var was_alive: bool = hit.collider.health > 0
 	arena.gushes = "sheet" if s.get("pellets", 1) > 3 or s.damage > 400 else "jet"
 	var saves := strikes(hit, s, dir, hurts)
 	arena.gushes = ""
+	me.knacks.hits(hit, was_alive)
 	return saves
 
 func strikes(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:

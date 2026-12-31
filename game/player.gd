@@ -11,6 +11,7 @@ const Limbs := preload("res://game/limbs.gd")
 const Near := preload("res://game/near.gd")
 const Shade := preload("res://game/shade.gd")
 const Stab := preload("res://game/stab.gd")
+const Knacks := preload("res://game/knacks.gd")
 const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
 const Fall := preload("res://game/fall.gd")
@@ -65,6 +66,7 @@ const Keys := preload("res://game/keys.gd")
 const Settings := preload("res://game/settings.gd")
 
 var arena: Node3D
+var born := BASE_HEALTH # and the most health without a soda. Some kits cost health (nails.gd)
 var max_health := BASE_HEALTH
 var health := BASE_HEALTH
 var perks: Array[String] = []
@@ -181,6 +183,7 @@ var girth := 0.0 # how much of the iron coffin is around the player, which enemi
 var smith := Smith.new(self) # what's fitted to your guns
 var loadout := Loadout.new(self) # the guns the player carries
 var shots := Shots.new(self) # what the trigger does, and where a shot goes
+var knacks := Knacks.new(self) # what the upgrades from the dead tree do
 var blows := Blows.new(self) # hitting by hand, with the gun or the scythe
 var ledge := Ledge.new(self) # leaning out over the edge
 var axe: RefCounted # that the player pulled out of an enemy (axe.gd), in the hand or in the belt
@@ -297,6 +300,7 @@ func _physics_process(delta: float) -> void:
 	reach.step(delta)
 	flight.step(delta)
 	last.step(delta)
+	knacks.step(delta)
 	var move := Vector2.ZERO
 	var speed: float = SPEED * weapon().stats.get("run", 1.0) * (1.2 if "feet" in perks else 1.0)
 	if fall.helpless():
@@ -387,6 +391,7 @@ func _physics_process(delta: float) -> void:
 		arms.speed.y -= 2.2 * hard
 		wrist.speed += Vector3(-2.8, randf_range(-0.8, 0.8), randf_range(-1.2, 1.2)) * hard
 		velocity *= 1 - 0.35 * minf(hard, 1)
+		knacks.lands(-falling)
 	jolt()
 	wade()
 	threshold.step(delta, basis * Vector3(move.x, 0, move.y) * speed)
@@ -557,6 +562,7 @@ func dodge(move: Vector2) -> void:
 	wrist.speed += Vector3(-1.4, move.x * 2.4, move.x * 2.6)
 	arena.play("push_off")
 	scuff(-dodge_way, 12)
+	knacks.slides()
 	for e in arena.near(position + dodge_way * 1.2, 1.6):
 		if e not in late:
 			e.stagger(dodge_way + (e.position - position).normalized() * 0.6, 6)
@@ -1059,7 +1065,7 @@ func add_perk(id: String) -> void:
 	perks.append(id)
 	guns.map(loadout.stock)
 	if id == "skull":
-		max_health = BASE_HEALTH + 75
+		max_health = born + 75
 		health = max_health
 
 func mend(amount: int) -> void:
@@ -1103,13 +1109,14 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 		damage = edge.takes(damage, from)
 		if damage <= 0:
 			return
-	damage = smith.blocks(damage, from) if not bite else damage
+	damage = (smith.blocks(damage, from) if not bite else damage) * (2 if arena.twist() == "glass" else 1)
 	if arena.collapse: # down there enemies cost the player time
 		damage = arena.collapse.takes(damage, from)
 	safe = HURT_DELAY
 	shots.trophies = 0
 	health = maxi(health - damage, 0)
 	arena.Epitaph.hurts(arena, from)
+	knacks.struck(from)
 	var side := to_local(from)
 	arena.hud.hurt_flash(atan2(side.x, -side.z))
 	rattle(0.75 + damage * 0.015)
@@ -1157,9 +1164,11 @@ func done_for(from: Vector3) -> void:
 
 # Whatever you drank is gone when you die, also if you get up again (the user). What the coffins gave you stays.
 func lose_sodas() -> void:
+	if knacks.keeps_sodas():
+		return
 	for id: String in Kit.Soda.sold():
 		perks.erase(id)
-	max_health = BASE_HEALTH
+	max_health = born
 	guns.map(loadout.stock)
 
 # A friend helped you, or the fight is over.

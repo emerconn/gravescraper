@@ -257,6 +257,7 @@ func climb() -> void:
 	await in_order([0, 1])
 	await enter_room(false)
 	var p = a.player
+	a.Floors.grown.assign(["march", "glass"] if who == 0 else ["gas"]) # each player's own tree (nails.gd), and the first player leads
 	bad_line = true
 	var jumps := []
 	watch_zombies(jumps)
@@ -273,6 +274,7 @@ func climb() -> void:
 	check(a.wave == 3, "the players clear and climb two floors together (floor %d, %d alive, %d to come, score %d)" % [a.wave, a.alive, a.to_spawn, a.score])
 	check(jumps.size() < 3, "nobody jumps about, also when the line stops for a moment (%d) %s" % [jumps.size(), jumps.slice(0, 8)])
 	check(absf(p.position.y - 2 * a.FLOOR_H) < 0.3, "everybody is upstairs (%.1f m)" % p.position.y)
+	check(a.Floors.grown == ["march", "glass"], "the choice of floors comes from the tree of the player who leads %s" % [a.Floors.grown])
 	await same("the third floor")
 
 func watch_zombies(jumps: Array) -> void:

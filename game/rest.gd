@@ -1620,7 +1620,8 @@ func booted() -> bool:
 			for k in 4:
 				arena.mark(s.at() + Vector3(randfn(0, 0.16), -0.08, randfn(0, 0.16)), Vector3.UP, randf_range(0.2, 0.5))
 		else:
-			s.kick((ahead * randf_range(9, 12) + p.basis.x * randfn(0, 0.9) + Vector3.UP * randf_range(5, 6.4)))
+			s.kick(ahead * randf_range(9, 12) + p.basis.x * randfn(0, 0.9) + Vector3.UP * randf_range(5, 6.4) if "penalty" not in p.perks else p.knacks.shoots(s.at()))
+			p.knacks.kicked.append([s.b, 0.0])
 	if near:
 		arena.hud.learn.call("stamp")
 		arena.play("heel_pulp" if down else "heel_flick")

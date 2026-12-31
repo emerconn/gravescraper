@@ -17,12 +17,14 @@ const RIGHT := [1.38, 1.215, 1.05, 0.885, 0.72, 0.555, 0.39] # and the seven but
 const FEET := {x = [-0.76, 0.0, 0.76], y = [0.755, 0.64, 0.525]}
 const TURNS := {line = 0.24, apart = 0.03} # seconds a line needs to turn over, and until the next line follows
 const ENDS := 1.5 # when all lines have turned over
+const ROOM := 2.5 # metres for all tabs together
 
 var grave: Node3D
 var hud: CanvasLayer
 var page := FIRST # which one is open
 var names: Array[String] = [FIRST, "GRAPHICS", "CONTROLS", "COMFORT", "SOUND"]
 var writers := {} # of each page: what writes the page
+var doors := {} # of a tab that leads out of the grave (yew.gd): what a click does, instead of opening a page
 var writes := "" # the page that is being written, "" for what is on every page
 var done := {FIRST: true} # which pages have been written
 var turned := 9.0 # seconds since the player opened the page
@@ -42,6 +44,10 @@ func add(name: String, writer: Callable) -> void:
 	done.erase(name)
 	hang_tabs()
 
+# A tab that opens no page.
+func door(name: String, leads: Callable) -> void:
+	doors[name] = leads
+
 # The page is gone, with everything that was written on the page.
 func drop(name: String) -> void:
 	if name not in names:
@@ -59,19 +65,22 @@ func drop(name: String) -> void:
 
 # The tabs, side by side with the same gaps whatever the names.
 func hang_tabs() -> void:
-	var size := 0.052
-	var gap := 0.13
-	var wide: Array = names.map(func(n: String) -> float: return Letters.signs.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * size / (48 * 0.714))
-	var all: float = wide.reduce(func(a: float, b: float) -> float: return a + b, 0.0) + gap * (names.size() - 1)
+	var tabs: Array = names + doors.keys()
+	var long: float = tabs.reduce(func(sum: float, n: String) -> float: return sum + Letters.signs.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x / (48 * 0.714), 0.0)
+	var fits := minf(1, ROOM / (long * 0.052 + 0.13 * (tabs.size() - 1))) # with FRIENDS and more the letters get a little smaller, or the outer tabs would stand in the side walls
+	var size := 0.052 * fits
+	var gap := 0.13 * fits
+	var wide: Array = tabs.map(func(n: String) -> float: return Letters.signs.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * size / (48 * 0.714))
+	var all: float = wide.reduce(func(a: float, b: float) -> float: return a + b, 0.0) + gap * (tabs.size() - 1)
 	for s: Dictionary in grave.spots.filter(func(t: Dictionary) -> bool: return t.has("tab")):
 		for n: Node3D in [s.name, s.line]:
 			grave.writing.erase(n)
 			n.queue_free()
 		grave.spots.erase(s)
 	var x := -all / 2
-	for i in names.size():
-		var tab: Dictionary = grave.button(x + wide[i] / 2, TABS, func() -> String: return names[i], opens.bind(names[i]), size, 0.1, 1)
-		tab.tab = names[i]
+	for i in tabs.size():
+		var tab: Dictionary = grave.button(x + wide[i] / 2, TABS, func() -> String: return tabs[i], opens.bind(tabs[i]), size, 0.1, 1)
+		tab.tab = tabs[i]
 		tab.area = Rect2(x - gap / 2, TABS - 0.055, wide[i] + gap, 0.11)
 		tab.long = wide[i] + 0.03 # of the red line
 		x += wide[i] + gap
@@ -90,6 +99,9 @@ func has(spot: Dictionary) -> bool:
 	return spot.get("page", "") in ["", page]
 
 func opens(name: String) -> void:
+	if name in doors:
+		doors[name].call()
+		return
 	if name == page or name not in names:
 		return
 	page = name

@@ -13,6 +13,8 @@ money [amount]      10000 if you don't say
 health [amount]     heals you, or adds this much, even past your most. health -90 leaves next to nothing
 ammo                endless ammo (again to turn off)
 perk <name|all>
+tree                to the dead tree in your cemetery
+tree <all, bare, real, a number, or a name>   all: everything hangs there, tree 50: 50 coffin nails, tree digger: only that, bare: nothing. Nothing is saved then. real: your own tree again
 box [rag, rounds, steel, wonder, machine, hair, wet, warm, breath or whole]
                     to the mystery box. The next player who reaches in finds that
 carry <what>        an enemy comes who wears a bomb, ammo or an axe
@@ -67,7 +69,8 @@ address <1.2.3.4>    where friends find you on the internet, when you have opene
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
+const HARMLESS := ["help", "tree", "lobby", "arrive", "sound", "fps", "dots", "vsync", "pause", "report", "crash", "try", "wait", "address", "haunt", "see", "boxes"] # a climb with one of the other commands brings no coffin nails (nails.gd)
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
 const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth"] # and everything else that `go` finds
@@ -152,6 +155,7 @@ func names(command: String) -> Array:
 		"give": return Guns.ALL.keys() + Shop.Kit.ALL.keys() + Guns.FITS.keys()
 		"bet": return arena.Bets.ALL.keys() + ["won", "lost"]
 		"perk": return ["all"] + Shop.PERKS.keys()
+		"tree": return ["all", "bare", "real"] + arena.Nails.ALL.keys()
 		"box": return arena.Player.Reach.DARES
 		"carry": return arena.Carrier.ALL
 		"drop": return DROPS.keys()
@@ -232,6 +236,8 @@ func run(line: String) -> String:
 		return ""
 	var arg := words[1] if words.size() > 1 else ""
 	var number := int(words[-1]) if words.size() > 1 and words[-1].is_valid_int() else -1
+	if words[0] not in HARMLESS:
+		arena.Nails.helped = true # such a climb brings no coffin nails
 	match words[0]:
 		"help": return HELP
 		"god": return do_god()
@@ -241,6 +247,7 @@ func run(line: String) -> String:
 		"give": return do_give(arg, number)
 		"pap": return do_pap(number)
 		"perk": return do_perk(arg)
+		"tree": return do_tree(arg, number)
 		"box": return do_box(arg)
 		"drop": return do_drop(arg)
 		"carry": return do_carry(arg)
@@ -370,6 +377,38 @@ func do_perk(arg: String) -> String:
 		if id not in p.perks:
 			p.add_perk(id)
 	return "Perks: " + ", ".join(p.perks)
+
+# Shows the tree, with whatever the player wants to try. From then on nothing of the tree is saved, until the app starts again or the player says `real`.
+func do_tree(arg: String, number: int) -> String:
+	var nails = arena.Nails
+	var id := find(arg, nails.ALL) if arg not in ["", "all", "bare", "real"] and number < 0 else ""
+	if arg == "real":
+		nails.tries = false
+		nails.begins(arena)
+	elif arg:
+		nails.tries = true
+		nails.real = false
+		if arg == "bare":
+			nails.starts_over()
+		elif number >= 0:
+			nails.nails = number
+		elif arg == "all" or id:
+			for one: String in nails.ALL if arg == "all" else [id]:
+				if one not in nails.open:
+					nails.open.append(one)
+			if id in nails.KITS:
+				nails.kit = id
+				nails.packs(arena)
+		else:
+			return "Which? all, bare, real, a number of nails, " + ", ".join(nails.ALL.keys())
+		arena.Floors.grown.assign(nails.open)
+	if not arg and DisplayServer.get_name() != "headless" and not arena.over:
+		hide()
+		arena.hud.lie_down()
+		arena.playing = false
+		arena.hud.grave.open("menu" if arena.wave < 1 else "pause")
+		arena.hud.grave.yew.opens()
+	return "%d nails, %d of %d on the tree" % [nails.nails, nails.open.size(), nails.ALL.size()]
 
 func do_box(arg: String) -> String:
 	var p = arena.player

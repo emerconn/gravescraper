@@ -1,0 +1,58 @@
+---
+paths:
+  - "game/nails.gd"
+  - "game/yew.gd"
+  - "game/knacks.gd"
+  - "test/test_graveyard.gd"
+---
+
+# The dead tree: what lasts from one climb to the next
+
+The user (issue 7): the tree mostly unlocks options, with one branch for each build, and could look like a graveyard of the player's past runs, where each death adds a stone and earns something to spend. A tree that mainly made the player stronger would make the early floors boring. The most important thing to keep: the tree gives more to choose from, and hardly any strength.
+
+## Files
+
+| File | What the file does |
+|---|---|
+| `game/nails.gd` | What hangs on the tree and what each thing costs, the coffin nails, the file, what a climb pays, the kits and the changed prices. |
+| `game/yew.gd` | The place: the tree behind the player's grave, the gravestones of the climbs, the axe, the words on the display. |
+| `game/knacks.gd` | What the new upgrades, sodas and the twists BAD GAS and GLASS BONES do. |
+
+## Add something
+
+- **A new thing on the tree** is a line in `ALL` (`nails.gd`) and a place in `HANGS` (`yew.gd`). `after` names what has to hang there first, always on the same branch.
+- **A new upgrade** is also a line in `perks.gd` with `grown = true`, and **a new twist** a line in `TWISTS` (`floors.gd`) with `grown = true`. Without `grown` an upgrade or a twist is open from the first climb, and that is right for most new things.
+- **Everything that was in the game before the tree** is open from the first climb: 22 upgrades, 5 twists, every gun and soda. New guns and floors stay open as well, unless there is a reason.
+- **What an upgrade does** is a function in `knacks.gd`, called with one line from where the effect happens. `player.knacks` is there for every player.
+
+## Nails
+
+- **What a climb pays** (`PAYS`): one nail for each cleared floor after floor 1, two for each floor reached for the first time, one for a job, three for a boss, five for getting out, two for the first death ever. Floor 1 alone pays nothing, so dying there again and again is worth nothing.
+- **How fast:** a player who dies on floors 3 to 6 brings home 2 to 10 nails, and nothing costs more than 7. The whole tree costs some 120 nails, 15 to 25 climbs.
+- **A player who leaves in the middle of a climb** (`quit` in `arena.gd`) gets the nails so far, and a stone.
+- **A friend who joins on floor 5** is only paid from floor 5 on (`since`), and gets no record for floors that others have climbed.
+- **Help from the console** (every command that is not in `HARMLESS`, `console.gd`) makes the climb worth nothing.
+
+## Saving
+
+- **The file** is `graveyard.cfg` beside the settings, saved like the settings (`Settings.saves`). Whatever is broken in the file counts as missing.
+- **Nothing is saved** (`real`) in tests, in pictures and in things to try. After `tree` in the console nothing is saved either, until the app starts again or `tree real`, but the tree of the console stays through deaths, so that the player can try a kit.
+- **Start over:** three blows with the axe beside the tree, within five seconds of each other. Everything is gone: nails, stones, records.
+
+## With friends
+
+- **Every player has a tree alone.** Coffins, sodas, prices and kits belong to one player anyway, so different trees never meet.
+- **Twists are the leader's**, because everybody has to see the same two gravestones. The leader says at the end of each floor which twists of the tree are open (`clear`), and `state` tells a late friend (`Floors.grown`). `is_offered` in `coop.gd` refuses every other way.
+- **BAD GAS:** every machine shows the body swell and burst and hurts the machine's own player, but only the machine of the player who killed the enemy hurts enemies.
+
+## The place
+
+- **Behind the player's head** (`STANDS`), because before the grave stand the stones of the player's escapes, the leaning zombies and the friends' graves. The moon shines on the tree from the side of the player.
+- **The way there** is the tab THE DEAD TREE, a door and no page (`door` in `pages.gd`), so `names` stays the list of pages. The tab glows while the player can pay for something. Who has set VIEW MOVEMENT to nothing is there at once.
+- **Built when the player first goes there**, hidden otherwise: no frame and no light is lost in the menu.
+- **What the player reads** is only about the thing under the mouse, in three lines. Everything else says what the thing is without words: colour and flame for what the player owns, a black shape with a price for the rest, no price for what the branch hasn't grown to yet.
+- **THE HANGED MAN** starts with the rope and nothing else on purpose: a kit costs something, so no kit is the right choice every time.
+
+## Sound
+
+All cues are borrowed: `hammer_blow` for each nail, `caw` and `lid` for the last nail, `sod_heaves` and `stone_seats` for the stone of the last climb, `nail_slip` for the counting, `axe_timber` for the axe. The wishes for sounds of the tree's own are in [the Codex sound log](https://github.com/emerconn/gravescraper/issues/40).

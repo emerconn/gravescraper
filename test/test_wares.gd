@@ -128,7 +128,10 @@ func two_ways(a, p) -> void:
 				stands.soda.item = "skull"
 				check(kinds.get("host", 0) > 14 and stands.soda.price() == 1250, "INFESTED: parasites in many, and sodas are cheap (%d of 80, $%d)" % [kinds.get("host", 0), stands.soda.price()])
 			"brutes": check(brutes >= 2 and pressed, "HEAVYWEIGHTS: brutes, and Black Forge")
-		if id != "crowd":
+			"march": check(many == 44 and pays == 50 and not kinds.has("runner"), "SLOW MARCH: twice as many, and no enemy runs (%d, %s)" % [many, kinds])
+			"charity": check(many == 22 and pays == 0 and a.yard.picks == 3, "CHARITY NIGHT: no money, and two more coffins ($%d, %d)" % [pays, a.yard.picks])
+			"gas": check(stands.ammo.price() == 0 and stands.heal.price() == 0, "BAD GAS: ammo and bandages are free")
+		if id not in ["crowd", "march", "charity"]:
 			check(many == 22 and pays == 50, "%s: as many as ever, for the usual money" % id)
 	a.Floors.picked.clear()
 	a.go_to_floor(4)

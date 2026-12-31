@@ -1,0 +1,448 @@
+extends "res://test/test_fps.gd"
+# The dead tree and what lasts from climb to climb (nails.gd, yew.gd), and what the upgrades from the tree do (knacks.gd).
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_graveyard.gd -- graveyard
+
+const Nails := preload("res://game/nails.gd")
+const Settings := preload("res://game/settings.gd")
+const FILE := "user://graveyard_of_the_suite.cfg"
+
+func _initialize() -> void:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["table", "nothing_saved", "climbs", "place", "kits", "stands", "ways_up", "throws", "shots_and_ice", "sodas"]:
+		Nails.path = Nails.FILE
+		Nails.tries = false
+		await call(part)
+	DirAccess.remove_absolute(FILE)
+	await finish()
+
+# The tree as after some climbs, and nothing of that is saved.
+func grown(ids: Array, nails := 0) -> void:
+	Nails.tries = true
+	Nails.real = false
+	Nails.nails = nails
+	Nails.open.assign(ids)
+	Nails.kit = ""
+	Nails.stones = []
+	Nails.deepest = 0
+
+# Everything on the tree can be reached and paid for, and says what the thing does in few words.
+func table() -> void:
+	var a: Node3D = await new_game()
+	var cost := 0
+	var lost := []
+	var long := []
+	for id: String in Nails.ALL:
+		var of: Dictionary = Nails.ALL[id]
+		cost += of.price
+		if of.on not in Nails.BRANCHES or of.has("after") and Nails.ALL[of.after].on != of.on or id not in a.hud.Grave.Yew.HANGS:
+			lost.append(id)
+		if Nails.name_of(id).length() > 24 or Nails.what_of(id).length() > 88 or id in a.Perks.ALL and Nails.what_of(id).length() > 42:
+			long.append(id)
+	check(Nails.ALL.size() == 30 and lost.is_empty(), "thirty things hang on the tree, each on a branch %s" % [lost])
+	check(long.is_empty(), "and each says in few words what the thing does %s" % [long])
+	check(cost > 90 and cost < 160, "the whole tree costs %d nails" % cost)
+	var hidden: Array = a.Perks.ALL.keys().filter(func(id: String) -> bool: return a.Perks.ALL[id].has("grown")) + a.Floors.TWISTS.keys().filter(func(id: String) -> bool: return a.Floors.TWISTS[id].has("grown"))
+	check(hidden.size() == 14 and hidden.all(func(id: String) -> bool: return id in Nails.ALL), "whatever is hidden at first hangs on the tree")
+	var rng := RandomNumberGenerator.new()
+	var dealt := {}
+	for i in 300:
+		rng.seed = i
+		for id: String in a.Perks.deal([], 3, rng):
+			dealt[id] = true
+	check(dealt.size() == 22 and dealt.keys().all(func(id: String) -> bool: return not a.Perks.ALL[id].has("grown")), "a new player finds every old upgrade in the coffins, and none from the tree (%d)" % dealt.size())
+	Nails.open.assign(Nails.ALL.keys())
+	for i in 600:
+		rng.seed = i
+		for id: String in a.Perks.deal([], 3, rng):
+			dealt[id] = true
+	check(dealt.size() == 32, "and later the new upgrades as well (%d)" % dealt.size())
+	Nails.open.clear()
+	a.free()
+
+func nothing_saved() -> void:
+	var a: Node3D = await new_game()
+	check(not Nails.real and Nails.open.is_empty() and Nails.nails == 0, "in a test the tree is bare, and nothing is saved")
+	a.hud.console.run("tree 7")
+	a.hud.console.run("tree march")
+	check(Nails.tries and not Nails.real and Nails.nails == 7 and Nails.has("march") and "march" in a.Floors.grown, "the console gives nails and hangs things up")
+	a.free()
+	a = await new_game()
+	check(Nails.nails == 7 and Nails.has("march"), "which is still there after a death")
+	a.hud.console.run("tree real")
+	check(Nails.nails == 0 and not Nails.has("march"), "until the player wants the player's own tree back")
+	a.free()
+
+# A player climbs, dies, and finds the nails again in the next game.
+func climbs() -> void:
+	DirAccess.remove_absolute(FILE)
+	Nails.path = FILE
+	var a: Node3D = await new_game()
+	check(Nails.real and Nails.nails == 0, "a new player has no nails")
+	a.go_to_floor(1)
+	a.wave = 1
+	a.Epitaph.death = 3
+	a.game_over()
+	check(Nails.nails == Nails.PAYS.first and Nails.stones.size() == 1 and Nails.stones[0][0] == 1, "the first death brings %d nails and a stone, even on floor 1" % Nails.nails)
+	a.free()
+	a = await new_game()
+	check(Nails.nails == Nails.PAYS.first and Nails.stones.size() == 1 and Nails.deepest == 1, "the next game knows that")
+	a.wave = 1
+	Nails.since = 1
+	a.game_over()
+	check(Nails.nails == Nails.PAYS.first and Nails.stones.size() == 2, "a second death on floor 1 brings a stone and no nails")
+	a.free()
+	a = await new_game()
+	Nails.since = 1
+	a.wave = 6
+	for n in range(1, 6):
+		a.player.last.settled[n] = 0
+	a.player.guns.assign([a.Guns.make("pistol"), a.Guns.make("smg")])
+	a.player.perks.assign(["feet", "kin"])
+	var jobs := range(1, 6).filter(func(n: int) -> bool: return a.Goals.of(1, n) != "").size()
+	a.game_over()
+	var due: int = 4 * Nails.PAYS.floor + 5 * Nails.PAYS.record + Nails.PAYS.boss + jobs * Nails.PAYS.job
+	check(Nails.nails == Nails.PAYS.first + due and Nails.gain.size() >= 3, "five floors, a boss and a record bring %d nails (%s)" % [due, Nails.gain])
+	check(Nails.gun == "smg" and Nails.perk == "kin" and Nails.deepest == 6, "and the tree remembers the gun, an upgrade and the floor")
+	a.game_over()
+	check(Nails.stones.size() == 3, "one climb is one stone")
+	var before: int = Nails.nails
+	check(Nails.buys("slam") and not Nails.buys("slam") and not Nails.buys("trip") and Nails.nails == before - Nails.ALL.slam.price, "a thing is paid once, and never before the thing that has to hang there first")
+	a.free()
+	a = await new_game()
+	check(Nails.has("slam") and Nails.nails == before - Nails.ALL.slam.price, "and hangs there in the next game")
+	a.hud.console.run("money 5")
+	a.wave = 9
+	a.game_over()
+	check(Nails.stones.size() == 3, "a climb with help from the console brings nothing")
+	a.free()
+	a = await new_game()
+	Nails.since = 5 # a friend who came in later
+	a.wave = 6
+	for n in range(1, 6):
+		a.player.last.settled[n] = 0
+	before = Nails.nails
+	a.game_over()
+	check(Nails.nails - before == Nails.PAYS.floor + Nails.PAYS.boss, "a friend who joins on floor 5 is only paid from there on (%d)" % (Nails.nails - before))
+	Nails.starts_over()
+	a.free()
+	a = await new_game()
+	check(Nails.nails == 0 and Nails.open.is_empty() and Nails.stones.is_empty(), "a player can start over")
+	a.free()
+	var broken := ConfigFile.new()
+	for key: String in ["nails", "open", "stones", "kit", "gun"]:
+		broken.set_value("tree", key, {nails = "many", open = [3, "slam", "nonsense"], stones = [[1], "x", [2, 3, 4, "", 5, true]], kit = "will", gun = 9}[key])
+	broken.save(FILE)
+	a = await new_game()
+	check(Nails.nails == 0 and Nails.open == ["slam"] and Nails.stones.size() == 1 and Nails.kit == "" and Nails.gun == "", "a broken file never stops the game")
+	a.free()
+	DirAccess.remove_absolute(FILE)
+
+# The player goes to the tree with a click on the tab, nails something up, and comes back.
+func place() -> void:
+	var a: Node3D = await new_game()
+	grown(["slam"], 5)
+	Nails.stones = [[3, 120, 4, "FOUR AT ONCE", 5, false], [6, 0, 3, "", 2, true]]
+	a.need_mouse = true # or the grave shuts at once
+	a.playing = false
+	a.hud.lie_down()
+	var grave: Node3D = a.hud.grave
+	grave.open("menu")
+	await frames(5)
+	var tab: Array = grave.spots.filter(func(s: Dictionary) -> bool: return s.get("tab", "") == grave.Yew.TAB)
+	check(tab.size() == 1, "a tab leads to the tree")
+	tab[0].use.call()
+	var yew: Node3D = grave.yew
+	for i in 300:
+		await frames(1)
+		if yew.up >= 1:
+			break
+	check(yew.up >= 1 and yew.visible and yew.things.size() == 30 and yew.stones.size() == 2 and grave.pages.page == "MENU", "the player stands before the tree, with a stone for each climb")
+	check(not grave.writing.any(func(n: Node3D) -> bool: return n.visible), "no writing of the grave is in the way")
+	var seen := []
+	var size: Vector2 = root.get_visible_rect().size
+	for id: String in yew.things:
+		grave.pointer = grave.eye.unproject_position(yew.to_global(yew.things[id].at))
+		await frames(1)
+		if yew.over != id or not Rect2(Vector2.ZERO, size).has_point(grave.pointer):
+			seen.append([id, yew.over, grave.pointer])
+	check(seen.is_empty(), "the mouse finds everything that hangs there %s" % [seen])
+	yew.over = "trip"
+	yew.uses("trip")
+	yew.uses("chute")
+	check(Nails.has("chute") and not Nails.has("trip") and Nails.nails == 1, "a click pays for what the branch has grown to, and for nothing else")
+	check(not yew.things.chute.own.visible, "the nails go in one by one")
+	await frames(90)
+	check(yew.things.chute.own.visible and yew.things.missile.tag.visible and not yew.things.rites.tag.visible, "then the thing hangs there in colour")
+	yew.hits()
+	yew.hits()
+	await frames(320)
+	check(yew.chops == 0 and Nails.has("chute"), "two blows with the axe do nothing for good")
+	for i in 3:
+		yew.hits()
+	check(Nails.open.is_empty() and yew.stones.is_empty(), "three blows cut everything down")
+	yew.closes()
+	for i in 300:
+		await frames(1)
+		if yew.up <= 0:
+			break
+	check(not yew.visible and grave.writing.any(func(n: Node3D) -> bool: return n.visible), "and the player lies in the grave again, with the writing on the walls")
+	a.free()
+
+func kits() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	grown(Nails.KITS)
+	Nails.perk = "kin"
+	var ids := func() -> Array: return p.guns.map(func(g: Dictionary) -> String: return g.id)
+	Nails.takes("digger", a)
+	await frames(2)
+	check(ids.call() == ["pistol", "sawed_off"] and p.max_health == 75 and p.health == 75, "GRAVEDIGGER: a sawed-off, and less health %s" % [ids.call()])
+	p.add_perk("skull")
+	check(p.max_health == 150, "THICK SKULL counts from there")
+	Nails.takes("hanged", a)
+	check(ids.call() == ["hangman"] and p.max_health == 100 and p.perks.is_empty(), "THE HANGED MAN: only the rope")
+	Nails.takes("bearer", a)
+	check(p.kit.have[0] == "drone" and p.hook.has and ids.call() == ["pistol"], "PALLBEARER: a drone and the hook")
+	a.wave = 1
+	a.cash = 0
+	a.earn(100)
+	check(a.cash == 0 and a.score == 100, "and floor 1 pays nothing")
+	a.wave = 0
+	Nails.takes("barman", a)
+	check(p.perks == ["hands"] and Nails.soda(2000) == 3000, "BARTENDER: QUICK HANDS, and dear sodas")
+	Nails.takes("will", a)
+	check(p.perks == ["kin"] and p.max_health == 75, "LAST WILL: an upgrade of the last climb")
+	Nails.takes("will", a)
+	check(Nails.kit == "" and ids.call() == ["pistol"] and p.max_health == 100 and p.perks.is_empty(), "a second click takes the kit away again")
+	a.wave = 2
+	Nails.takes("digger", a)
+	check(ids.call() == ["pistol"], "during a climb nothing changes")
+	a.free()
+	Nails.kit = "digger"
+	a = await new_game()
+	check(a.player.guns.size() == 2, "and the next climb begins with the kit")
+	a.free()
+
+func stands() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	grown(["shovel", "peace", "fourth", "heir", "trade", "surprise", "happy"])
+	Nails.gun = "minigun"
+	var market := func(n: int) -> Dictionary:
+		a.go_to_floor(n)
+		a.timer = INF
+		a.to_spawn = 0
+		p.perks.clear()
+		over_at_once(a)
+		await frames(60)
+		var all := {}
+		for s in get_nodes_in_group("shops"):
+			if s.get_parent() == a.level:
+				all[s.kind] = s
+		return all
+	var there: Dictionary = await market.call(1)
+	check(there.gun.item == "minigun" and there.gun.price() == Nails.HEIR_PRICE, "HEIRLOOM: floor 1 sells the gun the player died with")
+	check(a.yard.coffins.size() == 4 and there.redeal.price() == 0, "FOURTH COFFIN and FREE SHOVEL")
+	var close := []
+	for c: Node3D in a.yard.coffins + [there.redeal]:
+		for other: Node3D in a.yard.coffins + [there.redeal, there.kit] + ([there.bet] if there.has("bet") else []):
+			if c != other and Vector2(c.position.x - other.position.x, c.position.z - other.position.z).length() < 0.85:
+				close.append([c.item, other.kind])
+	check(close.is_empty(), "and no coffin stands in another stand %s" % [close])
+	there.redeal.use()
+	check(a.yard.deals == 2 and there.redeal.price() == 250, "only the first DIG AGAIN is free")
+	await frames(30)
+	var left: Array = a.yard.coffins.slice(1).map(func(c: Node3D) -> String: return c.item)
+	a.yard.coffins[0].use()
+	check(Nails.buried == left, "REST IN PEACE: the others stay buried %s" % [left])
+	var rng := RandomNumberGenerator.new()
+	var back := 0
+	for i in 100:
+		rng.seed = i
+		back += a.Perks.deal(Nails.buried, 4, rng).filter(func(id: String) -> bool: return id in left).size()
+	check(back == 0, "for the whole climb")
+	there = await market.call(2)
+	check(there.soda.can_price("skull") == 0, "HAPPY HOUR: the first can is free")
+	Nails.drunk = true
+	check(there.soda.can_price("skull") == 2500, "and the second is not")
+	p.guns.assign([a.Guns.make("pistol"), a.Guns.make("rifle")])
+	p.loadout.equip(1)
+	there.gun.item = "revolver"
+	check(there.gun.price() == 1200 - 750, "TRADE-IN: the old gun pays half of what a new one costs")
+	a.cash = 5000
+	there.gun.use()
+	check(p.weapon().id == "revolver" and p.weapon().get("fit", "") != "" and a.cash == 5000 - 450, "SURPRISE INSIDE: a special part is on the new gun (%s)" % p.weapon().get("fit", ""))
+	a.free()
+
+# A choice of floors that the leader's tree brings.
+func ways_up() -> void:
+	var a: Node3D = await new_game()
+	grown([])
+	var twists := func() -> Dictionary:
+		var found := {}
+		for tower in range(1, 60):
+			for n in [3, 4, 6, 9]:
+				found[a.Floors.other_way(tower, n).twist] = true
+		return found
+	a.Floors.grown.clear()
+	check(twists.call().keys().all(func(id: String) -> bool: return not a.Floors.TWISTS[id].has("grown")), "no twist of the tree comes before the tree has the twist")
+	a.Floors.grown.assign(["march", "gas"])
+	var now: Dictionary = twists.call()
+	check(now.has("march") and now.has("gas") and not now.has("glass"), "and later only what the leader has nailed up %s" % [now.keys()])
+	var p = a.player
+	a.Floors.picked = {6: {plan = "yard", twist = "glass"}}
+	a.go_to_floor(6)
+	a.timer = INF
+	p.health = 100
+	p.safe = -1.0
+	p.hurt(20, p.position + Vector3.FORWARD)
+	check(p.health == 60 and p.knacks.harder() == 2.0, "GLASS BONES: blows and shots do twice as much (%d)" % p.health)
+	a.Floors.picked = {6: {plan = "yard", twist = "gas"}}
+	a.go_to_floor(6)
+	a.timer = INF
+	a.alive = 9
+	var spot: Vector3 = p.position + Vector3(4, 0, 0)
+	var one = dummy(a, spot)
+	var beside := []
+	for k in 5: # an enemy sometimes clings to life for a moment, but never all of five
+		beside.append(dummy(a, spot + Vector3(1.4, 0, k * 0.8 - 1.6)))
+		beside[k].health = 40
+	one.hurt(200000)
+	check(beside.all(func(e) -> bool: return e.health > 0), "BAD GAS: there is a moment to get away")
+	await frames(110)
+	check(beside.any(func(e: Variant) -> bool: return not is_instance_valid(e) or e.health <= 0), "then the body bursts, and takes along the next enemy")
+	a.free()
+
+func range_with(perks: Array) -> Array:
+	var a: Node3D = await on_the_range()
+	var p = a.player
+	for id: String in perks:
+		p.add_perk(id)
+	p.guns.assign([a.Guns.make("revolver")])
+	p.loadout.equip(0)
+	p.position = Vector3(18, 0, 3)
+	p.rotation.y = PI
+	clear(a)
+	await frames(30)
+	return [a, p]
+
+# HARD LANDING, GOLDEN PARACHUTE, MEAT MISSILE, PENALTY KICK and TRIP HAZARD.
+func throws() -> void:
+	var on: Array = await range_with(["slam", "chute", "missile", "penalty", "trip"])
+	var a: Node3D = on[0]
+	var p = on[1]
+	var near = dummy(a, Vector3(18, 0, 5))
+	p.velocity.y = p.JUMP
+	await frames(70)
+	check(not near.thrown and near.health == 100000, "a jump on level ground does nothing")
+	p.position.y = 1.6
+	p.velocity = Vector3.UP * p.JUMP
+	await frames(60)
+	check(near.thrown or near.health < 100000, "HARD LANDING: a jump from higher up floors enemies")
+	clear(a)
+	p.weapon().ammo = 1
+	var rounds: int = p.weapon().reserve
+	p.knacks.loads()
+	check(p.weapon().ammo == p.weapon().stats.mag and p.weapon().reserve == rounds - p.weapon().stats.mag + 1, "GOLDEN PARACHUTE: the rounds come out of the player's reserve")
+	var crawler = dummy(a, Vector3(18, 0, 5))
+	Wounds.start_legless(crawler)
+	var target = dummy(a, Vector3(18, 0, 11))
+	target.health = 60
+	await frames(3)
+	crawler.launch(Vector3.BACK, 14)
+	check(p.knacks.flung.size() == 1, "MEAT MISSILE: the crawler is on the way")
+	await frames(150)
+	check(p.knacks.flung.is_empty() and (not is_instance_valid(crawler) or crawler.health <= 0), "and explodes")
+	clear(a)
+	var tripped = dummy(a, Vector3(20, 0, 6))
+	var victim = dummy(a, Vector3(18, 0, 6))
+	victim.sever(3, Vector3.UP * 3)
+	victim.lose(3)
+	await frames(2)
+	check(tripped.thrown and not victim.thrown, "TRIP HAZARD: the lost arm trips the next enemy")
+	clear(a)
+	await frames(30)
+	var goal = dummy(a, Vector3(18, 0, 10))
+	var way: Vector3 = p.knacks.shoots(Vector3(18, 0.2, 4))
+	check(way.z > 18 and absf(way.x) < 2, "PENALTY KICK: the limb flies at the enemy (%.0f m/s)" % way.length())
+	var ball: RigidBody3D = a.gib_body(a.mesh_box(Vector3.ONE * 0.2, a.bone), Transform3D(Basis(), Vector3(18, 0.4, 4)), AABB(Vector3.ONE * -0.1, Vector3.ONE * 0.2), way)
+	p.knacks.kicked.append([ball, 0.0])
+	await frames(40)
+	check(goal.health < 100000, "and hurts the enemy")
+	a.free()
+
+# MOMENT OF SILENCE, LAST RITES, ICE PICK, COLD SHOULDER and THIN ICE.
+func shots_and_ice() -> void:
+	var on: Array = await range_with(["silence"])
+	var a: Node3D = on[0]
+	var p = on[1]
+	var hit := func(e, piece := 0) -> int:
+		await frames(3)
+		p.camera.rotation = Vector3.ZERO
+		aim(p, e.pieces[piece].mesh.global_position)
+		p.shots.shoot(p.weapon())
+		return 100000 - e.health
+	p.knacks.still = 0.0
+	var plain: int = await hit.call(dummy(a, Vector3(18, 0, 8)))
+	clear(a)
+	await frames(150)
+	check(p.knacks.hushed(), "MOMENT OF SILENCE: two seconds without a step")
+	var loud: int = await hit.call(dummy(a, Vector3(18, 0, 8)))
+	check(loud > plain * 2.7 and not p.knacks.hushed(), "the next shot does three times as much, and only that shot (%d to %d)" % [loud, plain])
+	clear(a)
+	p.perks.assign(["rites"])
+	p.weapon().ammo = 1
+	var last = dummy(a, Vector3(18, 0, 8))
+	last.health = 10
+	await hit.call(last, 1) # in the head: an enemy who is hit in the body sometimes clings to life for a moment
+	check(p.weapon().ammo >= p.weapon().stats.mag - 1, "LAST RITES: a kill with the last round loads the gun (%d)" % p.weapon().ammo)
+	clear(a)
+	p.perks.assign(["pick"])
+	var cold = dummy(a, Vector3(18, 0, 8))
+	cold.chill(0.6, 0, 100)
+	await frames(4)
+	p.weapon().ammo = 4
+	p.camera.rotation = Vector3.ZERO
+	aim(p, cold.pieces[1].mesh.global_position)
+	p.shots.shoot(p.weapon())
+	check(p.weapon().ammo == 4, "ICE PICK: a cold head costs no round (%d)" % p.weapon().ammo)
+	clear(a)
+	p.perks.assign(["shoulder"])
+	var bully = dummy(a, Vector3(18, 0, 4.4))
+	await frames(2)
+	p.safe = -1.0
+	p.hurt(5, bully.position)
+	check(bully.frozen > 0, "COLD SHOULDER: the enemy who hits freezes")
+	clear(a)
+	p.perks.assign(["ice"])
+	p.stamina = 1.0
+	p.dodge(Vector2(0, -1))
+	await frames(40)
+	check(p.smith.glazed.size() >= 2, "THIN ICE: a dodge leaves ice (%d)" % p.smith.glazed.size())
+	a.free()
+
+func sodas() -> void:
+	var on: Array = await range_with(["feet", "skull", "hands", "grip"])
+	var a: Node3D = on[0]
+	var p = on[1]
+	grown(["breather", "stubborn", "sleight", "encore"])
+	p.stamina = 0.2
+	dummy(a, Vector3(18, 0, 9)).hurt(200000)
+	check(p.stamina > 0.5, "RUNNER'S HIGH: a kill gives breath")
+	p.health = 20
+	p.knacks.calm = 0.0
+	await frames(120)
+	var early: int = p.health
+	await frames(400)
+	check(early == 20 and p.health > 25 and p.health <= 50, "STUBBORN: after some quiet seconds the player heals (%d)" % p.health)
+	await frames(900)
+	check(p.health == 50, "and no further than 50 (%d)" % p.health)
+	p.guns.assign([a.Guns.make("revolver"), a.Guns.make("smg")])
+	p.loadout.equip(0)
+	p.guns[1].ammo = 3
+	await frames(180)
+	check(p.guns[1].ammo == p.guns[1].stats.mag, "SLEIGHT OF HAND: the gun the player put away is loaded")
+	p.lose_sodas()
+	check(p.perks.size() == 4 and p.max_health == 175, "ENCORE: the first time no soda is lost")
+	p.lose_sodas()
+	check(p.perks.is_empty() and p.max_health == 100, "and the second time every soda")
+	a.free()
