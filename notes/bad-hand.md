@@ -40,3 +40,5 @@ Idea 5 of issue 84. In the console: `hand bad`, `hand off`, `hand back`. Suites 
 - **A friend with a will** (`wants_more`): first an enemy that crawls, then now and then a walker's ankle, then ammunition for the gun in the player's hands out of the dead. Else the hand stays ahead of the player on the left, where the player sees the hand, and fools about.
 - **No floor waits for the hand, and nothing hurts the hand.** After a fall, or on another floor than the player for `LOST` seconds, the hand digs out of the ground near the player (`returns`).
 - **Friends** get the stage of the arm in three bits of the byte that says who hangs from an edge (`snap` in `mate.gd`), and the hand among what the player has in the air (`AIR`).
+
+`wrist` records the twitch and the whole cut. Depth selects cloth, flesh or bone and raises the pitch and force of each stroke. After the break, the little glove sounds come from the floor.

@@ -96,7 +96,7 @@ func falls(delta: float) -> void:
 	model.rotation += Vector3(9, 5, 7) * delta
 	if hit and hit.normal.y > 0.5:
 		position = hit.position
-		arena.play("dead_hit", position, 1.5)
+		arena.play("wrist_drop", position)
 		arena.stains.drip(position + Vector3.UP * 0.1, 0.6)
 		be("wakes")
 	elif hit:
@@ -112,9 +112,9 @@ func wakes(_delta: float) -> void:
 	model.position.y = 0.05 + 0.16 * sin(over * PI)
 	if t > 0.7 and next <= 0 and t < 1.3:
 		next = 0.25
-		arena.play("nerve_jolt", position, 1.3)
+		arena.play("glove_spasm", position, 1.14)
 	if t > 1.8:
-		arena.play("fingernails", position)
+		arena.play("wrist_roll", position)
 		be("fools")
 		trick = 0
 
@@ -137,14 +137,14 @@ func returns() -> void:
 	dust.shine = 0
 	dust.direction = Vector3.UP
 	dust.fastest = 3
-	arena.play("soil", position, 1.3)
+	arena.play("wrist_earth", position)
 	be("fools")
 	trick = 0
 
 # Medicine: the hand jumps up to the wrist.
 func goes_home() -> void:
 	arena.burst(position + Vector3.UP * 0.1, Arena.BLOOD, 16, 0.03).fastest = 3
-	arena.play("plop", position, 1.3)
+	arena.play("last_sinew", position, 1.29, -4)
 	queue_free()
 
 # --- On the way ---
@@ -186,7 +186,7 @@ func lurch(much: float, delta: float) -> void:
 	model.position.y = 0.03 + 0.09 * up
 	model.rotation = Vector3(-0.55 * up + 0.12, 0, sin(gait * 0.5) * 0.18)
 	if much > 0 and int(gait / TAU) != int(before / TAU):
-		arena.play("fingernails", position, randf_range(1.15, 1.4), -10)
+		arena.play("glove_skip", position, randf_range(0.91, 1.21))
 		if randf() < 0.35:
 			arena.stains.drip(position + Vector3.UP * 0.05, 0.18)
 
@@ -253,7 +253,7 @@ func strangles(delta: float) -> void:
 		if goes(neck, delta, 0.8, 1.7) and t < 8.0:
 			return
 		on = true
-		arena.play("plop", position, 1.5)
+		arena.play("wrist_drop", position, 1.18)
 	position = position.lerp(neck, 1 - exp(-delta * 18))
 	model.position.y = 0
 	model.rotation = Vector3(0.9 + sin(t * 34) * 0.12, 0, sin(t * 27) * 0.16)
@@ -264,7 +264,7 @@ func strangles(delta: float) -> void:
 	if next <= 0:
 		next = CHOKES.every
 		arena.spray(neck, (Vector3.UP + prey.random_direction() * 0.5).normalized(), 0.6)
-		arena.play("fingernails", position, 0.8)
+		arena.play("throat_lock", position, 0.88)
 		prey.hurt(maxi(int(prey.max_health * CHOKES.share), 1))
 
 func drops_off() -> void:
@@ -284,7 +284,7 @@ func trips(delta: float) -> void:
 	if goes(prey.position, delta, 0.5, 1.7):
 		return
 	tripped = TRIPS
-	arena.play("scrape", position, 1.4)
+	arena.play("ankle_jerk", position)
 	arena.spray(position + Vector3.UP * 0.2, Vector3.UP, 0.7)
 	var e := prey
 	prey = null
@@ -307,7 +307,7 @@ func digs(delta: float) -> void:
 	if next > 0:
 		if Engine.get_physics_frames() % 12 == 0:
 			arena.burst(position + Vector3.UP * 0.1, Arena.BLOOD, 6, 0.03).fastest = 2.5
-			arena.play("squirm", position, 1.4, -6)
+			arena.play("wet_pocket", position, randf_range(0.83, 1.21))
 		return
 	load.show()
 	prey = null
@@ -321,7 +321,7 @@ func brings(delta: float) -> void:
 	var g: Dictionary = me.weapon()
 	if g.stats.mag and not g.has("away"):
 		g.reserve = mini(g.reserve + maxi(g.stats.mag, 1), g.stats.reserve)
-		arena.play("belt_seat", null, 1.2)
+		arena.play("rounds_home")
 		arena.hud.learn.call("hand_ammo")
 	be("fools")
 	trick = 1
@@ -342,7 +342,7 @@ func fools(delta: float) -> void:
 			model.rotation = Vector3(0.35 * maxf(sin(t * 24), 0), 0, 0)
 			if next <= 0:
 				next = 0.26
-				arena.play("stub_flip", position, 1.7, -10)
+				arena.play("glove_drum", position, randf_range(0.91, 1.12))
 	if t > 1.8:
 		be("follows")
 	elif t > 0.4:

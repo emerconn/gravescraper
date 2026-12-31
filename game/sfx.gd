@@ -20,6 +20,8 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	glove_spasm = 8.0, throat_lock = 9.0, last_sinew = 9.0, wrist_drop = 9.0, wrist_roll = 9.0,
+	wrist_earth = 9.0, glove_skip = 7.0, ankle_jerk = 10.0, wet_pocket = 9.0, glove_drum = 8.0,
 	distant_foot = 20.0, city_foot = 20.0, tower_foot = 20.0, pane_shiver = 18.0, tower_knees = 21.0,
 	tower_exhale = 24.0, horizon_howl = 24.0, skyline_wind = 24.0, skyline_hit = 21.0, giant_rim = 19.0,
 	giant_drag = 17.0, stone_finger = 17.0, palm_warn = 24.0, palm_inhale = 21.0, stone_clap = 19.0,
@@ -280,6 +282,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	vein_pull = 0.0, glove_spasm = 3.0, slip_grip = -1.0, throat_lock = 1.0, glove_smack = 2.0,
+	saw_draw = -1.0, saw_cloth = 0.0, saw_flesh = 0.0, saw_bone = 0.0, last_sinew = 3.0,
+	sawn_gasp = 0.0, wrist_drop = 0.0, wrist_roll = -3.0, wrist_earth = -1.0, glove_skip = -7.0,
+	ankle_jerk = 0.0, wet_pocket = -3.0, rounds_home = 0.0, glove_drum = -6.0,
 	distant_foot = -12.0, city_foot = 0.0, tower_foot = 4.0, pane_shiver = 0.0, tower_knees = 0.0,
 	tower_exhale = 3.0, horizon_howl = 2.0, skyline_wind = 1.0, skyline_hit = 6.0, giant_rim = 4.0,
 	giant_drag = -3.0, stone_finger = 1.0, palm_warn = 5.0, palm_inhale = 2.0, stone_clap = 5.0,
@@ -676,6 +682,10 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	vein_pull = 1, glove_spasm = 2, slip_grip = 1, throat_lock = 2, glove_smack = 2,
+	saw_draw = 1, saw_cloth = 2, saw_flesh = 2, saw_bone = 2, last_sinew = 2,
+	sawn_gasp = 1, wrist_drop = 2, wrist_roll = 2, wrist_earth = 2, glove_skip = 2,
+	ankle_jerk = 2, wet_pocket = 2, rounds_home = 1, glove_drum = 2,
 	distant_foot = 2, city_foot = 2, tower_foot = 2, pane_shiver = 3, tower_knees = 2,
 	tower_exhale = 1, horizon_howl = 2, skyline_wind = 1, skyline_hit = 1, giant_rim = 2,
 	giant_drag = 3, stone_finger = 3, palm_warn = 1, palm_inhale = 1, stone_clap = 2,
@@ -1428,6 +1438,7 @@ static func recipes() -> Dictionary:
 	Foley.soul_sounds(r)
 	Foley.rodeo_sounds(r)
 	Foley.giant_sounds(r)
+	Foley.wrist_sounds(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

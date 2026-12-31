@@ -51,7 +51,7 @@ func _initialize() -> void:
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
 			a.tower_seed = 11
-		if scenes[i] in ["borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["wrist", "borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] in ["blocks", "burrow", "breach"]:
 			for tower_seed in range(1, 200): # same long way round as the holes suite
@@ -2719,6 +2719,20 @@ func encounter(a, which: String) -> bool:
 				await physics_frame
 			await frames(187)
 			assert("palm_warn" in a.heard and "skyline_hit" in a.heard)
+		"wrist":
+			stand_at(a, p, Vector3(18, 0, 18))
+			p.rot.goes_bad()
+			p.rot.quiet = 1.45
+			await frames(96)
+			p.rot.hit()
+			p.rot.quiet = 1000
+			await frames(35)
+			Input.action_press("use")
+			await frames(300)
+			Input.action_release("use")
+			await frames(146)
+			for cue in ["glove_spasm", "glove_smack", "saw_cloth", "saw_flesh", "saw_bone", "last_sinew", "wrist_drop"]:
+				assert(cue in a.heard, cue + str(a.heard.keys()))
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

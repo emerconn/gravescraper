@@ -79,7 +79,7 @@ func goes_bad() -> void:
 	quiet = 9.0
 	shows()
 	arena.hud.announce("SOMETHING GOT INTO YOUR HAND")
-	arena.play("squirm", null, 0.8)
+	arena.play("vein_pull")
 	me.wrist.speed += Vector3(2, 2.5, -3)
 
 # Medicine. In the stump goes a new hand: the old one if the old hand is still about.
@@ -112,14 +112,14 @@ func step(delta: float) -> void:
 	if how == "off":
 		if stage() != me.limbs.get_meta("rot", 0):
 			shows()
-			arena.play("bandage", null, 0.9)
+			arena.play("bandage", null, 1.24)
 		if not me.holds.has("handless") and me.holds.free_for("handless"):
 			me.holds.take("handless", stump)
 		return
 	if stage() != me.limbs.get_meta("rot", 0):
 		shows()
 		me.rattle(0.2)
-		arena.play("squirm", null, 0.7)
+		arena.play("vein_pull", null, 1.16)
 	if me.graft.worn() or arena.over or me.down: # a dead brute's arm over the hand keeps the hand quiet
 		return
 	saws(delta)
@@ -132,7 +132,7 @@ func step(delta: float) -> void:
 	quiet -= delta
 	if quiet < TWITCH and me.holds.now().is_empty() and me.reloading <= 0:
 		if quiet + delta >= TWITCH:
-			arena.play("nerve_jolt", null, 1.2)
+			arena.play("glove_spasm")
 		me.wrist.speed += Vector3(randfn(0, 0.5), randfn(0, 0.7), randfn(0, 0.9))
 		me.arms.speed += Vector3(randfn(0, 0.12), randfn(0, 0.12), 0)
 	if quiet <= 0:
@@ -162,7 +162,7 @@ func begins(what: String) -> void:
 	since = 0.0
 	shots = 0
 	me.limbs.hold_on(place, "open" if deed == "wave" else "fist")
-	arena.play("squirm", null, 1.1)
+	arena.play("slip_grip")
 	if deed == "wave":
 		for e: Node3D in arena.near(me.position, 22.0).slice(0, 3): # and enemies like being waved at
 			if e.kind in Arena.Enemy.COMMON:
@@ -186,7 +186,7 @@ func does_deed(delta: float) -> void:
 				if int(since / 0.5) > shots:
 					shots += 1
 					me.health = maxi(me.health - 3, 5)
-					arena.play("winded_hit", null, 1.2, -4)
+					arena.play("throat_lock")
 	if since > DEEDS[deed]:
 		ends_deed()
 
@@ -210,7 +210,7 @@ func hit() -> bool:
 	if not deed:
 		return false
 	arena.hud.learn.call("slapped hand")
-	arena.play("whip", null, 1.3)
+	arena.play("glove_smack")
 	me.kick.speed += Vector3(-1.2, 2.0, 1)
 	me.rattle(0.3)
 	arena.burst(me.limbs.palm.global_position, Arena.BLOOD, 8, 0.03).fastest = 2
@@ -250,7 +250,7 @@ func saws(delta: float) -> void:
 			Armory.fists(me)
 			knife = Stab.blade()
 			me.grabbing[0].get_child(0).add_child(knife)
-			arena.play("unpack", null, 1.1)
+			arena.play("saw_draw")
 		return
 	pressed = pressed + delta if f else 0.0
 	if not f:
@@ -273,7 +273,7 @@ func saws(delta: float) -> void:
 		me.health = maxi(me.health - HURTS / int(SAWS / STROKE), 5)
 		me.neck.speed += Vector3(randf_range(0.8, 1.8), randf_range(-1, 1), randf_range(-1.5, 1.5))
 		me.rattle(0.28 + cut * 0.2)
-		arena.play("rib_drag", null, 1.25 + 0.1 * (n % 2), 2)
+		arena.play("saw_cloth" if cut < 0.31 else "saw_flesh" if cut < 0.68 else "saw_bone", null, 0.83 + cut * 0.39 + 0.075 * (n % 2), -2 + 5 * cut)
 		if n % 3 == 0:
 			arena.play("pain", null, randf_range(0.8, 1.0))
 	if cut >= 1:
@@ -304,8 +304,8 @@ func comes_off() -> void:
 	pressed = 0.0
 	arena.hud.learn.call("sawn")
 	arena.hud.announce("THE HAND IS OFF")
-	arena.play("rip", null, 0.8, 3)
-	arena.play("winded_hit", null, 0.8)
+	arena.play("last_sinew")
+	arena.play("sawn_gasp")
 	wells(at.origin, 60)
 	arena.spray(at.origin + me.camera.global_basis * Vector3(0.1, -0.1, -0.9), (me.camera.global_basis * Vector3(0.2, 0.3, -1)).normalized(), 1.6)
 	me.rattle(1.0)
