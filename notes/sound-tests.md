@@ -58,6 +58,7 @@ How the game should sound, and how to listen, is in [SOUND.md](../SOUND.md). Bel
 - `--fight=chant_cut,chant_floor,priest_cut` interrupts a cast just after the reply begins. Check both voices and the beam. `amid`, `amid2` and `hangs` also check the bell, running motors and the sounds of the rescuer's grip.
 - `--fight=cliff_hand` checks the downswing, slap, retreat and two pulls before the throw.
 - `--fight=worm_pass,worm_meal,worm_spills,room_worm` checks the moving mouth, swallowing and escape, death, the end of both loops and a tunnel slide.
+- `--fight=skyline` follows the separate tower from first crack through the crossing, street hits and dust filter.
 - `--fight=bridge_hit,bridge_fight` checks windows and impact, the crowd inside, a leaking pipe, the tear and the delayed street blow.
 - `--fight=turn_voice,face_voice,voice_pack` checks the same groan in both directions, a head in motion, a tagged voice from a friend and a zombie freed mid-cry. `behind,surrounded,brute_rush` checks warnings.
 - `--fight=pressure,pressure_tide,crowd_rifle,crowd_smg` gives two minutes of fights. `tower_quiet,roof,escape` measures the synchronized tower layers, briefly mutes the drone and checks health, death, the last kill and the silence at the bottom.

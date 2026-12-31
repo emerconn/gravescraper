@@ -1362,6 +1362,22 @@ func encounter(a, which: String) -> bool:
 			a.hud.console.run("arrive")
 			await frames(ceili((a.Arrival.LETTERS + a.Arrival.GONE) * 60) + 12)
 			assert("rotor" in a.heard and not get_first_node_in_group("playing_rotor"))
+		"skyline":
+			var fall = a.city.topple
+			assert(fall.goes())
+			await frames(60 * 6 + 6)
+			assert("sky_fault" in a.heard and "jet_burst" in a.heard and "core_bend" in a.heard)
+			p.rotation.y = atan2(fall.over.x, fall.over.z) + PI
+			await frames(ceili((fall.loose - fall.t + 0.3) * 60))
+			var rush = get_first_node_in_group("playing_wall_air")
+			assert(rush and (rush.global_position - p.position).dot(fall.way) < 0)
+			await frames(79)
+			assert(is_instance_valid(rush) and (rush.global_position - p.position).dot(fall.way) > 0)
+			await frames(ceili((fall.swallows - fall.t + 3) * 60))
+			assert("street_wave" in a.heard and "block_crush" in a.heard and "dust_front" in a.heard)
+			assert(fall.veil > 0.95 and not get_first_node_in_group("playing_wall_air"))
+			assert(AudioServer.get_bus_effect(1, 1).cutoff_hz < 4700)
+			await frames(60 * 3)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

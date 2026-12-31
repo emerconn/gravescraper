@@ -20,6 +20,8 @@ The skyscraper beside the player's tower breaks, leans, falls past the player's 
 - **The next crowd waits** (`goes`: `lasts` and `rests` of `rush.gd`) and comes out of the dust.
 - **With friends** the leader says when, and one message is enough: everything is worked out from the clock (`think_out`, `place`), so all friends see the same fall. A friend who comes later gets the stump (`fell` in the state in `coop.gd`).
 
+- **Sound follows the same clock.** The four jets deepen, the core bends until `loose` and the wall crosses the open side along `way`. The first street hit carries the low wave. `veil` muffles the city after the dust front. A friend catching up skips past sounds.
+
 ## Where
 
 - **Where the skyscraper stands** (`skyline` in `city.gd`): always in the block at +x, -z, `TALL` high. The block in the way of the fall stays under 85 m.

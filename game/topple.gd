@@ -500,36 +500,36 @@ func feels(before: float) -> void:
 	var near: Vector3 = me.camera.global_position + there * 9
 	var on_floor: bool = arena.wave > 0 and not arena.over and arena.level.position.y > city.STREET + 1
 	if passes(0.01, before):
-		arena.play("crown_break", near, 0.55, 4)
+		arena.play("sky_fault", near)
 		shake(0.95)
 	for k in JETS.size():
 		if passes(JETS[k], before):
-			arena.play(["groan_steel", "front_tear", "groan_steel", "above_gives"][k], near, [0.6, 0.7, 0.5, 0.6][k], 3)
+			arena.play("jet_burst", near + Vector3.UP * (5 - k), 1.2 - k * 0.15, 2 * k - 4)
 			shake(0.45 + k * 0.1)
 	if passes(BREAKS, before):
-		arena.play("crown_break", near, 0.75, 6)
-		arena.play("front_tear", near, 0.5, 5)
+		arena.play("spire_break", near)
+		arena.play("core_bend", near, 5.78 / (loose - BREAKS))
 		shake(1.35)
 		look_there()
 	if t > BREAKS and t < hits:
 		shake(0.2 + 0.55 * smoothstep(BREAKS + 3, loose + 1, t))
 	if passes(loose - 1.6, before):
-		arena.play("groan_steel", near + Vector3.UP * 5, 0.42, 6)
+		arena.play("bent_girder", near + Vector3.UP * 5)
 	if passes(loose, before):
-		arena.play("floor_rips", near + Vector3.UP * 4, 0.6, 6)
-		arena.play("backdraft", near, 0.7, 6)
+		arena.play("facade_rips", near + Vector3.UP * 4)
+		arena.sounds.wall_flies(way, over)
 	for p in parts:
 		if passes(loose + p.lands, before):
-			arena.play("slab_slam", me.camera.global_position + (p.down - me.position).normalized() * 8, randf_range(0.42, 0.6), 6)
+			arena.play("block_crush", me.camera.global_position + (p.down - me.position).normalized() * 8, randf_range(0.82, 1.07))
 			shake(1.5)
 			staggers(5.5 if loose + p.lands == hits else 2.5)
 	if passes(hits, before):
-		arena.play("rumble", null, 0.6, 5)
+		arena.play("street_wave")
 		arena.rush.dip = 1.0
 		city.bolt.dip()
 		me.neck.speed += Vector3(-1.5, randf_range(-0.6, 0.6), 0.9) * arena.hud.movement.value
 	if passes(swallows - 0.3, before):
-		arena.play("backdraft", near, 0.8, 4)
+		arena.play("dust_front", near)
 	if passes(swallows + 1.2, before) and on_floor and not arena.shell:
 		arena.play("dust_cough")
 	if t > swallows - 0.4 and t < swallows + 3.5 and int(before / 0.12) != int(t / 0.12) and not arena.shell:

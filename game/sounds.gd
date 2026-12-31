@@ -390,6 +390,16 @@ func hear_breath(e: Enemy, distance: float) -> void:
 	if not is_instance_valid(pursuer) or distance < arena.player.position.distance_to(pursuer.position):
 		pursuer = e
 
+# The five pieces sweep past together, across the player's open side.
+func wall_flies(way: Vector3, over: Vector3) -> void:
+	var close := arena.player.camera.global_position + over * 4.5
+	var rush := play("wall_air", close - way * 16 + Vector3.UP * 10)
+	if rush:
+		rush.panning_strength = 1.7
+		var fall := rush.create_tween().set_parallel()
+		fall.tween_property(rush, "global_position", close + way * 18 + Vector3.DOWN * 9, 2.1)
+		fall.tween_property(rush, "pitch_scale", 0.69, 1.1).set_delay(0.65)
+
 func hauling_up(before: float, now: float) -> void:
 	if before == 0:
 		play("cloth_grab")
@@ -502,6 +512,7 @@ func listen(delta: float) -> void:
 		arena.hud.pulse = 1
 	var returning := arena.city.kaboom.returns()
 	var hush_db := 0.0 if arena.city.kaboom.since < City.Kaboom.LEAVES else arena.danger.hush_db * (1 - returning) + arena.rush.hush * 26
+	hush_db += 24 * arena.city.topple.veil
 	rain.volume_db = linear_to_db(maxf(arena.city.pours, 0.001)) + Sfx.LEVELS.rain - hush_db - maxf(arena.cover * 9, arena.dry * 5)
 	rain.volume_db -= 26 * arena.debt.still
 	ambience.volume_db = Sfx.LEVELS.wind - 45 * arena.debt.still + 6 * arena.player.ledge.over + arena.city.now.wind * 5 - hush_db - arena.cover * 7 + (-2 if Sfx.headphones else 1)
@@ -527,7 +538,7 @@ func listen(delta: float) -> void:
 	far_time -= delta
 	if far_time <= 0:
 		far_time = randf_range(8.5, 19)
-		if not arena.lights_out and arena.gloom == 0 and arena.danger.level < 0.58 and arena.danger.quiet <= 0 and arena.rush.hush <= 0 and arena.city.kaboom.since > City.Kaboom.LEAVES:
+		if not arena.lights_out and arena.city.topple.veil == 0 and arena.gloom == 0 and arena.danger.level < 0.58 and arena.danger.quiet <= 0 and arena.rush.hush <= 0 and arena.city.kaboom.since > City.Kaboom.LEAVES:
 			var where := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(6, 10)
 			var voices := ["far", "lonely", "knocking" if arena.shell else "iron_wind"]
 			if arena.city.pours > 0.21:
@@ -554,6 +565,6 @@ func drain(injury := 0.0) -> void:
 		# Keep the edge of the bang clear before your hearing goes.
 		var after: float = k.since - k.met
 		muffled = maxf(muffled, 1 - smoothstep(0.43, 1.1, after)) * smoothstep(0.083, 0.4, after)
-	Sfx.muffle(muffled)
+	Sfx.muffle(maxf(muffled, 0.55 * arena.city.topple.veil))
 	arena.air.adjustment_saturation = 1 - maxf(arena.faint * 0.7, arena.debt.still * 0.55)
 	arena.air.adjustment_contrast = 1 + arena.faint * 0.15
