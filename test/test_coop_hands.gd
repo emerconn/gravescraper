@@ -1213,8 +1213,8 @@ func rides() -> void:
 		for i in 40:
 			await create_timer(0.0).timeout # after `run` in mate.gd has put the friend there, as the screen shows both
 			if brute.ridden >= 0:
-				far = maxf(far, ((mate.parts[-1].global_position - brute.position) * Vector3(1, 0, 1)).length())
-		check(far < 1.3, "with the friend always on the back (%.2f m at most)" % far)
+				far = maxf(far, mate.parts[-1].global_position.distance_to(Ride.seat(brute))) # never from the feet: at full speed the brute bends so far forward that the head is 1.5 m ahead
+		check(far < 0.9, "with the friend always on the back (%.2f m at most)" % far)
 	check(await until(func() -> bool: return a.coop.roll.values().filter(func(e: Node3D) -> bool: return e.kind == "walker").size() <= 2, 10), "enemies die under the feet")
 	await all_at("run over")
 	if who == 0 and p.holds.has("ride"):
