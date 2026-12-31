@@ -1135,7 +1135,7 @@ func comes_down(l: Dictionary, delta: float) -> void:
 	var on: Node3D = l.node.get_parent()
 	var since: float = -l.snaps
 	if before > 0 and l.snaps <= 0:
-		noise("cord_snap", randf_range(1.1, 1.4), -9)
+		noise("sign_twine", randf_range(0.81, 1.37))
 		l.fast = Vector3(randf_range(-0.3, 0.3), 0, randf_range(-1.5, -1.0))
 		l.whirl = Vector3(randf_range(-2.4, -0.8), randf_range(-1.6, 1.6), -l.hangs * randf_range(1.0, 2.6))
 		l.lies = false
@@ -1163,7 +1163,7 @@ func comes_down(l: Dictionary, delta: float) -> void:
 		for rope: Array in l.ropes:
 			for j in 4:
 				rope[j].rotation = Vector3(-0.35 * float(j == 0), 0, randf_range(-1.4, 1.4))
-		noise("grave_letter", randf_range(0.7, 0.95), -6)
+		noise("sign_iron", randf_range(0.67, 1.25))
 
 func swing(delta: float) -> void:
 	if not letters[0].node.is_visible_in_tree():

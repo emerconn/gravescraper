@@ -1358,10 +1358,19 @@ func encounter(a, which: String) -> bool:
 			a.game.add_child(rock)
 			await frames(88)
 			assert("stone_air" in a.heard and not get_first_node_in_group("playing_stone_air"))
+		"airlift_skip":
+			a.hud.console.run("arrive")
+			await frames(17 * 60)
+			assert(get_first_node_in_group("playing_line_wind"))
+			a.arrival.skip()
+			await frames(15)
+			assert(not get_first_node_in_group("playing_line_wind"))
 		"airlift":
 			a.hud.console.run("arrive")
 			await frames(ceili((a.Arrival.LETTERS + a.Arrival.GONE) * 60) + 12)
-			assert("rotor" in a.heard and not get_first_node_in_group("playing_rotor"))
+			for cue in ["transport", "line_grip", "line_wind", "grave_miss", "brick_air", "pistol_palm", "soldier_cuff", "first_slide"]:
+				assert(cue in a.heard, cue)
+			assert(not get_first_node_in_group("playing_transport") and not get_first_node_in_group("playing_line_wind"))
 		"skyline":
 			var fall = a.city.topple
 			assert(fall.goes())

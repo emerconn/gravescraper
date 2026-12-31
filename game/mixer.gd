@@ -6,13 +6,15 @@ extends RefCounted
 const Sfx := preload("res://game/sfx.gd")
 const BASES := ["World", "Rooftop", "Behind", "Across", "Contact", "Reload"]
 const GROUPS := {
-	guns = ["boom", "blast", "rocket", "detonate", "missile", "launch", "barrage", "cannon", "burst_fire", "airburst", "shrapnel", "gatling", "barrel_catch", "barrel_drive", "barrel_brake", "judgement", "inferno", "repulse", "shell", "brass", "casing", "nock", "draw", "snag", "click", "spin", "rack", "clack",
+	guns = ["pistol_arc", "pistol_palm", "pistol_turn", "first_slide",
+		"boom", "blast", "rocket", "detonate", "missile", "launch", "barrage", "cannon", "burst_fire", "airburst", "shrapnel", "gatling", "barrel_catch", "barrel_drive", "barrel_brake", "judgement", "inferno", "repulse", "shell", "brass", "casing", "nock", "draw", "snag", "click", "spin", "rack", "clack",
 		"chain_snap", "kicking", "pull_free", "purge", "split_wood", "case_bursts", "belt_crack", "belt_pass", "belt_strike", "belt_scorch", "brass_pile", "round_pops", "snatch", "wire_cut", "flare_light", "fuse_pull", "ignition", "circuit", "spool", "deploy", "ripcord", "ice_fall", "skid", "glaze", "smoked", "brass_links", "blade_hit", "catch_chain", "monument_hit",
 		"fling_stone", "grind_bone", "shred", "saw_up", "wrench", "hauling", "fizzing", "wick", "impale", "pottery", "clay_launch", "urn_full", "ashes", "mains", "jar_full", "jar_step", "full_load", "install", "shaft_stick", "shaft_thrust", "cord_hand", "gun_up", "rail_tap", "thread_turn", "part_loose", "peg_free",
 		"brass_feeds", "short_belt", "belt_haul", "tailspin", "lock_on", "battery", "shorted", "dive_air", "siren", "prop", "concussion", "exhaust", "blade_turn", "granite", "cable_snap", "dragon_breath", "crackle", "discharge", "damned", "quench", "die_stamp", "vise", "forge_open", "pit_burst", "snap_shut", "swallow_pit",
 		"pulled_under", "uncork", "let_out", "plant_pit", "extinct", "pillar_down", "sentence", "vortex", "gun_hook", "rake_deck", "drone_brass", "belt_brass", "cannon_brass", "swallowed_load", "links_taut", "cut_through", "mill_steel", "peg_back", "gun_down", "pin", "ricochet", "mag_drop", "casing_hiss", "reload_minigun", "rotor", "quad",
 		"winch", "gear_slam", "gun_lands", "stock_smack", "links_crash", "mag_bounce", "brass_skip", "shell_skip"],
-	enemies = ["seat_heave", "neck_roar", "spur_crack", "fist_run", "ruck", "over_reach", "palm_close", "own_skull", "arm_flops", "rim_bellow", "rim_scream", "chest_rail", "meat_plough", "brute_skid",
+	enemies = ["grave_miss",
+		"seat_heave", "neck_roar", "spur_crack", "fist_run", "ruck", "over_reach", "palm_close", "own_skull", "arm_flops", "rim_bellow", "rim_scream", "chest_rail", "meat_plough", "brute_skid",
 		"crowd_pulp",
 		"stone_air",
 		"office_mass", "office_wave", "office_stamp", "office_hit",
@@ -29,7 +31,8 @@ const GROUPS := {
 		"wall_load", "gift_taken", "gift_arm", "dives_in", "limb_door", "rib_drag", "floor_teeth", "shin_flop", "shin_slip", "stub_flip", "fingernails", "limb_pull", "nerve_jolt", "heap_trample", "heap_pile", "heap_wall", "heap_leaks", "heap_winded", "heap_rush", "heap_coil", "heap_warn", "heap_air", "palm_roll", "sole_roll", "last_chest", "back_unzips",
 		"heap_unwinds", "heap_fury", "last_throat", "sewn_head", "sewn_arm", "heap_folds", "thread_break", "heap_listens", "heap_slam", "heap_flung", "heap_spring", "sewn_loose", "skull_butt", "ear_bite", "sewn_grip", "stone_teeth", "heap_rakes", "teeth_clash", "heap_swipe", "draw_breath", "below", "chunk", "crop", "split", "stone_wing", "acid",
 		"lob", "spit", "awaken", "four_arms", "arm_flop", "flesh_drop", "flesh_burst"],
-	around = ["plate_lower", "plate_seat", "weight_creak", "pin_bite", "pin_tears", "lock_falls", "lock_splits", "corner_sag", "plate_scream", "chain_pays", "last_pin", "plate_air", "plate_blow", "pit_dust", "pit_step",
+	around = ["transport", "blade_wash", "yard_pass", "line_uncoils", "line_heaps", "rope_taut", "earth_out", "line_wind", "brick_air", "soldier_cuff",
+		"plate_lower", "plate_seat", "weight_creak", "pin_bite", "pin_tears", "lock_falls", "lock_splits", "corner_sag", "plate_scream", "chain_pays", "last_pin", "plate_air", "plate_blow", "pit_dust", "pit_step",
 		"sky_fault", "jet_burst", "spire_break", "core_bend", "bent_girder", "wall_air", "facade_rips", "block_crush", "street_wave", "dust_front",
 		"shaft_air", "deep_steel", "loaded_concrete",
 		"office_slam", "under_footings", "tower_fault", "frame_bend", "facade_glass", "office_rush", "pipe_tap", "pipe_jet", "pipe_flash", "office_fire", "office_lock", "office_drop", "tower_below",

@@ -20,6 +20,8 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	transport = 32.0, blade_wash = 14.0, yard_pass = 23.0, line_uncoils = 17.0, line_heaps = 7.0,
+	grave_miss = 5.0, line_wind = 6.0, brick_air = 6.0, pistol_arc = 10.0, soldier_cuff = 11.0,
 	seat_heave = 6.0, neck_roar = 7.0, spur_crack = 5.0, fist_run = 5.0, ruck = 6.0,
 	over_reach = 6.0, palm_close = 4.0, own_skull = 6.0, arm_flops = 6.0, rim_bellow = 10.0,
 	rim_scream = 7.0, chest_rail = 8.0, meat_plough = 6.0, brute_skid = 9.0,
@@ -210,6 +212,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	transport = -1.8, blade_wash = 2.0, yard_pass = 5.0, line_uncoils = 2.0, line_heaps = 4.0,
+	line_grip = 4.0, rope_taut = 6.0, earth_out = 3.0, grave_miss = 4.0, line_wind = -3.0,
+	brick_air = 3.0, line_free = 3.0, pistol_arc = 3.0, pistol_palm = 3.0, pistol_turn = -1.3,
+	first_slide = 1.5, soldier_cuff = 1.9, sign_twine = -19.0, sign_iron = -16.0,
 	ear_hold = 1.0, seat_heave = 1.0, neck_roar = 2.0, spur_crack = 4.5, ear_strand = -0.6,
 	ear_loose = 3.0, fist_run = -0.5, boot_ribs = 1.5, ruck = 2.0, over_reach = 3.0,
 	palm_close = 5.0, own_skull = 4.2, arm_flops = 2.0, ear_duck = 0.0, neck_jump = 3.0,
@@ -503,6 +509,10 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	transport = 1, blade_wash = 2, yard_pass = 1, line_uncoils = 1, line_heaps = 1,
+	line_grip = 2, rope_taut = 1, earth_out = 1, grave_miss = 2, line_wind = 1,
+	brick_air = 2, line_free = 2, pistol_arc = 3, pistol_palm = 1, pistol_turn = 1,
+	first_slide = 1, soldier_cuff = 1,
 	ear_hold = 2, seat_heave = 2, neck_roar = 2, spur_crack = 2, ear_strand = 4,
 	ear_loose = 1, fist_run = 3, boot_ribs = 2, ruck = 2, over_reach = 1,
 	palm_close = 1, own_skull = 2, arm_flops = 2, ear_duck = 1, neck_jump = 1,
@@ -1121,6 +1131,7 @@ static func recipes() -> Dictionary:
 	Foley.skyline(r)
 	Foley.suspended_floor(r)
 	Foley.brute_ride(r)
+	Foley.lift_out(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)
@@ -1531,7 +1542,7 @@ static func output(phones: bool) -> void:
 		tone_control.set_band_gain_db(i, 0.0 if phones else [-5.0, -1.5, 2.6, 0.3, 0.0, -0.6][i])
 
 static func bus(sound: String) -> String:
-	if sound in ["gun_down", "peg_free", "part_loose", "thread_turn", "rail_tap", "peg_back", "install", "gun_up"]:
+	if sound in ["first_slide", "pistol_palm", "pistol_turn", "gun_down", "peg_free", "part_loose", "thread_turn", "rail_tap", "peg_back", "install", "gun_up"]:
 		return "Contact"
 	if sound in LATCH or sound in ["slide_back", "belt_rack", "belt_seat", "belt_drop", "mag_strike", "mag_slap", "seat_pair", "fling_mag", "flip", "hinge", "eject", "feed", "cylinder", "drum"]:
 		return "Reload"

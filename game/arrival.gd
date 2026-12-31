@@ -495,7 +495,7 @@ func takes_turns() -> void:
 func grabs_rope() -> void:
 	if order.size() > 1 and stage == "lies" and t > DROPS + 0.6 and not grabbed.has(order[mine()]):
 		grabbed[order[mine()]] = t
-		arena.play("glove", null, 1.0, 4)
+		arena.play("line_grip")
 		if arena.coop:
 			arena.coop.net.tell("rope", [t])
 
@@ -621,7 +621,7 @@ func drive(delta: float) -> void:
 		var before: float = hands_in[i]
 		hands_in[i] = clampf((t - starts + 0.6 - i * 0.35) / 0.5, 0, 1)
 		if before < 1 and hands_in[i] >= 1:
-			arena.play("glove", null, 0.9 + i * 0.12, 3)
+			arena.play("line_grip", null, 0.9 + i * 0.18)
 			me.neck.speed.x += 0.5
 	me.limbs.step(delta)
 	me.shown = [me.position, me.head.position, me.head.rotation, me.gun.transform]
@@ -721,7 +721,7 @@ func lets_go() -> void:
 	me.shown_was = me.shown
 	for n: Node3D in [me.limbs.hips] + me.limbs.legs[0] + me.limbs.legs[1]:
 		n.visible = true
-	arena.play("palm_free")
+	arena.play("line_free")
 	if alone(): # nobody else hangs there, so the helicopter needn't wait
 		t = maxf(t, OFF)
 
@@ -807,7 +807,7 @@ func toss() -> void:
 			gun.top_level = true
 			add_child(gun)
 			tossed[who] = {node = gun, from = look.arms[0][2].global_position}
-			arena.play("cast", look.global_position, 1.1)
+			arena.play("pistol_arc", look.global_position)
 		if is_me and since >= FLIES:
 			tossed[who].node.queue_free() # or the player sees two pistols for a moment
 			tossed.erase(who)
@@ -840,8 +840,7 @@ func catches() -> void:
 	me.neck.speed += Vector3(0.5, 0.3, 0.2)
 	me.body.speed.z += 0.5
 	me.rattle(0.25)
-	arena.play("gun_lands", null, 1.05)
-	arena.play("glove", null, 1.1, 2)
+	arena.play("pistol_palm")
 	if me.limbs.place == palm:
 		me.limbs.lets_go()
 
@@ -859,11 +858,11 @@ func inspects(hip: Transform3D) -> Transform3D:
 		caught = maxf(caught, TURNS[-1][0] - 0.15)
 	var before := caught - 1 / 60.0
 	if before < 0.5 and caught >= 0.5:
-		arena.play("gun_spin", null, 1.1, -4)
+		arena.play("pistol_turn")
 	if before < RACKS and caught >= RACKS:
 		me.recoil[0] = 1.0
 		me.wrist.speed.x += 1.2
-		arena.play("rack")
+		arena.play("first_slide")
 	var at := Armory.along(TURNS, caught)
 	return Transform3D(Basis.from_euler(at[1]), at[0] + me.arms.at * 0.5).interpolate_with(hip, smoothstep(TURNS[-2][0], TURNS[-1][0], caught))
 
@@ -919,32 +918,42 @@ func winds(delta: float) -> void:
 func sounds() -> void:
 	if t < 0: # only letters fall
 		return
-	arena.sounds.engine(self, "rotor", 1.0, linear_to_db(clampf(smoothstep(0, 2, t) * (1 - smoothstep(GONE - 5, GONE, t)), 0.02, 1)))
+	var flying := smoothstep(3, 29, speed.length())
+	var carried := stage == "hangs"
+	var gain := linear_to_db(clampf(smoothstep(0, 2, t) * (1 - smoothstep(GONE - 5, GONE, t)), 0.02, 1))
+	arena.sounds.engine(self, "transport", 0.94 + 0.1 * flying, gain - (3.0 if carried else 0.0))
+	if carried:
+		arena.sounds.engine(self, "line_wind", 0.73 + 0.47 * flying, -19 + 21 * flying, eyes)
+	elif has_node("motor_line_wind"):
+		arena.hush(get_node("motor_line_wind"))
 	if stage == "":
 		return
 	for i in WHOOSHES.size(): # round a corner of a tower, from the side where the helicopter is
 		if once("whoosh%d" % i, WHOOSHES[i]):
 			var ears: Vector3 = me.camera.global_position
-			arena.play("updraft", ears + ears.direction_to(now.origin) * 9, 1.15 - 0.1 * (i % 3), 3 if i < 3 else 0)
+			arena.play("blade_wash", ears + ears.direction_to(now.origin) * 9, 1.38 - 0.24 * (i % 3), [-5, -1, 3, 1, -3][i])
 	if once("over", OVER - 0.7):
-		arena.play("updraft", now.origin, 0.9, 4)
+		arena.play("yard_pass", now.origin)
 		me.rattle(0.9)
 	if once("rope", DROPS):
-		arena.play("payout", now * Copter.HOOK, 1.1, 3)
+		arena.play("line_uncoils", now * Copter.HOOK)
 	if once("lands", DROPS + 0.7):
-		arena.play("rope_slam", grave_at(), 1.2, -3)
+		arena.play("line_heaps", grave_at())
 	if stage in ["lies", "hangs"] and order and once("yank", grabs[mine()] + LIFTS - GRABS):
-		arena.play("cord_snap", null, 0.85, 3)
-		arena.play("soil", null, 0.9)
+		arena.play("rope_taut")
+		arena.play("earth_out")
+		arena.play("grave_miss", eyes - me.camera.global_basis.x * 1.4 + Vector3.UP * 0.6)
 		me.rattle(1.0)
 		me.neck.speed += Vector3(1.6, 0, 0.8)
+	if stage == "hangs" and order and once("miss", grabs[mine()] + LIFTS - GRABS + 0.37):
+		arena.play("grave_miss", eyes + me.camera.global_basis.x * 1.6, 0.77)
 	for i in 4: # walls that rush past
 		if stage == "hangs" and once("past%d" % i, [14.0, 16.2, 18.4, 20.6][i]):
-			arena.play("window_skim", eyes + Vector3(speed.z, 0, -speed.x).normalized() * 4 * (1 if i % 2 else -1), 0.85 + i * 0.05, 2)
+			arena.play("brick_air", eyes + Vector3(speed.z, 0, -speed.x).normalized() * 4 * (1 if i % 2 else -1), [1.18, 0.74, 0.93, 1.24][i], [1, 3, -3, 0][i])
 	if once("salute", SALUTES):
-		arena.play("sleeve", look.soldier.global_position, 1.0, 4)
+		arena.play("soldier_cuff", look.soldier.global_position)
 	if once("leaves", LEAVES + 0.5):
-		arena.play("updraft", now.origin, 0.8, 2)
+		arena.play("yard_pass", now.origin, 0.78, -2)
 
 # --- Every frame ---
 

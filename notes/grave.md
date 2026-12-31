@@ -82,4 +82,5 @@ The menu, the pause and the player's death are one place: the player's open grav
 ## Sound
 
 - **After the escape**, wait for `OUT.click` to bring back the wind and `dawn_dust`. The stone has a short, dry cut.
+- The title has two sounds per letter. `sign_twine` plays at the first broken cord. `sign_iron` lands behind the stone, well below a shot because a dozen letters arrive together.
 - **The grave plays straight to Master** (`noise` in `grave.gd`), so the muffling of the fight (`muffle` in `sfx.gd`) doesn't reach the grave.
