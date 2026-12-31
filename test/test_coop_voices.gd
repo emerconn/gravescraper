@@ -56,6 +56,12 @@ func hears(id: int, secs: float) -> Array:
 func sets(what: String, to: Variant) -> void:
 	Voices.Settings.now[what] = to # not in the file
 
+# On a slow computer the zombies may have brought ONE down before both friends came, and then a ghost talks.
+func stands_up() -> void:
+	a.player.god = true
+	if a.player.down:
+		a.player.get_up(100)
+
 # ONE talks, TWO hears ONE from the right side, and THREE has the voices off, and gets nothing at all.
 func talks() -> void:
 	Voices.feed = voice
@@ -63,7 +69,7 @@ func talks() -> void:
 	await enter_room()
 	await empty_floor()
 	var p = a.player
-	p.god = true
+	stands_up()
 	p.position = [Vector3(24, 0, 16), Vector3(16, 0, 16), Vector3(16, 0, 24)][who]
 	p.rotation.y = 0 # looks to -z, so ONE stands to the right of TWO
 	sets("voice", [Voices.OPEN, Voices.OPEN, Voices.OFF][who])
@@ -79,7 +85,7 @@ func talks() -> void:
 	talks_now = who == 0
 	await wait(1)
 	if who == 1:
-		await until(func() -> bool: return a.voices.place_of(0) != null and a.voices.place_of(0).distance_to(Vector3(24, 1.6, 16)) < 1, 5) # on a slow computer ONE is shown there a little later
+		await until(func() -> bool: return not a.voices.is_dead(0) and a.voices.place_of(0) != null and a.voices.place_of(0).distance_to(Vector3(24, 1.6, 16)) < 1, 5) # on a slow computer ONE is shown there a little later
 		await wait(0.3)
 		var heard: Array = await hears(0, 2.0)
 		check(heard[0] > 0.004 and heard[1] > heard[0] * 1.3, "TWO hears ONE, from the right (left %.4f, right %.4f, ONE at %s, TWO at %s, turned %.2f)" % [heard[0], heard[1], a.voices.place_of(0), p.position, a.get_viewport().get_camera_3d().global_rotation.y])
@@ -154,7 +160,7 @@ func hollers() -> void:
 	sets("voice", Voices.OPEN) # the start of a game reads the settings
 	await empty_floor()
 	var p = a.player
-	p.god = true
+	stands_up()
 	p.position = [Vector3(16, 0, 10), Vector3(16, 0, 16)][who]
 	p.rotation.y = 0
 	talks_now = who == 0
@@ -226,7 +232,7 @@ func overheard() -> void:
 	sets("overheard", false)
 	await empty_floor()
 	var p = a.player
-	p.god = true
+	stands_up()
 	p.position = [Vector3(6, 0, 6), Vector3(28, 0, 28)][who]
 	await all_at("stand")
 	await wait(1)
