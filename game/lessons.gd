@@ -27,6 +27,7 @@ const ALL := [
 	["THE LEFT HAND", "Kick the enemy off", "[V] Kick, with the enemy in your fist", "Into the others, or over the edge.", ["kick"], "god;floor 1;calm;spawn walker 4", 0, false],
 	["THE LEFT HAND", "Under the chin", "[RIGHT] The gun under the chin", "Then click.", ["chin"], "god;ammo;floor 1;calm;spawn walker 4", 0, false],
 	["THE LEFT HAND", "An arm as a club", "[F] Pick up an arm, V: hit", "Shoot an arm off first, or find one.", ["slap"], "god;floor 1;calm;arm walker;spawn walker 4", 0, false],
+	["THE LEFT HAND", "Throw things", "[F] Take a thing, V: throw", "Chairs, sinks, skulls, bells. Heavy things take both hands. A friend can catch.", ["threw"], "god;ammo;floor 2;calm;wait 1;go middle;things;spawn walker 6", 861501, false],
 	["THE LEFT HAND", "The axe", "[F] Pull the axe out, V: chop", "Some of the dead still carry an axe in the skull.", ["cuts"], "god;floor 2;calm;wait 1;go middle;drop axe;spawn walker 5", 0, false],
 	["THE LEFT HAND", "Away with that", "[V] Keep V down to put things away", "What your left hand holds goes into your belt, or on the floor.", ["stowed", "dropped club"], "god;floor 2;calm;wait 1;go middle;drop axe", 0, false],
 	["THE LEFT HAND", "Off my face", "[F] Rip the parasite off, fast", "Then watch for the right moment.", ["leech"], "ammo;floor 4;calm;spawn host 3", 0, true],

@@ -16,7 +16,7 @@ func solids(root: Node3D) -> Array:
 			at = up.transform * at
 			up = up.get_parent()
 		var body: CollisionObject3D = s.get_parent()
-		if body.has_meta("bell"): # the bell swings
+		if body.has_meta("bell") or body.has_meta("thing"): # the bell swings, and what lies about to be thrown (loose.gd) comes with the dressing
 			continue
 		all.append("%s %s %d %s" % [at.origin.snappedf(0.01), s.shape.size.snappedf(0.01) if s.shape is BoxShape3D else s.shape.points.size() if s.shape is ConvexPolygonShape3D else snappedf(s.shape.radius, 0.01), body.collision_layer, s.disabled])
 	all.sort()

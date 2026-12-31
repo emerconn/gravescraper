@@ -209,6 +209,12 @@ func pairs(a, p) -> void:
 			e.hurt(e.health)
 			p.sled.arena = a
 			p.sled.mounts(e),
+		lug = func() -> void: # something to throw (lug.gd)
+			if p.holds.can_you(Holds.USE):
+				p.lug.takes(a.loose.throws(randi_range(1000, 1 << 30), "brick", 0, p.global_transform, Vector3.ZERO, Vector3.ZERO, true)),
+		load = func() -> void: # and what takes both hands
+			if p.holds.can_you(Holds.USE):
+				p.lug.takes(a.loose.throws(randi_range(1000, 1 << 30), "sink", 0, p.global_transform, Vector3.ZERO, Vector3.ZERO, true)),
 		wrist = func() -> void: p.holds.take("wrist", Holder.new()),
 		stump = func() -> void:
 			if p.holds.can_you(Holds.USE):
@@ -231,7 +237,7 @@ func pairs(a, p) -> void:
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of the holds is tried")
-	var asks := ["ride", "suit", "soda", "cord", "throat", "club", "staff", "doll", "box", "bench", "axe", "stump"] # what you do yourself, with F
+	var asks := ["ride", "suit", "soda", "cord", "throat", "club", "staff", "doll", "box", "bench", "axe", "stump", "lug", "load"] # what you do yourself, with F
 	var wrong := []
 	var stuck := []
 	var both := 0
@@ -277,7 +283,7 @@ func pairs(a, p) -> void:
 				p.stab.finish()
 			clear(a)
 			p.flight.ends()
-			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "wrist", "slope", "ankle", "claw", "gullet", "bench", "airborne", "sled"] + arm:
+			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "wrist", "slope", "ankle", "claw", "gullet", "bench", "airborne", "sled", "lug", "load"] + arm:
 				p.holds.drop(id)
 			if p.axe: # the axe would come back out of the player's belt
 				p.holds.drop("axe")

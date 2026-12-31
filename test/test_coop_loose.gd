@@ -1,5 +1,6 @@
 extends "res://test/test_coop.gd"
-# "loose": what one player does with the things and bodies that lie around, as a friend sees that: riding on a dead enemy (sled.gd).
+# "loose": what one player does with the things and bodies that lie around, as a friend sees that: riding on a dead enemy (sled.gd), things in the hand, thrown, caught and broken
+# (loose.gd).
 
 func loose() -> void:
 	await in_order([0, 1])
@@ -7,6 +8,7 @@ func loose() -> void:
 	await empty_floor()
 	a.player.god = true
 	await sleds()
+	await throws()
 	await all_at("the end")
 
 func sleds() -> void:
@@ -44,3 +46,62 @@ func sleds() -> void:
 		check(off.size() > 5 and off[off.size() / 2] < 1.6, "with the friend on top (%.2f m off, half of the time less)" % (off[off.size() / 2] if off else 99.0)) # a machine that stalls shows either too late for a moment
 		check(await until(func() -> bool: return a.pools.wet.size() > 10, 4), "and the red trail")
 	await all_at("the sled stands")
+
+func things_there() -> Array:
+	var all: Array = a.loose.things.keys()
+	all.sort()
+	return all
+
+func throws() -> void:
+	var p = a.player
+	var Loose = a.loose.get_script()
+	var at := Vector3(18, 0, 20)
+	check(await agree("the things on the floor", things_there()), "the same things lie on the floor for both (%d)" % a.loose.things.size())
+	p.position = at if who == 0 else at + Vector3(0, 0, -7)
+	p.rotation.y = 0.0 if who == 0 else PI
+	p.camera.rotation.x = 0.0
+	await wait(0.6)
+	await all_at("ready to throw")
+	# In the hand
+	if who == 0:
+		var b: RigidBody3D = a.loose.sends(5001, "sink", 0, Transform3D(Basis(), at + Vector3(0.0, 0.4, -1.0)), Vector3.ZERO, Vector3.ZERO)
+		await wait(0.5)
+		p.lug.takes(b)
+		check(p.lug.kind == "sink" and not a.loose.things.has(5001), "has the sink in both hands")
+	else:
+		var mate = a.coop.mates.values()[0]
+		var which: int = mate.LOOSE.find("thing")
+		check(await until(func() -> bool: return mate.loose.has(which) and mate.loose[which].visible and mate.loose[which].get_child_count() > 0, 6), "sees the sink in the friend's hands")
+		check(await until(func() -> bool: return not a.loose.things.has(5001), 3), "and no longer on the floor")
+	await all_at("in the hand")
+	# Thrown to the friend, who catches
+	if who == 0:
+		p.lug.puts_down(Vector3.ZERO)
+		await wait(0.3)
+		a.loose.sends(5002, "brick", 0, Transform3D(Basis(), at + Vector3(0.2, 1.5, -0.5)), Vector3(0, 2.8, -8.5), Vector3(4, 1, 0))
+		check(await until(func() -> bool: return not a.loose.things.has(5002), 5), "the brick is in the friend's hand and not on the floor")
+	else:
+		var near := func() -> bool: return is_instance_valid(a.loose.things.get(5002)) and a.loose.things[5002].global_position.distance_to(p.camera.global_position) < 2.7
+		check(await until(near, 5), "sees the brick come")
+		Input.action_press("use")
+		await wait(0.15)
+		Input.action_release("use")
+		check(p.lug.kind == "brick", "catches the brick")
+	await all_at("caught")
+	# Broken, a bucket on a head, and where a thing lies in the end
+	if who == 0:
+		a.loose.sends(5003, "pot", 0, Transform3D(Basis(), at + Vector3(2, 1.5, 0)), Vector3(2, 1, 9), Vector3.ZERO)
+		a.loose.sends(5004, "bell", 0, Transform3D(Basis(), at + Vector3(-2, 1.0, 0)), Vector3(-1, 1, 2), Vector3.ZERO)
+		var e: Node3D = put("walker", at + Vector3(3, 0, -4), 0, 0.0)
+		await wait(0.5)
+		a.loose.puts_on(e, "bucket", 5005)
+	check(await until(func() -> bool: return a.loose.hats.size() == 1, 6), "the bucket is on the enemy's head")
+	check(await until(func() -> bool: return not a.loose.things.has(5003), 6), "the pot is broken")
+	await wait(3.0)
+	check(is_instance_valid(a.loose.things.get(5004)), "the bell is still there")
+	await all_at("the bell rests")
+	if who == 1:
+		check(p.lug.kind == "brick", "still has the brick")
+		p.lug.puts_down(Vector3.ZERO)
+	await wait(0.5)
+	check(await agree("the things in the end", things_there().size()), "and in the end the same things lie there for both")

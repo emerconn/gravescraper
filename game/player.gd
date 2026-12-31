@@ -26,6 +26,7 @@ const Peer := preload("res://game/peer.gd")
 const Edge := preload("res://game/edge.gd")
 const Flight := preload("res://game/flight.gd")
 const Hurdle := preload("res://game/hurdle.gd")
+const Lug := preload("res://game/lug.gd")
 const Sled := preload("res://game/sled.gd")
 const Last := preload("res://game/last.gd")
 const Bulk := preload("res://game/bulk.gd")
@@ -170,6 +171,7 @@ var hurdle := Hurdle.new(self) # over a railing, with a hand on the railing
 var bought := {} # every attachment the player has paid for, or has found on a gun, in this run: the attachment never costs anything again
 var extras := Guns.Extras.new(self) # standard attachments on the gun in the player's hands
 var hook := Kit.Hook.new(self) # out of a fall and back up (hook.gd)
+var lug := Lug.new(self) # what you have picked up to throw
 var sled := Sled.new(self) # a dead enemy under your boots
 var last := Last.new(self) # how you die: dragged, over the edge, falling
 var bulk := Bulk.new(self) # nobody walks through anybody
@@ -400,6 +402,7 @@ func _physics_process(delta: float) -> void:
 	wade()
 	threshold.step(delta, basis * Vector3(move.x, 0, move.y) * speed)
 	one.step(delta)
+	lug.step(delta)
 	if axe:
 		axe.step(delta)
 	graft.step(delta)
@@ -1054,7 +1057,7 @@ func move_grip(delta: float) -> void:
 	gun.position.y -= smoothstep(0, 1, stowed) * 0.7
 	stab.step(delta)
 	kit.step(delta)
-	if not stab.how and not kit.how and not holds.has("bench"):
+	if not stab.how and not kit.how and not holds.has("bench") and not holds.has("load"):
 		stab.hold_on(delta)
 
 # Does something in so many seconds, unless another game has begun by then. A timer of the tree outlives the game, and what a helper of the player's (a blow, the

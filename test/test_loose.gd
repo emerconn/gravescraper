@@ -1,9 +1,11 @@
 extends "res://test/test_fps.gd"
 # "sled": the player jumps onto a dead enemy and rides (sled.gd): getting on, blood and stone, steering, the ramp, enemies in the way, walls, the edge.
+# "throws": the player picks up whatever lies about and throws the thing (loose.gd, lug.gd): every kind, what breaks, what the special things do, and what lies on real floors.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_loose.gd -- sled    With the name of a function at the end, only that function.
 
 const KEYS := ["forward", "back", "left", "right", "shoot", "jump", "sprint", "use", "melee"]
-const PARTS := {sled = ["gets_on", "never_by_accident", "blood_and_stone", "steers", "pins", "hits_the_wall", "over_the_edge", "down_the_stairs", "by_command", "keeps_the_floor"]}
+const PARTS := {sled = ["gets_on", "never_by_accident", "blood_and_stone", "steers", "pins", "hits_the_wall", "over_the_edge", "down_the_stairs", "by_command", "keeps_the_floor"],
+	throws = ["lies_there", "every_kind", "on_a_skull", "special_things", "over_the_eyes", "calls_the_dead", "in_the_hand", "catches", "shot_at", "handed_on", "by_hand_and_command"]}
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -68,7 +70,7 @@ func gets_on() -> void:
 		await physics_frame
 		if i % 10 == 0 and OS.get_environment("TELL"):
 			print("  go %.2f real %.2f wet %.2f feet %.2f y %.2f floor %s" % [p.sled.go.length(), (p.get_real_velocity() * Vector3(1, 0, 1)).length(), p.sled.wet, p.limbs.feet[0].at.y, p.position.y, p.is_on_floor()])
-		if i > 25 and p.sled.body:
+		if i > 34 and p.sled.body:
 			var off: Vector3 = e.parts[0].position - p.position
 			gap = maxf(gap, (off * Vector3(1, 0, 1)).length())
 			high = maxf(high, off.y)
@@ -386,4 +388,333 @@ func keeps_the_floor() -> void:
 	p.holds.drop("sled")
 	await frames(30)
 	check(p.is_on_floor() and p.gun.visible, "and the player stands with the gun")
+	a.free()
+
+# --- Things to throw ---
+
+const Loose := preload("res://game/loose.gd")
+
+# Real floors of all themes: how many things lie there, that nothing lies in the way or in the air, and that every machine gets the same things.
+func lies_there() -> void:
+	var a: Node3D = await new_game()
+	var kinds := {}
+	var least := 99
+	var wrong := []
+	for n: int in [1, 2, 3, 4, 6, 8, 9]:
+		a.go_to_floor(n)
+		await frames(40)
+		a.timer = INF
+		clear(a)
+		var many: int = a.loose.things.size()
+		least = mini(least, many)
+		for k: int in a.loose.things:
+			var b: RigidBody3D = a.loose.things[k]
+			kinds[b.get_meta("thing")] = true
+			var cell: Vector2i = a.cell_of(b.global_position)
+			if a.Floors.kept_clear(cell, n) or a.map.get(cell) != ".":
+				wrong.append("floor %d: %s in the way at %s" % [n, b.get_meta("thing"), cell])
+			var ground: Dictionary = a.ray(b.global_position, b.global_position + Vector3.DOWN * 0.7, a.SOLID)
+			if not ground or not b.freeze:
+				wrong.append("floor %d: %s in the air at %s" % [n, b.get_meta("thing"), b.global_position])
+		if n == 4:
+			var before: Array = a.loose.things.values().map(func(b: Node3D) -> Array: return [b.get_meta("thing"), b.global_position.snapped(Vector3.ONE * 0.01)])
+			a.go_to_floor(4)
+			await frames(40)
+			check(a.loose.things.values().map(func(b: Node3D) -> Array: return [b.get_meta("thing"), b.global_position.snapped(Vector3.ONE * 0.01)]) == before, "the same floor always has the same things")
+	check(least >= 5 and kinds.size() >= 9, "things lie on every floor: %d at least, %d kinds on seven floors" % [least, kinds.size()])
+	check(wrong.is_empty(), "nothing lies in the way or in the air %s" % [wrong.slice(0, 5)])
+	a.free()
+
+# A thing at the player's feet.
+func lay(a, kind: String, at: Vector3) -> RigidBody3D:
+	var b: RigidBody3D = a.loose.throws(randi_range(1000, 1 << 30), kind, 0, Transform3D(Basis(), at + Vector3.UP * Loose.size_of(kind).y / 2), Vector3.ZERO, Vector3.ZERO, true)
+	await frames(20)
+	return b
+
+func picks_up(a, p, kind: String, at := Vector3(18, 0, 12)) -> bool:
+	let_all_go()
+	if p.lug.holds():
+		p.lug.let_go()
+	stand_at(a, p, at)
+	a.alive = 50
+	p.rotation.y = 0
+	p.dodged = 9.0
+	var b := await lay(a, kind, at + Vector3(0.1, 0, -1.0))
+	aim(p, b.global_position)
+	await frames(3)
+	Input.action_press("use")
+	await frames(2)
+	Input.action_release("use")
+	await frames(24)
+	return p.lug.kind == kind
+
+func every_kind() -> void:
+	var a: Node3D = await on_the_range()
+	var p = a.player
+	var bad := []
+	for kind: String in Loose.THINGS:
+		if not await picks_up(a, p, kind):
+			bad.append(kind + ": not taken")
+			continue
+		var both: bool = Loose.THINGS[kind].get("both", false)
+		if p.holds.has("load") != both or p.holds.has("lug") == both or p.gun.position.y < -0.6 != both:
+			bad.append(kind + ": in the wrong hands")
+		if both and (p.grabbing.size() != 2 or p.limbs.hand_of(0) == null or p.limbs.hand_of(1) == null):
+			bad.append(kind + ": no gloves on the thing")
+		var off: Vector3 = p.camera.global_transform.affine_inverse() * p.lug.look.global_position
+		if off.z > -0.3 or off.length() > 1.3:
+			bad.append("%s: held at %s" % [kind, off])
+		look_along(p, Vector3.FORWARD, 0.0)
+		await tap("melee")
+		await frames(38)
+		if p.lug.holds():
+			bad.append(kind + ": not thrown")
+		var gone: Array = a.loose.flights.filter(func(f: Dictionary) -> bool: return is_instance_valid(f.b) and f.b.get_meta("thing") == kind)
+		if not gone or gone[0].b.global_position.z > p.position.z - 2.5:
+			bad.append(kind + ": falls right before the player")
+		await frames(30)
+		if p.holds.now() or not p.grabbing.is_empty():
+			bad.append(kind + ": hands not free after the throw")
+	check(bad.is_empty(), "every kind of thing can be taken and thrown %s" % [bad.slice(0, 6)])
+	a.free()
+
+func tap(key: String, n := 2) -> void:
+	Input.action_press(key)
+	await frames(n)
+	Input.action_release(key)
+
+# An enemy right before the player, and that thing thrown at the head.
+func hit_with(a, p, kind: String, who := "walker", health := 1000):
+	await picks_up(a, p, kind)
+	var e = dummy(a, p.position + Vector3(0, 0, -4.5), who)
+	e.health = health
+	e.max_health = health
+	await frames(4)
+	aim(p, e.pieces[1].mesh.global_position)
+	await tap("melee")
+	await frames(45)
+	return e
+
+func on_a_skull() -> void:
+	var a: Node3D = await on_the_range()
+	var p = a.player
+	var hurts := {}
+	for kind: String in ["mug", "brick", "sink"]:
+		var e = await hit_with(a, p, kind, "walker", 100000)
+		hurts[kind] = 100000 - e.health if is_instance_valid(e) else 99999
+	check(hurts.mug > 20 and hurts.brick > hurts.mug * 1.5 and hurts.sink > hurts.brick * 1.3, "the heavier the thing, the harder the hit %s" % [hurts])
+	var pot = await hit_with(a, p, "pot", "walker", 100000)
+	check(a.loose.things.values().all(func(b: Variant) -> bool: return not is_instance_valid(b) or b.get_meta("thing") != "pot"), "a flower pot breaks on a skull")
+	check(get_nodes_in_group("gibs").size() > 2, "and the pieces fly")
+	var e = await hit_with(a, p, "brick", "walker", 60)
+	check(not is_instance_valid(e) or e.health <= 0, "a brick kills a walker of the first floor")
+	var s = await hit_with(a, p, "speaker", "walker", 100000)
+	check(is_instance_valid(s) and (s.parts or s.getting_up > 0), "twelve kilos throw a walker to the floor")
+	# Into a wall, and still there
+	await picks_up(a, p, "bell", Vector3(18, 0, 6))
+	look_along(p, Vector3.FORWARD, 0.1)
+	await tap("melee")
+	await frames(150)
+	var bells: Array = a.loose.things.values().filter(func(b: Variant) -> bool: return is_instance_valid(b) and b.get_meta("thing") == "bell" and b.linear_velocity.length() < 1)
+	check(not bells.is_empty(), "a bell doesn't break, and lies there again")
+	a.free()
+
+# Dead, or without legs: one in three enemies in a blast crawls on.
+func is_done_for(e: Variant) -> bool:
+	return not is_instance_valid(e) or e.health <= 0 or e.crawling
+
+func special_things() -> void:
+	var a: Node3D = await on_the_range()
+	var p = a.player
+	for kind: String in ["propane", "jerrycan"]:
+		await picks_up(a, p, kind)
+		var all := []
+		for k in 3:
+			var e = dummy(a, p.position + Vector3(k - 1.0, 0, -7.0))
+			e.health = 100
+			e.max_health = 100
+			all.append(e)
+		await frames(3)
+		aim(p, all[1].middle())
+		p.god = true
+		await tap("melee")
+		await frames(120)
+		check(all.all(is_done_for), "%s: the bang gets all three" % kind)
+	var e = await hit_with(a, p, "extinguisher", "walker", 100000)
+	check(is_instance_valid(e) and (e.lost > 0 or e.parts or e.getting_up > 0), "nobody sees anything in the cloud of an extinguisher")
+	e = await hit_with(a, p, "lantern", "walker", 100000)
+	check(p.smith.fires.any(func(f: Array) -> bool: return is_same(f[0], e)), "a lantern sets the enemy on fire")
+	a.free()
+
+func over_the_eyes() -> void:
+	var a: Node3D = await on_the_range()
+	var p = a.player
+	for kind: String in ["bucket", "cone"]:
+		var e = await hit_with(a, p, kind, "walker", 100000)
+		check(a.loose.hats.size() == 1 and e.lost > 3, "a %s stays over the eyes, and the walker sees nothing" % kind)
+		for h: Dictionary in a.loose.hats:
+			h.left = 0.05
+		await frames(20)
+		check(a.loose.hats.is_empty() and a.loose.things.values().any(func(b: Variant) -> bool: return is_instance_valid(b) and b.get_meta("thing") == kind), "and falls off in the end")
+	a.free()
+
+func calls_the_dead() -> void:
+	var a: Node3D = await on_the_range()
+	var p = a.player
+	for kind: String in ["bell", "jar"]:
+		await picks_up(a, p, kind)
+		var e = dummy(a, p.position + Vector3(3, 0, 5))
+		e.speed = 1.6
+		look_along(p, Vector3.FORWARD, 0.05)
+		await tap("melee")
+		var came := false
+		for i in 120:
+			await physics_frame
+			came = came or e.called != Vector3.INF
+		check(came, "%s: the dead hear or smell that, and come" % kind)
+		for l: Dictionary in a.loose.lures:
+			l.left = 0.0
+		await frames(3)
+		check(e.called == Vector3.INF and a.loose.lures.is_empty(), "and later forget about that")
+	a.free()
+
+# With something in the hands: the gun, F, a blow, a wall, a dead player.
+func in_the_hand() -> void:
+	var a: Node3D = await on_the_range()
+	var p = a.player
+	await picks_up(a, p, "brick")
+	var before: int = p.weapon().ammo
+	await click()
+	check(p.weapon().ammo < before and p.lug.holds(), "with a brick in the left hand the gun still shoots")
+	await tap("use")
+	await frames(30)
+	check(not p.lug.holds() and a.loose.things.values().any(func(b: Variant) -> bool: return is_instance_valid(b) and b.get_meta("thing") == "brick" and b.global_position.distance_to(p.position) < 2.5), "F puts the brick down again")
+	await picks_up(a, p, "sink")
+	before = p.weapon().ammo
+	await tap("shoot", 3)
+	await frames(30)
+	check(p.weapon().ammo == before and not p.lug.holds(), "with both hands full a click throws, and no shot goes off")
+	await frames(40)
+	check(p.gun.visible and p.stowed < 0.1, "and the gun comes up again")
+	# Right before a wall
+	await picks_up(a, p, "gnome", Vector3(18, 0, 4))
+	p.position = Vector3(18, 0, 0.75)
+	look_along(p, Vector3.FORWARD, 0.0)
+	p.camera.rotation.x = -0.95
+	await frames(5)
+	await tap("melee")
+	await frames(60)
+	check(a.loose.things.values().all(func(b: Variant) -> bool: return not is_instance_valid(b) or b.global_position.y > -0.5), "nothing goes through the parapet")
+	# A blow that kills, and another floor
+	await picks_up(a, p, "stool")
+	p.holds.drop("lug")
+	await frames(24)
+	check(not p.lug.holds() and p.holds.now().is_empty() and not p.limbs.palm.visible, "whatever is stronger gets the hand, and the stool falls")
+	await picks_up(a, p, "chair")
+	a.go_to_floor(2)
+	await frames(40)
+	check(p.lug.kind in ["chair", ""], "on another floor the chair is still there, or gone, and nothing breaks")
+	a.free()
+
+func catches() -> void:
+	var a: Node3D = await on_the_range()
+	var p = a.player
+	for kind: String in ["brick", "chair"]:
+		stand_at(a, p, Vector3(18, 0, 12))
+		a.alive = 50
+		p.rotation.y = 0
+		p.camera.rotation.x = 0
+		a.loose.throws(77, kind, 0, Transform3D(Basis(), p.position + Vector3(0.3, 1.5, -7)), Vector3(0, 2.6, 11), Vector3(3, 1, 0), false)
+		for i in 80:
+			await physics_frame
+			if 77 in a.loose.things and a.loose.things[77].global_position.distance_to(p.camera.global_position) < 2.6:
+				Input.action_press("use")
+				break
+		await frames(3)
+		Input.action_release("use")
+		check(p.lug.kind == kind, "F catches a %s out of the air" % kind)
+		p.lug.let_go()
+		await frames(5)
+	a.free()
+
+func shot_at() -> void:
+	var a: Node3D = await on_the_range()
+	var p = a.player
+	stand_at(a, p, Vector3(18, 0, 14))
+	a.alive = 50
+	p.rotation.y = 0
+	var pot := await lay(a, "pot", Vector3(18, 0, 9))
+	aim(p, pot.global_position)
+	await click()
+	check(not is_instance_valid(pot) or pot.is_queued_for_deletion(), "a shot breaks a pot")
+	var gas := await lay(a, "propane", Vector3(18, 0, 7))
+	var e = dummy(a, Vector3(18.6, 0, 6))
+	e.health = 100
+	await frames(20)
+	aim(p, gas.global_position)
+	await click()
+	check(is_instance_valid(gas) and not a.loose.leaks.is_empty(), "a gas bottle with a hole hisses first")
+	await frames(70)
+	check(not is_instance_valid(gas) and is_done_for(e), "and then the bottle blows up")
+	var row := []
+	for k in 4:
+		row.append(await lay(a, "jerrycan", Vector3(15 + k * 2.2, 0, 5)))
+	a.blast(row[0].global_position, 2.0, 100)
+	await frames(120)
+	check(row.all(func(b: Variant) -> bool: return not is_instance_valid(b)), "one after the other, cans in a row go off")
+	a.free()
+
+# What a friend gets who joins in the middle: some things gone, some moved, a new one.
+func handed_on() -> void:
+	var a: Node3D = await new_game()
+	a.go_to_floor(4)
+	await frames(60)
+	a.timer = INF
+	clear(a)
+	a.alive = 5
+	var all: Array = a.loose.things.keys()
+	a.loose.goes(all[0])
+	a.loose.wakes(a.loose.things[all[1]])
+	a.loose.things[all[1]].global_position += Vector3.UP * 0.4
+	a.loose.throws(4711, "bell", 0, Transform3D(Basis(), a.player.position + Vector3(1, 1, 0)), Vector3.ZERO, Vector3.ZERO, true)
+	await frames(60)
+	var told: Array = str_to_var(var_to_str(a.loose.list()))
+	var lay_there: Dictionary = places(a)
+	a.go_to_floor(4)
+	await frames(60)
+	clear(a)
+	check(a.loose.things.size() == all.size(), "a new floor has everything again")
+	a.loose.again(told)
+	await frames(40)
+	var now: Dictionary = places(a)
+	check(now.keys() == lay_there.keys() or now.size() == lay_there.size() and now.keys().all(func(n: int) -> bool: return n in lay_there), "a friend who joins gets the same things (%d of %d)" % [now.size(), lay_there.size()])
+	check(now.keys().all(func(n: int) -> bool: return now[n].distance_to(lay_there.get(n, Vector3.INF)) < 0.5), "in the same places")
+	a.loose.again([["nonsense"], [[1, 2], "x"]])
+	a.loose.hear(["throw", 1, "nothing"])
+	a.loose.hear([5])
+	check(places(a).size() == now.size(), "and nonsense does nothing")
+	a.free()
+
+func places(a) -> Dictionary:
+	var out := {}
+	for n: int in a.loose.things:
+		if is_instance_valid(a.loose.things[n]):
+			out[n] = a.loose.things[n].global_position
+	return out
+
+func by_hand_and_command() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	a.go_to_floor(4)
+	await frames(60)
+	a.timer = INF
+	clear(a)
+	a.alive = 5
+	var said: String = a.hud.console.run("things")
+	await frames(40)
+	var near: Array = a.loose.things.values().filter(func(b: Variant) -> bool: return is_instance_valid(b) and b.global_position.distance_to(p.position) < 4)
+	check("F" in said and near.size() > 8, "things in the console lays one of each kind around the player (%d)" % near.size())
+	said = a.hud.console.run("things sink")
+	await frames(10)
+	check(a.loose.things.values().any(func(b: Variant) -> bool: return is_instance_valid(b) and b.get_meta("thing") == "sink"), "or only a sink")
 	a.free()

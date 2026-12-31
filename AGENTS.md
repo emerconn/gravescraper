@@ -102,7 +102,8 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **dodge**: dodged blows, crowds. `sidestep` `headlong` `bulk`
 - **brute**: `brute`
 - **ride**: `ride` `saddle`
-- **sled**: the player slides on a dead enemy. `sled`
+- **sled**: a ride on the dead. `sled`
+- **loose**: throwing. `loose` `lug`
 - **shock**: current holds up a crowd. `shock`
 - **kinds**: bloated, gargoyles, spitters. `floater` `downpour` `gargoyle` `orb`
 - **parasite**: `leech` `stab` `maw`

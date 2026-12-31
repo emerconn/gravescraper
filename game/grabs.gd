@@ -38,6 +38,7 @@ const ALL := {
 	prize = {near = 2.1, ahead = 0.75}, # what stuck in a boss (prize.gd). After the throat, or the player would swap the best gun when the player only wanted the enemy off
 	tossed = {near = 2.1, ahead = 0.6}, # a gun that a dead spectator has thrown (live.gd)
 	club = {near = 2.0, ahead = 0.3}, # or an ordinary arm, to beat enemies with (club.gd)
+	thing = {early = 0.45}, # whatever lies about to be thrown, or flies by (loose.gd)
 	warhead = {near = 1.9, ahead = 0.75}, # that lies there (warhead.gd)
 }
 const TEACHES := 4 # times the tag tells the player about an enemy's throat
@@ -285,6 +286,15 @@ func find_arm() -> Variant:
 func says_arm(b: Node3D) -> String: return me.graft.prompt(b)
 func more_arm(b: Node3D) -> Array[String]: return me.graft.quality(b)
 func take_arm(b: Node3D) -> void: me.graft.takes(b)
+
+func find_thing() -> Variant:
+	if me.holds.has("axe") or me.holds.has("club") or me.holds.has("staff") or not me.holds.free_for("lug") or not me.fall.armed():
+		return null
+	return arena.loose.finds(me, 1.9)
+func says_thing(b: Node3D) -> String: return "[F] Take " + arena.loose.about(b.get_meta("thing", "head")).name if arena.hud.learnt("took") < 6 or b.linear_velocity.length() < 1 else "[F] Catch"
+func take_thing(b: Node3D) -> void:
+	arena.hud.learn.call("took")
+	me.lug.takes(b)
 
 func find_club() -> Variant: return me.graft.finds_club(ALL.club.near, ALL.club.ahead)
 func says_club(_b: Node3D) -> String: return "[F] Beat enemies with this arm"

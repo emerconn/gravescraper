@@ -116,6 +116,8 @@ func in_left_hand() -> Array:
 		return [me.axe.look]
 	if me.holds.has("club") and on.club.slapped > on.club.HITS.again:
 		return [on.club.upper] + ([on.club.fore] if on.club.fore else [])
+	if me.lug.holds() and me.lug.wind < 0:
+		return [me.lug.look]
 	if me.holds.has("staff"):
 		return [on.staff.look]
 	if me.holds.has("doll"):

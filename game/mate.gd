@@ -8,7 +8,7 @@ const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
 const Fire := preload("res://game/fire.gd")
-const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower", "staff", "doll", "doll face"] # what hands can be doing off a gun, and hold: what crawls out of the mystery box (reach.gd) and clings is in the list, too, and the axe, the brute's arm and the staff. After the last of the list come the cans, and guns out of the box
+const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower", "staff", "doll", "doll face", "thing"] # what hands can be doing off a gun, and hold: what crawls out of the mystery box (reach.gd) and clings is in the list, too, and the axe, the brute's arm and the staff. After the last of the list come the cans, and guns out of the box
 const Limbs := preload("res://game/limbs.gd")
 const Shade := preload("res://game/shade.gd")
 const Kit := preload("res://game/kit.gd")
@@ -17,6 +17,7 @@ const Soda := preload("res://game/soda.gd")
 const Armory := preload("res://game/armory.gd")
 const Stab := preload("res://game/stab.gd")
 const Club := preload("res://game/club.gd")
+const Lying := preload("res://game/loose.gd")
 const Staff := preload("res://game/staff.gd")
 const Doll := preload("res://game/doll.gd")
 const Reach := preload("res://game/reach.gd")
@@ -202,6 +203,9 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 	if p.holds.has("club"): # a zombie's arm
 		for held_prop: Array in p.holds.on.club.seen():
 			all.append([LOOSE.find(held_prop[0]), held_prop[1], held_prop[2]])
+	if p.lug.holds():
+		var held_thing: Array = p.lug.seen()
+		all.append([LOOSE.find(held_thing[0]), held_thing[1], held_thing[2]])
 	for small: String in ["staff", "doll"]:
 		for held_prop: Array in p.holds.on[small].seen() if p.holds.has(small) else []:
 			all.append([LOOSE.find(held_prop[0]), held_prop[1], held_prop[2]])
@@ -509,6 +513,10 @@ func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 		if which < LOOSE.size() and LOOSE[which] in ["arm", "forearm", "head"] and prop.get_meta("code", -1) != b[0]: # there's less of the limb now
 			Club.dress(prop, "hand" if LOOSE[which] == "forearm" else LOOSE[which], b[0])
 			prop.set_meta("code", b[0])
+		if which == LOOSE.find("thing") and prop.get_meta("code", -1) != b[0]:
+			Arena.rid_all(prop.get_children())
+			prop.add_child(Lying.look(Lying.THINGS.keys()[b[0] % Lying.THINGS.size()]))
+			prop.set_meta("code", b[0])
 		if which == LOOSE.find("staff") and prop.get_meta("code", -1) != b[0]:
 			prop.wears(b[0])
 			prop.set_meta("code", b[0])
@@ -557,7 +565,7 @@ static func loose_one(which: int, by: Node3D) -> Node3D:
 		root = Doll.Look.new()
 	elif which < LOOSE.size():
 		root.add_child(Kit.Gunship.flare_model() if which == 6 else Node3D.new())
-		if which > 6 and LOOSE[which] not in ["arm", "forearm", "head", "doll face"]:
+		if which > 6 and LOOSE[which] not in ["arm", "forearm", "head", "doll face", "thing"]:
 			root.free()
 			root = Kit.model(LOOSE[which])
 	else:

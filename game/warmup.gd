@@ -250,7 +250,9 @@ func _ready() -> void:
 	Guns.Extras.draw(held[1], [[Vector3.ONE, Vector3.ZERO, "505860", "", Vector3.ZERO], [Vector3.ONE, Vector3.ZERO, "!ff2010", "", Vector3.ZERO]])
 	for scoped: bool in [false, true]:
 		held.append(Arena.mesh_box(Vector3.ONE, Guns.Lens.look("acog" if scoped else "dot", true)))
+	held.append(Arena.Loose.look("jar")) # glass and copies of a box in the player's hands (lug.gd)
 	all.add_child(Player.Near.sample(held))
+	all.add_child(Arena.Loose.look("lantern"))
 	var here := arena.player.camera.global_position - arena.player.camera.global_basis.z * 2
 	for k in 3: # blocks, soft smoke and dust. The bits fly for longer than the warm-up takes
 		var b := arena.burst(here, Color("6a0808"), 1, 0.001)

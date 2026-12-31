@@ -27,7 +27,7 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `bot` | `test_rules.gd` | A bot clears and climbs three floors |
 | `ledge`, `ledge2`, `hook`, `overboard` | `test_edge.gd`, `test_hook.gd`, `test_overboard.gd` | Edge. Hook. The coffin falls |
 | `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
-| `hand`, `hand2`, `arm`, `staff`, `ride`, `doll`, `sled` | `test_hand.gd`, `test_<suite>.gd`, `test_loose.gd` | Every pair of holds, one-handed guns, throats. Brute: arm, back. Sled |
+| `hand`, `hand2`, `arm`, `staff`, `ride`, `doll`, `sled`, `throws` | `test_hand.gd`, `test_<suite>.gd`, `test_loose.gd` | Every pair of holds, one-handed guns, throats. Brute: arm, back. Sled. Things to throw |
 | `bets`, `show` | `test_bets.gd`, `test_show.gd` | Bets. The studio with the dead audience |
 | `box`, `carry` | `test_box.gd`, `test_carriers.gd` | The mystery box. Zombies that wear what the player wants |
 | `graveyard` | `test_graveyard.gd` | The dead tree |
@@ -56,7 +56,7 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `shows`, `walls`, `bang` | `coop` | What one player does or breaks, the friend sees |
 | `storm`, `amid3`, `amid4` | `coop` | Three break everything. A friend joins amid lightning or worm |
 | `hoisted`, `plunge`, `plunge2`, `crushed` to `crushed5`, `tides`, `called`, `bridges`, `studio` | `coop` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
-| `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten`, `roped`, `loose`, `dolls` | `coop` | Fist, box, staff, doll, a friend in the air, on a brute, in the worm, on the sled |
+| `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten`, `roped`, `loose`, `dolls` | `coop` | Fist, box, staff, doll, a friend in the air, on a brute, in the worm, on the sled. Things |
 | `hangs`, `over`, `owed`, `fallen` | `coop` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `coop` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
 | `collects` | `coop` | THE COLLECTOR with a friend |

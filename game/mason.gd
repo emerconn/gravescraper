@@ -408,6 +408,7 @@ class Site extends Node:
 		built = true
 		await go
 		await arena.builder.dress(root, torn, look, number, taken, inside, self)
+		await arena.loose.lays(root, torn, look.wall, number, taken, self)
 		root.set_meta("dressed", true) # and walls may break (holes.gd)
 		for torn_out: AABB in root.get_meta("bare", []): # a boss or a derrick took the parapet there (wreck.gd)
 			arena.clings.unties(torn_out, Vector3.ZERO, root)
