@@ -454,7 +454,7 @@ async function play(engine, game) {
 	let last = '', seconds = 0;
 	const passes = new Map(); // what the engine says about the chip, once a second
 	await new Promise((done, fail) => {
-		setTimeout(() => fail(Error('took over 11 minutes')), 660000).unref();
+		let limit = setTimeout(() => fail(Error('took over 25 minutes to load')), 1500000).unref(); // the processor draws, and beside the user's game the processor has little time
 		child.on('exit', (code, signal) => fail(Error(`the game crashed (${signal ?? code}). Run the scene in the debug engine to see why (AGENTS.md).\n${last.slice(-1500)}`)));
 		let rest = '';
 		const hears = data => {
@@ -463,7 +463,12 @@ async function play(engine, game) {
 			rest = lines.pop();
 			for (const text of lines) {
 				if (text === 'FILM done') done();
-				else if (text.startsWith('LOADED ') && process.env.LOAD) say(`loaded in ${(Date.now() - from) / 1000} s`);
+				else if (text.startsWith('LOADED ')) {
+					clearTimeout(limit);
+					limit = setTimeout(() => fail(Error('took over 11 minutes')), 660000).unref();
+					if (hidden) keeps(child.box); // now and not at the end, or a film that is cut off prepares everything again the next time
+					if (process.env.LOAD) say(`loaded in ${(Date.now() - from) / 1000} s`);
+				}
 				else if (/^FILM|ERROR/.test(text)) {
 					const line = text.replace(/^FILM /, '') + (/ FPS,/.test(text) ? `, computer ${Math.round(100 * loadavg()[0] / cpus().length)}% busy` : '');
 					if (/^FILM/.test(text)) measured.push(line);
@@ -484,7 +489,7 @@ async function play(engine, game) {
 		child.stdout.setEncoding('utf8').on('data', hears);
 		child.stderr.setEncoding('utf8').on('data', data => { last += data; for (const l of data.split('\n')) if (/ERROR/.test(l)) say(l); });
 	});
-	if (hidden) spawnSync('docker', ['exec', child.box, 'sh', '-c', `cd ${LINUX} && for f in $(find Gravescraper -name "*.cache"); do [ -e /kept/godot/$f ] || { mkdir -p /kept/godot/\${f%/*}; cp $f /kept/godot/$f.$$; mv /kept/godot/$f.$$ /kept/godot/$f; }; done`]);
+	if (hidden) keeps(child.box);
 	child.kill('SIGKILL');
 	if (hidden) spawnSync('docker', ['rm', '-f', child.box]); // or the box draws on, and nobody else gets a turn
 	if (!hidden && !existsSync(prepared)) {
@@ -493,6 +498,7 @@ async function play(engine, game) {
 	}
 	return measured;
 }
+const keeps = box => spawnSync('docker', ['exec', box, 'sh', '-c', `cd ${LINUX} && for f in $(find Gravescraper -name "*.cache"); do [ -e /kept/godot/$f ] || { mkdir -p /kept/godot/\${f%/*}; cp $f /kept/godot/$f.$$; mv /kept/godot/$f.$$ /kept/godot/$f; }; done`]);
 // The game drawn by the processor, in a container without a screen. What the shaders became is kept for all worktrees, so only the first run takes minutes.
 const boxes = [];
 function drawn(size, words) {
