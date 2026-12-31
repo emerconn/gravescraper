@@ -1,7 +1,7 @@
 #!/bin/sh
-# One suite of the test_coop scripts, with several games at once: climb, fight, join, down, kinds, rides, wings, faces, bang, chiefs, shows, walls, haunted, grip, owed, reach, brings, over, flown, hoisted, plunge, plunge2, crushed to crushed5, leftovers, heirs, fallen, hangs, tides, called, bells, storm, gathers, parts, deserted, picks, restless, latecomer, late, amid, amid2, amid3, amid4, unfound, raised, eaten, bridges, roped, hosts or alone. scripts/test.sh runs this in the container.
+# One suite of the test_coop scripts, with several games at once: climb, fight, join, down, kinds, rides, wings, faces, bang, chiefs, shows, walls, haunted, grip, owed, reach, brings, over, flown, hoisted, plunge, plunge2, crushed to crushed5, leftovers, heirs, fallen, hangs, tides, called, bells, storm, gathers, parts, deserted, picks, restless, latecomer, late, amid, amid2, amid3, amid4, unfound, raised, eaten, bridges, roped, stalls, hosts or alone. scripts/test.sh runs this in the container.
 part=$1
-case $part in fight | gathers | parts | storm | latecomer | roped) many=3 ;; restless) many=4 ;; alone) many=1 ;; *) many=2 ;; esac
+case $part in fight | gathers | parts | storm | latecomer | roped | stalls) many=3 ;; restless) many=4 ;; alone) many=1 ;; *) many=2 ;; esac
 script=$(grep -l "^func $part()" test/test_coop*.gd | head -1)
 port=$((20000 + $$ % 10000))
 dir=$(mktemp -d)

@@ -85,6 +85,7 @@ var lost_line := false
 var helped := 0.0 # how close you are to being up again, 0-1
 var helping := 0.0 # and a friend the player helps
 var waited := 0.0 # seconds you've been waiting
+var ahead := false # the player began without the friends, because all friends were asleep. When a friend wakes up, that friend's game counts
 var asking := {} # who else is
 var asked := false # and wants to know from this player what's going on
 var ran_into := {} # and which friend the player ran into, and when
@@ -300,6 +301,7 @@ func wait(delta: float) -> void:
 		ask()
 	if waited > 7 and net.runs_room() == net.me and net.others().all(func(id: int) -> bool: return net.silent(id) or asking.has(id)):
 		waiting = false
+		ahead = true
 		meet_all()
 
 func ask() -> void:
@@ -364,6 +366,7 @@ func note(n: Array) -> void:
 				e.whose = net.me
 				pals[e.tag] = e
 			waiting = not net.others().is_empty()
+			ahead = false
 			waited = 0
 			kept.clear()
 			if waiting:
@@ -375,6 +378,7 @@ func note(n: Array) -> void:
 			asking.erase(n[1])
 			arena.hud.announce("%s IS GONE" % name_of(n[1]))
 			forget(n[1])
+			ahead = ahead and net.others().any(net.is_older) # a friend who slept too long comes back as the newest, and then the player's own game counts
 			if waiting and net.others().is_empty(): # the game was the friend's, and nobody has told the player about that game
 				waiting = false
 				meet_all()
@@ -2074,13 +2078,17 @@ static func is_state(s: Dictionary) -> bool:
 
 func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	if not forced and s.wave < arena.wave and not arena.over: # the player was further already, so the friends come to the player
-		if waiting:
+		if waiting or ahead:
 			waiting = false
+			ahead = false
 			kept.clear()
 			net.tell("state", [state(), true])
 		return
-	if not waiting and not forced and s.wave <= arena.wave:
+	# On the same floor both players have a game of the same tower, and only one of the two games can go on: the game of the player who has been here longest. That happens when a computer stalls for some
+	# seconds while a friend comes in, or when all lines break at once. The friend kept a game without the zombies from before, and two friends made a third player take first one game and then the other.
+	if not waiting and s.wave <= arena.wave and not arena.over and not ((forced or ahead) and net.is_older(from)):
 		return
+	ahead = false
 	if s.over:
 		if arena.collapse: # the player's line broke on the way down, and the player is still on the way: nobody has to wait for the player
 			waiting = false

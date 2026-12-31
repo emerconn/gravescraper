@@ -560,12 +560,20 @@ func more_come() -> void:
 	await havoc(0.4)
 
 func fight() -> void:
-	await in_order([1, 2, 0]) # TWO is here first, and leads
+	await in_order([1, 2, 0]) # TWO is here first, and leads, unless the line of TWO breaks on a busy machine
 	await enter_room()
-	a.to_spawn = 120 if a.coop.leads() else a.to_spawn
-	if a.coop.leads():
+	await wait(1) # for the state of the game
+	await all_at("in")
+	var first: bool = a.coop.leads()
+	var oldest: int = a.coop.net.here.keys().reduce(func(x: int, y: int) -> int: return x if a.coop.net.here[x] < a.coop.net.here[y] else y)
+	check(first == (oldest == a.coop.net.me), "the player who has been here longest leads (%s, me %d)" % [a.coop.net.here, a.coop.net.me])
+	a.to_spawn = 120 if first else a.to_spawn
+	if first:
+		FileAccess.open(notes + "/first", FileAccess.WRITE).store_string(str(who))
 		a.coop.net.tell("wave", [a.wave, 120])
-	check(a.coop.leads() == (who == 1), "the player who was here first leads")
+	check(await until(func() -> bool: return FileAccess.file_exists(notes + "/first") and FileAccess.get_file_as_string(notes + "/first") != "", 10), "one of the players leads")
+	var leader := int(FileAccess.get_file_as_string(notes + "/first")) # which process
+	check(first == (who == leader), "and only one")
 	a.rush.elsewhere() # one after another: between two tides nobody comes
 	var alive := func() -> void:
 		while a and a.coop and not a.next:
@@ -578,20 +586,23 @@ func fight() -> void:
 		await havoc(4)
 		await more_come()
 		await same("fight %d" % (k + 1))
-	if who == 1: # the player who leads (and is number 0) just goes away, in the middle of the fight
+	var goes := maxi(leader, 1) # the player who leads just goes away, in the middle of the fight. Never ONE, whose game hosts: without the host everybody goes on alone
+	if who == goes:
+		FileAccess.open(notes + "/number", FileAccess.WRITE).store_string(str(a.coop.net.me))
 		a.free()
 		a = null
 		Coop.Net.leave()
-		FileAccess.open(notes + "/1.gone", FileAccess.WRITE).close()
+		FileAccess.open(notes + "/gone", FileAccess.WRITE).close()
 		await wait(12)
 		return
-	await until(func() -> bool: return FileAccess.file_exists(notes + "/1.gone"), 20)
+	await until(func() -> bool: return FileAccess.file_exists(notes + "/gone"), 20)
 	await wait(1)
-	check(a.coop.net.here.size() == many - 1 and a.coop.leads() == (who == 2), "the next one leads")
-	check(a.coop.roll.values().all(func(e) -> bool: return e.whose != 0), "nobody hunts a player who's gone")
+	var number := int(FileAccess.get_file_as_string(notes + "/number"))
+	check(a.coop.net.here.size() == many - 1 and a.coop.leads() == a.coop.net.others().all(func(id: int) -> bool: return a.coop.net.here[id] > a.coop.net.here[a.coop.net.me]), "the next one leads (%s, me %d)" % [a.coop.net.here, a.coop.net.me])
+	check(a.coop.roll.values().all(func(e) -> bool: return e.whose != number), "nobody hunts a player who's gone")
 	await havoc(3)
 	await more_come()
-	await same("without the player who left", 1)
+	await same("without the player who left", goes)
 	for i in 400: # and the floor can still be finished
 		if a.next:
 			break
@@ -601,7 +612,45 @@ func fight() -> void:
 				e.hurt(500)
 		await wait(0.05)
 	check(a.next != null, "and the floor still ends")
-	await same("cleared", 1)
+	await same("cleared", goes)
+
+# A computer that stalls for ten seconds while a friend comes in: the friend begins alone, and takes the game of the friend who wakes up. Before, the zombies from before were missing for good (issue 87, point 25).
+func stalls() -> void:
+	if who == 0: # only hosts, and passes on what the others say
+		await until(func() -> bool: return FileAccess.file_exists(notes + "/1.done") and FileAccess.file_exists(notes + "/2.done"), 90)
+		return
+	await in_order([1, 2])
+	a = await new_game(true)
+	current_scene = a
+	check(await until(func() -> bool: return a.coop and a.coop.net.is_in(), 25), "is in the room")
+	if who == 1:
+		check(await until(func() -> bool: return not a.coop.waiting and a.wave > 0, 25), "the first one plays")
+		a.timer = INF
+		for k in 5:
+			put("walker", Vector3(8 + k * 3, 0, 8), 0, 0.0)
+		FileAccess.open(notes + "/1.in", FileAccess.WRITE).close()
+		await until(func() -> bool: return FileAccess.file_exists(notes + "/2.asks"), 40)
+		OS.delay_msec(11000)
+	else:
+		FileAccess.open(notes + "/2.asks", FileAccess.WRITE).close()
+		check(await until(func() -> bool: return a.coop.ahead, 5), "the friend doesn't wait for ever for a computer that is asleep")
+	a.timer = INF
+	var agree := false # after the stall the line of the sleeping computer may break as well, so both ask again and again
+	for k in 60:
+		await wait(0.5)
+		var tags: Array = a.coop.roll.keys()
+		tags.sort()
+		FileAccess.open(notes + "/%d.tags" % who, FileAccess.WRITE).store_string(var_to_str(tags))
+		await wait(0.2)
+		if k > 5 and not agree and FileAccess.file_exists(notes + "/%d.tags" % (3 - who)):
+			agree = tags.size() >= 5 and not a.coop.waiting and not a.coop.ahead and a.coop.mates.size() == 1 and str_to_var(FileAccess.get_file_as_string(notes + "/%d.tags" % (3 - who))) == tags
+		if agree and FileAccess.file_exists(notes + "/%d.done" % (3 - who)):
+			break
+		if agree:
+			FileAccess.open(notes + "/%d.done" % who, FileAccess.WRITE).close()
+	check(agree, "and in the end both are in one game with the same zombies (%d, waiting %s, ahead %s, here %s)" % [a.coop.roll.size(), a.coop.waiting, a.coop.ahead, a.coop.net.here])
+	FileAccess.open(notes + "/%d.done" % who, FileAccess.WRITE).close()
+	await wait(1)
 
 # ONE shoots at a warhead.
 func bang() -> void:

@@ -185,6 +185,10 @@ func runs_room() -> int:
 			best = id
 	return best
 
+# Whether that player has been here longer than the player at this machine.
+func is_older(id: int) -> bool:
+	return here.get(id, INF) < here.get(me, INF)
+
 # --- Talking ---
 
 func tell(what: String, values := []) -> void:

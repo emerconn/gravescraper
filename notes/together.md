@@ -83,6 +83,7 @@ Up to four players in one tower, each in a separate game that shows the same fig
 
 - **Lamps that lightning has hit** are in `smashed` (`bolt.gd`) and in `state`. Everybody sees the bolt (`sky`), but a friend who came later once had one lamp more than the others.
 - **What friends said before the state came** waits in `kept`, and is heard after the state.
+- **When the leader's computer stalls while a friend joins**, the friend begins alone after 7 seconds (`ahead`), and two games of one floor exist. The game of the player who has been here longest goes on (`is_older`), also when two friends insist at once (`forced`). Before, the friend lacked all zombies from before for good. Suite `stalls`.
 
 ## Testing with friends
 
@@ -92,5 +93,5 @@ Up to four players in one tower, each in a separate game that shows the same fig
 - **As in two homes**, with two containers that each have an address: `docker network create two`, then in one terminal `docker run --rm --network two -v "$PWD":/game godot-arm -- --host` and in the other `docker run --rm --network two -v "$PWD":/game godot-arm -- --join=grave-…`.
 - **A whole fight in two containers:** start `test/test_coop.gd` once in each (as in `test/coop.sh`, with the numbers 0 and 1 and the same port), with one shared folder as the last word.
 - **A test on an empty floor** begins with `empty_floor` (`test_coop.gd`): first the clocks of all players stand, then the floor is cleared. Before, a zombie that came in the last tenth of a second was still on the way to TWO, and TWO took that zombie for the zombie of the test.
-- **Before you believe that two games see different things**, look whether a message was still on the way. For a day `same` in `test_coop.gd` seemed to find a zombie that only one game knew, but the other game heard of the zombie a moment later. So `same` stops the clock (`arena.timer` over `STOPPED` in `rush.gd`) and every game's own zombies while `same` looks.
+- **Before you believe that two games see different things**, look whether a message was still on the way. So `same` stops the clock (`arena.timer` over `STOPPED` in `rush.gd`) and every game's own zombies while `same` looks.
 - **With the clock stopped tides take longer to come**, so make sure that there are zombies to compare (`more_come`): two empty floors are always the same.

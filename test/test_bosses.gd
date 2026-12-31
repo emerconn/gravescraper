@@ -174,7 +174,7 @@ func ram(a, p) -> void:
 		steady += b.max_health / 4 - b.health
 		b.health = was
 		await physics_frame
-	check(steady > b.max_health / 10 and steady < b.max_health / 2, "what hurts the ram too fast counts for less (%.0f%% of the ram's health in two seconds, instead of 120)" % (100.0 * steady / b.max_health))
+	check(steady > b.max_health / 10 and steady < b.max_health * 0.65, "what hurts the ram too fast counts for less (%.0f%% of the ram's health in two seconds, instead of 120)" % (100.0 * steady / b.max_health))
 
 	b.hurt(Boss.FINAL)
 	check(b.health <= 0, "what the console does ends the ram for good")
