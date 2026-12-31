@@ -966,7 +966,7 @@ func _physics_process(delta: float) -> void:
 		if chief_first: # and the boss gets the roof alone for a moment
 			timer = 7.0
 		waking = maxi(waking - 1, 0)
-	elif alive == 0 and not is_awed() and (not goal or goal.lets_go()) and not rest.unfinished() and player.last.how != "falls": # the last one may have gone over with you
+	elif alive == 0 and not boss_fights() and not is_awed() and (not goal or goal.lets_go()) and not rest.unfinished() and player.last.how != "falls": # the last one may have gone over with you
 		if wave == 0:
 			start_wave() # only the first wave; the other waves start when the player reaches the next floor
 			if Digger.wanted(self):
@@ -1680,7 +1680,8 @@ func recount(delta: float) -> void:
 			print("%s never got done with dying" % e)
 			e.queue_free()
 	var there := get_tree().get_node_count_in_group("enemies")
-	missing = missing + delta if alive != there and (alive > there or alive < 0) and timer < 100 and (not coop or coop.leads()) else 0.0
+	var fewer: bool = not coop and alive < there and get_tree().get_nodes_in_group("enemies").filter(func(e: Node) -> bool: return e.get("kind") != "crow" and not e.is_queued_for_deletion()).size() > alive # a flock counts as one
+	missing = missing + delta if alive != there and (alive > there or alive < 0 or fewer) and timer < 100 and (not coop or coop.leads()) else 0.0
 	if missing < NOBODY:
 		return
 	missing = 0.0
@@ -1691,6 +1692,15 @@ func recount(delta: float) -> void:
 	for e: Variant in coop.roll.values():
 		if is_instance_valid(e) and not e.is_in_group("enemies"):
 			coop.gone(e)
+
+# A floor never counts as cleared while the floor's boss lives, whatever the count says (the user, 2026-12-31: FLOOR CLEARED in the middle of the fight with the Climber).
+func boss_fights() -> bool:
+	if not is_instance_valid(boss) or not boss.is_in_group("enemies") or boss.health <= 0:
+		return false
+	if not coop:
+		print("nobody counted, and the boss is there")
+		alive = maxi(alive, 1)
+	return true
 
 # Whether this machine moves the enemy.
 func is_ours(e: Enemy) -> bool:
