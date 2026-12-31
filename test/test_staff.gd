@@ -96,7 +96,8 @@ func carrying(a, p) -> void:
 	var light: Vector3 = eyes * held_staff.light
 	check(light.x < -0.2 and light.y > 0 and light.z < -0.8, "the staff's light is in the upper left of the view %s" % light)
 	check(p.holds.can_you(p.Holds.SHOOT) and p.holds.one_hand(), "and the gun is in the other hand")
-	check("V" in held_staff.says(), "the tag says what V does: %s" % held_staff.says())
+	a.hud.known.raised = 9
+	check("V" in held_staff.says(), "the tag says what V does, also after nine staffs: %s" % held_staff.says())
 	# V kept down puts the staff down, and the staff can be taken again
 	await tap("melee", 30)
 	check(not p.holds.has("staff") and lying().size() == 1 and allies().is_empty(), "V kept down drops the staff")

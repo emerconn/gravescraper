@@ -64,6 +64,7 @@ The player shoots off a brute's arm, shoves a hand into the arm, and hits with t
 - **Held like a trophy** (the user; `CARRIED`): the player's fist has the dead forearm by the stump, the staff stands upright on the left, the light in the upper left of the view and never on the crosshair. Two small skulls turn round the light, and the light breathes (`Look`, the same on the floor, in the player's hand and in a friend's hand).
 - **V lifts the staff, once** (`LIFT`, `begins`, `bursts`): three friendly zombies get up (`feud.gd`, see [rituals](rituals.md)), then the staff bursts and the dead hand falls. A hit doesn't stop the ritual, and if something tears the staff out of the hand the ritual goes on.
 - **With no enemy left V does nothing**, and the tag says to keep the staff for enemies (`idle`).
+- **The tag with V shows for as long as the staff can raise** (`says`; the user, 2026-12-31), however often the player has raised zombies before.
 - **The staff is a hold as weak as `club`**: whatever makes the player drop an arm makes the player drop the staff (V kept down, R, F on a throat). Then the staff lies there and can be taken again.
 - **With friends** (2026-12-27): friends see the threads go from the staff to the bodies, and the three friendly zombies belong to the player who lifted the staff (`pals` in `coop.gd`, see [together](together.md)). Once one player has taken the staff, the staff is gone for all players.
 

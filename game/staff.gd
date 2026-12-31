@@ -200,10 +200,10 @@ func idle() -> String:
 func says() -> String:
 	if lifting >= 0 or me.grabs.what not in ["", "throat", "club"]: # what's before the player comes first
 		return ""
-	if refused <= 0 and arena.hud.learnt("raised") >= 3:
-		return ""
 	var why := idle()
-	return why if why else "[V] Raise three friendly zombies, once"
+	if why: # said for the first three staffs, and later only after V
+		return why if refused > 0 or arena.hud.learnt("raised") < 3 else ""
+	return "[V] Raise three friendly zombies, once" # always, because a staff is rare (the user)
 
 # Something stronger wants that hand. Once the ritual has begun nothing can stop the ritual, and then there's nothing left to fall.
 func let_go() -> void:
