@@ -39,6 +39,7 @@ Every key and mouse button can be changed on the page CONTROLS of the menu, and 
 - Over some floors from floor 8 on the next floor hangs on four chains. Shoot three of the glowing locks and run into the light: the whole floor comes down and crushes everything else.
 - Every floor indoors has a fire hose in a red box on a wall. Water sweeps a crowd out through the windows, puts out fires, and carries current.
 - Some floors belong to something else: a railway with a night train at full speed, or a TV studio with a dead audience that throws guns for style and bones for boredom.
+- After a boss an open lift waits beside the tower: five floors up without a stop, while enemies jump on from the windows. The fewer stand on the deck, the faster the lift.
 - Stay too long on a floor, and three knocks come from below: THE COLLECTOR walks slowly, takes money, upgrades and guns, and cannot be killed. A push over the edge buys two minutes.
 - By the stairs a dead hand bets against you: hold the bet on the next floor, and there is one coffin more.
 - Once in a run, on a floor from 11 to 18, the floor breaks away in the middle of the fight, and the fight goes on in the air. WASD steers, V kicks a zombie off, F pulls you to a slab. Have something under your boots when the roof comes.

@@ -68,6 +68,7 @@ const ALL := [
 	["BETWEEN THE FLOORS", "The gunsmith", "[F] Work on your gun", "Lenses, barrels, magazines, and things that nobody should sell.", ["bench"], "god;money 9000;give rifle;floor 2;clear;wait 5;go gunsmith", 0, false],
 	["BETWEEN THE FLOORS", "Another way up", "[F] Choose the gravestone", "Two gravestones, two floors. One is harder, and pays for that.", ["way"], "god;floor 2;clear;wait 5;go stairs", 0, false],
 	["BETWEEN THE FLOORS", "Bet with the dead", "[F] Shake the hand", "A dead hand by the stairs bets against you. Hold the bet on the next floor, and there is one coffin more.", ["bet"], "god;money 9000;floor 2;clear;wait 5;go bet", 0, false],
+	["BETWEEN THE FLOORS", "The lift", "[F] Pull the lever", "The fewer stand on the deck, the faster the lift.", ["lift"], "god;ammo;give rifle 2;lift", 0, true],
 	["BETWEEN THE FLOORS", "The mystery box", "[F] Put your hand in", "Deeper is better, and deeper is worse.", ["took", "got out"], "god;money 9000;floor 2;wait 1;go box", 0, false],
 	["BETWEEN THE FLOORS", "The Black Forge", "[F] Give the machine your gun", "The gun comes back angrier.", ["forge"], "god;money 90000;give rifle;floor 8;calm;wait 1;go press", 0, false],
 	["BETWEEN THE FLOORS", "Your pockets", "[3] Use what is in the first pocket", "Two pockets, on 3 and 4. New things come the higher you get.", ["pocket"], "god;give drone;floor 2;calm;wait 1;go middle;spawn walker 6", 0, false],

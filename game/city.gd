@@ -663,7 +663,7 @@ func stands_up() -> void:
 func tilt(to: Transform3D) -> void:
 	outside = to
 	for ink: ShaderMaterial in inks:
-		var here := to if arena.crane or ink != inks[0] else Transform3D() # our own tower leans along with the player, unless a crane has taken the floor off the tower
+		var here := to if arena.crane or arena.lift or ink != inks[0] else Transform3D() # our own tower leans along with the player, unless a crane has taken the floor off the tower
 		ink.set_shader_parameter("outside", Projection(here))
 		ink.set_shader_parameter("inside", Projection(here.affine_inverse()))
 	sky.basis = to.basis

@@ -152,6 +152,27 @@ static func pit(arena: Node3D, at: Vector3, wide: float) -> void:
 		all.append([Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * 3), out * wide * rng.randf_range(0.6, 0.95) + Vector3.UP * 0.05), Vector3.ONE * rng.randf_range(0.08, 0.22), Arena.matte((stone * rng.randf_range(0.5, 1.0)).clamp())])
 	Arena.batch(root, all)
 
+# A way through the invisible fence, so wide. at: on this floor, where the floor ends. across: along the edge.
+static func opens_fence(arena: Node3D, at: Vector3, across: Vector3, wide: float) -> void:
+	var axis := 0 if absf(across.x) > 0.5 else 2
+	for root: Node3D in [arena.level, patches(arena)]:
+		var fence: Node = root.get_node_or_null("solid%d" % Arena.FENCE)
+		for shape: CollisionShape3D in fence.get_children() if fence else []:
+			var size: Vector3 = shape.shape.size
+			var off: Vector3 = at - shape.position
+			if shape.disabled or absf(off[2 - axis]) > 0.7 or absf(off[axis]) > size[axis] / 2 or size[axis] < wide - 0.1:
+				continue
+			shape.disabled = true
+			for side: int in [-1, 1]:
+				var ends := [off[axis] + side * wide / 2, side * size[axis] / 2]
+				if absf(ends[1] - ends[0]) > 0.05 and (ends[1] - ends[0]) * side > 0:
+					var part := size
+					part[axis] = absf(ends[1] - ends[0])
+					var middle := shape.position
+					middle[axis] += (ends[0] + ends[1]) / 2
+					arena.box(patches(arena), middle, part, null, Arena.FENCE)
+			break
+
 # Tears a piece out of the parapet near here. Returns whether there was one.
 static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
 	var here: Vector3 = at - arena.level.position

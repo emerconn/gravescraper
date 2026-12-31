@@ -247,24 +247,7 @@ func opens(flies: bool) -> void:
 	var wide := CELLS * Arena.CELL
 	var from: Vector3 = arena.level.position + site.at
 	Wreck.gap(arena, from + out * 0.3, wide, flies)
-	var axis := 0 if across.x else 2
-	for root: Node3D in [arena.level, Wreck.patches(arena)]:
-		var fence: Node = root.get_node_or_null("solid%d" % Arena.FENCE)
-		for shape: CollisionShape3D in fence.get_children() if fence else []:
-			var size: Vector3 = shape.shape.size
-			var off: Vector3 = site.at - shape.position
-			if shape.disabled or absf(off[2 - axis]) > 0.7 or absf(off[axis]) > size[axis] / 2 or size[axis] < wide - 0.1:
-				continue
-			shape.disabled = true
-			for side: int in [-1, 1]:
-				var ends := [off[axis] + side * wide / 2, side * size[axis] / 2]
-				if absf(ends[1] - ends[0]) > 0.05 and (ends[1] - ends[0]) * side > 0:
-					var part := size
-					part[axis] = absf(ends[1] - ends[0])
-					var at := shape.position
-					at[axis] += (ends[0] + ends[1]) / 2
-					arena.box(Wreck.patches(arena), at, part, null, Arena.FENCE)
-			break
+	Wreck.opens_fence(arena, site.at, across, wide)
 	for c in cells(-3, 0):
 		if arena.map.get(c) == "c":
 			arena.only_here(arena.breaks.break_crate.bind(c, -out))

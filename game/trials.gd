@@ -6,6 +6,7 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[84, "TODAY", "The lift", "god;ammo;give rifle 2;lift", 0, "Walk onto the deck and pull the lever with F. Enemies jump out of the windows and drop from above. Throw enemies and bodies off, and the lift gets faster. Too slow with a crowd, or right?"],
 	[84, "TODAY", "The hungry gun", "ammo;give rifle;give hungry;floor 2;wait 2;spawn walker 9", 0, "Kills feed the gun, and a full gun shoots through a crowd. R feeds the gun, best with a body before you. Wait 20 seconds and look at the eye. Is the hunger clear without a bar? Is the bite fair?"],
 	[84, "TODAY", "Wings of a dead gargoyle", "god;ammo;floor 1;sky clear;calm;go middle;wings on;spawn walker 6", 0, "Jump, and SPACE once more in the air. SPACE beats the wings, C folds. Fly over the edge and back, and open the wings in a fall. Heavy enough? Do the wings ever block the view?"],
 	[84, "TODAY", "Dead friends play on", "ammo;give rifle;floor 2;calm;spawn walker 7;wait 5;soul", 0, "You lie dead, and look out of an enemy's eyes. Right click holds an enemy fast, click claws, F takes your gun. Three saves by your body, and you climb out of a grave. Fun? Too hard?"],

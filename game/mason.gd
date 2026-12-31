@@ -305,7 +305,7 @@ class Site extends Node:
 				await go
 		ground = ground.duplicate()
 		self.ground = ground
-		ground.set_shader_parameter("about", Arena.Laid.about(plan, Floors.plan_of(tower, number) not in ["crane", "bowels"]))
+		ground.set_shader_parameter("about", Arena.Laid.about(plan, Floors.plan_of(tower, number) not in ["crane", "bowels", "lift"]))
 		if tired(): await go
 		var torn := plan # the map with the holes
 		if how.has("holes"):
@@ -331,9 +331,10 @@ class Site extends Node:
 			frame = Rig.new()
 			root.add_child(frame)
 			await frame.setup(arena, number, look, self)
-		var hoisted := Floors.plan_of(tower, number) == "crane" # the crane floor has railings and lamps from crane.gd
+		var lifts := Floors.plan_of(tower, number) == "lift" # the deck has railings and a lamp from lift.gd
+		var hoisted := Floors.plan_of(tower, number) == "crane" # and the crane floor from crane.gd
 		var posts: Array[Vector3] = []
-		if not hoisted:
+		if not hoisted and not lifts:
 			posts = await arena.builder.add_edges(root, plan, look, inside, frame, self)
 		if Floors.plan_of(tower, number) == "railway" and not how.has("holes"):
 			var line := Arena.Train.new()
@@ -379,11 +380,14 @@ class Site extends Node:
 				if note or how.has("holes") or how.has("dark"):
 					alive.is_over()
 			lamps.assign(inside.lamps.map(func(l: Dictionary) -> Vector3: return l.light.position))
-		elif not hoisted:
+		elif not hoisted and not lifts:
 			arena.builder.add_lamps(root, plan, look, posts, number)
 		if tired(): await go
 		var falls: bool = how.has("holes") # the tower is coming down, and nothing may stand in the way (collapse.gd)
-		var taken: Dictionary = arena.builder.add_shops(root, plan, number, inside.saints if inside else {}) if not falls else {}
+		var taken: Dictionary = arena.builder.add_shops(root, plan, number, inside.saints if inside else {}) if not falls and not lifts else {}
+		if lifts: # nothing lies about there
+			for at: Vector2i in plan:
+				taken[at] = Vector2i.ZERO
 		if how.has("dark"): # nothing is for sale down there
 			for s in root.get_children():
 				if s is Arena.Shop:

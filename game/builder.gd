@@ -37,19 +37,29 @@ func slab(root: Node3D, area: Rect2, mat: Material) -> void:
 
 # What a floor is laid out of. What stands on the floor isn't known here: the mason tells the mason's own ground (Laid.about).
 func ground_of(floor_number: int) -> Paint:
-	if floor_number not in grounds:
-		for n: int in grounds.keys().filter(func(k: int) -> bool: return absi(k - floor_number) > 2): # or the pictures of old floors stay for good
-			grounds.erase(n)
-		var look := Floors.theme(arena.tower_seed, floor_number)
-		grounds[floor_number] = Paint.ground(Laid.OF[look.name][0], Color(look.ground), Color(look.line), float(arena.rains_on(floor_number)))
-		grounds[floor_number].sets({living = float(look.wall == "bowels")})
-	return grounds[floor_number]
+	var look := Floors.theme(arena.tower_seed, floor_number)
+	var key := [floor_number, look.name] # both ways up lead to floors with the same number, and the deck of the lift has the number of the floor below: the deck was laid with garden stones once
+	if key not in grounds:
+		for old: Array in grounds.keys().filter(func(k: Array) -> bool: return absi(k[0] - floor_number) > 2): # or the pictures of old floors stay for good
+			grounds.erase(old)
+		grounds[key] = Paint.ground(Laid.OF[look.name][0], Color(look.ground), Color(look.line), float(arena.rains_on(floor_number)))
+		grounds[key].sets({living = float(look.wall == "bowels")})
+	return grounds[key]
 
 static var rocks := {}
 static func rock_of(look: Dictionary) -> Material:
 	if look.name not in rocks:
 		rocks[look.name] = Paint.wall(Laid.OF[look.name][1], Color(look.stone), Arena.PARAPET_H, {living = float(look.wall == "bowels")})
 	return rocks[look.name]
+
+# The sides of cells where the floor ends without a parapet, so that no lamp, no cloth and no stand is there either: a ramp of a rig goes down, the night train comes through, or the lift arrives.
+func gates_of(root: Node3D, plan: Dictionary) -> Dictionary:
+	var site := Mason.site_of(root)
+	var all: Dictionary = Rig.of(arena.tower_seed, site.number).get("gates", {}).duplicate()
+	if not site.how.has("holes"): # and once the tower comes down no train does
+		all.merge(Arena.Train.gaps(plan))
+	all.merge(site.how.get("gates", {}))
+	return all
 
 # A parapet around the floor, a railing the player can see down through at gaps in the parapet, and a lamp on every corner that sticks out.
 # Returns where the lamps are.
@@ -59,7 +69,7 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, 
 	var corners := []
 	var rails := []
 	var outside := func(at: Vector2i) -> bool: return Floors.WAYS.any(func(way: Vector2i) -> bool: return at + way not in plan)
-	var gates: Dictionary = frame.rig.gates if frame else Arena.Train.gaps(plan) if not b.how.has("holes") else {}
+	var gates := gates_of(root, plan)
 	for way in Floors.WAYS:
 		if b.tired(): await b.go
 		var none := func(at: Vector2i) -> bool: return plan.get(at, " ") == " "
@@ -144,7 +154,7 @@ func add_light(root: Node3D, at: Vector3, look: Dictionary, shine: MeshInstance3
 # More lamps on walls and parapets further in, so big floors aren't dark in the middle.
 func add_lamps(root: Node3D, plan: Dictionary, look: Dictionary, lamps: Array[Vector3], floor_number: int) -> void:
 	var spots := []
-	var gates: Dictionary = Rig.of(arena.tower_seed, floor_number).get("gates", {})
+	var gates := gates_of(root, plan)
 	for at: Vector2i in plan:
 		if plan[at] in ".S":
 			for way in Floors.WAYS:
@@ -192,7 +202,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 		if inside.disco:
 			d.bare = inside.disco.cells
 	var hangs := Flutter.Hangs.new(hash([arena.tower_seed, floor_number, "hangs"]), look)
-	var gates: Dictionary = Rig.of(arena.tower_seed, floor_number).get("gates", {})
+	var gates := gates_of(root, plan)
 	var rig := Rig.of(arena.tower_seed, floor_number)
 	var decks: Dictionary = rig.get("decks", {})
 	for at: Vector3 in root.get_meta("posts", []):
@@ -241,7 +251,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					continue
 				d.on = Vector3i(x, 0 if plan[at] in "#c" else Clings.UNDER, y)
 				var sideways := [Vector2i.LEFT, Vector2i.RIGHT].filter(func(way: Vector2i) -> bool: return plan[at + way] == " ")
-				if plan[at] == "S" and Floors.plan_of(arena.tower_seed, floor_number) in ["crane", "studio"]: # there's no earth up there, and in the studio the enemies come out of trapdoors
+				if plan[at] == "S" and Floors.plan_of(arena.tower_seed, floor_number) in ["crane", "studio", "lift"]: # there's no earth up there, and in the studio the enemies come out of trapdoors
 					d.boxes.append_array(Crane.Look.hatch(middle, hash([arena.tower_seed, floor_number, at]) % 4 * PI / 2))
 				elif plan[at] == "S" and look.wall == "bowels":
 					d.boxes.append_array(Dressing.Bowels.sore(middle, hash([arena.tower_seed, floor_number, at]) % 7))
@@ -368,7 +378,7 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int, saints := {}) 
 	var rng := Arena.seeded(hash("%d/%d/shops" % [arena.tower_seed, floor_number]))
 	var stock := ["box", "ammo", "pap"] if Floors.has_press(floor_number) else ["box", "ammo"]
 	var spots := []
-	var gates: Dictionary = Rig.of(arena.tower_seed, floor_number).get("gates", {}) # where a ramp goes down
+	var gates := gates_of(root, plan) # where a ramp goes down
 	for at: Vector2i in plan:
 		for way in Floors.WAYS:
 			var side := Vector2i(way.y, way.x)
@@ -378,6 +388,8 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int, saints := {}) 
 	if Arena.Goals.of(arena.tower_seed, floor_number) == "bridge": # nothing is for sale where the tower next door comes in
 		var gap: Array[Vector2i] = Arena.Goals.Bridge.cells_of(Arena.Goals.Bridge.find(plan), -3, 0)
 		spots = spots.filter(func(spot: Array) -> bool: return spot[0] not in gap)
+	for gate: Array in Mason.site_of(root).how.get("gates", {}): # nor where the lift arrives
+		spots = spots.filter(func(spot: Array) -> bool: return Vector2(spot[0] - gate[0]).length() > 3)
 	for what: String in stock:
 		var best_spot := []
 		var most := -1.0

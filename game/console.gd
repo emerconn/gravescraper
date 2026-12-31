@@ -50,6 +50,7 @@ throw               hangs you on a friend's gravity gun, though nobody's there. 
 ring [number]       the way down, from that floor. 5 if you don't say
 bolt [near|sky|glow] lightning: into a tower, down on your own roof, across the sky, or only behind the clouds
 bolt climber        the Climber, down to half of the health, and drawing lightning. Again: the next lightning at once
+lift                a dead boss's floor with the lift, right before the plate. Again: up
 train               the floor of this tower with the night train, and the train is on the way. Again: the next train at once
 slab [1 to 3]       the next floor hangs on chains over this floor, or over a floor further up. With a number: that many locks break, and the third drops the floor
 collector           the Collector comes now, as when you stay too long on a floor
@@ -84,7 +85,7 @@ haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a fri
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const HARMLESS := ["help", "tree", "lobby", "arrive", "sound", "fps", "dots", "vsync", "pause", "report", "crash", "try", "wait", "address", "haunt", "see", "boxes"] # a climb with one of the other commands brings no coffin nails (nails.gd)
-const COMMANDS := ["god", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "show", "show", "show", "things", "rodeo", "colossus", "hand", "hose", "bowels", "starve", "wings"]
+const COMMANDS := ["god", "lift", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "show", "show", "show", "things", "rodeo", "colossus", "hand", "hose", "bowels", "starve", "wings"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
 const SPOTS := ["door", "tracks", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit", "stage"] # and everything else that `go` finds
@@ -287,6 +288,7 @@ func run(line: String) -> String:
 		"bowels": return do_bowels(arg)
 		"slab": return do_slab(number)
 		"train": return do_train()
+		"lift": return do_lift()
 		"topple": return "The skyscraper leans, and falls in some ten seconds" if arena.city.topple.goes() else "The skyscraper has fallen already."
 		"colossus": return "Floor %d. Look out of the tower" % arena.wave if arena.city.colossus.calls(number - 1) else "Not now"
 		"bridge": return do_bridge()
@@ -333,6 +335,24 @@ func do_freefall() -> String:
 	if not arena.freefall.how and (arena.wave < 1 or arena.next or arena.slab or arena.rig or arena.crane):
 		do_floor(arena.freefall.due())
 	return "The floor breaks in some five seconds" if arena.freefall.goes() else "Not now. The player has to stand on the floor."
+
+# The next boss is dead already, and the lift comes down. With the lift there: everybody up.
+func do_lift() -> String:
+	if arena.lift and arena.lift.mood == "waits":
+		arena.player.position = arena.lift.at(arena.lift.middle) + Vector3.UP * 0.05
+		arena.lift.pulls()
+		return "Up"
+	if arena.lift:
+		return "The lift is on the way"
+	var n: int = ceili(maxi(arena.wave, 1) / float(arena.BOSS_EVERY)) * arena.BOSS_EVERY
+	while not arena.Lift.place(arena.tower_seed, n) and n < 95: # a floor without a straight side
+		n += arena.BOSS_EVERY
+	do_floor(n)
+	arena.boss_due = false
+	arena.to_spawn = 0
+	arena.timer = 0.0
+	arena.yard.wants_lift = true
+	return "The lift comes down beside the floor. Walk onto the deck and pull the lever"
 
 # The floor with the tracks is one of the two ways up, so the player goes there as if the player had chosen that way.
 func do_train() -> String:

@@ -897,7 +897,81 @@ func amid4() -> void:
 			a.bowels.tears_out(a.bowels.mouths.keys()[0])
 			a.bowels.tells("dies", Vector2i.MAX, 0)
 			await until(func() -> bool: return a.bowels.told, 9)],
+		["the lift on the way", with_lift(5), func() -> void:
+			a.boss_due = false
+			a.to_spawn = 0
+			a.slay_all()
+			await until(func() -> bool: return a.level.has_meta("dressed"), 9)
+			a.floor_cleared()
+			await until(func() -> bool: return a.lift != null and a.lift.mood == "waits" and a.next != null, 25)
+			a.player.position = a.lift.at(a.lift.middle) + Vector3.UP * 0.05
+			a.lift.pulls()
+			await until(func() -> bool: return a.lift.high > 3, 20)
+			a.lift.due.values().map(func(d: Dictionary) -> void: d.merge({jumps = 0, drops = 0}, true)) # nobody comes aboard while both games are compared
+			a.to_spawn = 0
+			a.slay_all()],
 	])
+
+# The first boss's floor from there on beside which a lift has room.
+func with_lift(n: int) -> int:
+	while not load("res://game/lift.gd").place(1, n):
+		n += 5
+	return n
+
+# Both ride the same lift: the same height, the same enemies, the same floor at the top. TWO goes over the railing on the way and is back on the deck, and nobody is left behind.
+func aboard() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.player.god = true
+	var n := with_lift(5)
+	await all_go_to(n)
+	await empty_floor()
+	a.boss_due = false
+	a.to_spawn = 0
+	if who == 0:
+		await wait(0.5)
+		a.floor_cleared()
+	check(await until(func() -> bool: return a.lift != null and a.lift.mood == "waits" and a.next != null, 25), "the lift waits for both")
+	var l = a.lift
+	if who == 0:
+		a.player.position = l.gear.global_position - l.out * 1.6
+		a.player.rotation.y = atan2(-l.out.x, -l.out.z)
+		await wait(0.6)
+		check(l.prompt() == "The lift waits for everybody", "ONE can't leave without TWO ('%s')" % l.prompt())
+	await all_at("ONE is aboard")
+	if who == 1:
+		a.player.position = l.at(l.middle - l.out * 2) + Vector3.UP * 0.05
+	await wait(1.0)
+	if who == 0:
+		check(l.prompt().begins_with("[F]"), "with both aboard the lever works ('%s')" % l.prompt())
+		l.pulls()
+	check(await until(func() -> bool: return l.rides(), 5), "both go up")
+	check(await until(func() -> bool: return l.high > 7, 30), "past the first storey (%.1f m)" % l.high)
+	await all_at("past the first storey")
+	a.slay_all()
+	if who == 1:
+		a.player.god = false
+		a.player.health = 100
+		a.player.position = l.at(l.middle + l.out * 3.2) + Vector3.UP * 0.05
+		await wait(0.2)
+		a.hud.console.run("edge")
+		await until(func() -> bool: return a.player.edge.hangs(), 4)
+		a.player.health = 100
+		a.player.edge.lets_go()
+		var up: bool = await until(func() -> bool:
+			a.slay_all() # nobody beats TWO meanwhile
+			return a.player.edge.how == "" and a.player.fall.how == "", 12)
+		check(up and l.on_deck(a.player.position) and l.rides(), "TWO falls off and is back on the deck (%.1f m up, %s, edge '%s', fall '%s', last '%s', %d health, %s)" % [l.high, l.mood, a.player.edge.how, a.player.fall.how, a.player.last.how, a.player.health, l.turn.inverse() * (a.player.position - l.at(l.middle))])
+		a.player.god = true
+	while l.mood == "rides" and is_instance_valid(l):
+		a.slay_all()
+		await wait(0.5)
+	check(l.mood == "top" and a.wave == n + 5, "%d metres up, on floor %d" % [l.high, a.wave])
+	check(await until(func() -> bool: return a.lift == null, 20) and a.is_roof(a.player.position), "both are off the lift, and the lift has fallen")
+	await all_at("the top")
+	await wait(1.0)
+	check(a.coop.mates.values().all(func(m) -> bool: return absf(m.position.y - a.floor_y(a.wave)) < 1.5), "each sees the other on the same floor")
+	await all_at("done")
 
 # The first floor from there on that a worm could have.
 func with_room(n: int) -> int:
@@ -1050,6 +1124,7 @@ func whole_game() -> Dictionary:
 		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
 		cut = a.shell.lamps.map(func(l: Dictionary) -> bool: return l.get("cut", false)) if a.shell else [],
 		train = [Time.get_unix_time_from_system() - a.train.t, a.train.way, a.train.taken, a.train.gore.filter(func(m: Node3D) -> bool: return m.visible).size()] if a.train and a.train.t < INF else [],
+		lift = [a.lift.mood, a.lift.on_deck(a.player.position), a.lift.storeys.size()] if a.lift else [],
 		slab = [a.slab.mood, a.slab.gone, a.slab.chains.map(func(x: Dictionary) -> bool: return x.left > 0)] if a.slab else [],
 		crane = [a.crane.mood, snappedf(a.crane.out, 0.34), a.crane.chains.map(func(x: Dictionary) -> String: return x.state), a.crane.falling.get("k", -1), a.crane.homeward] if a.crane else [],
 		wrecked = broken_on(a.holes, a.map, a.shell).slice(1), antennas = tags.filter(func(t: int) -> bool: return c.roll[t].kind == "climber").map(func(t: int) -> Array: return [c.roll[t].antenna.stage, c.roll[t].antenna.rounds]),

@@ -60,6 +60,7 @@ const Crane := preload("res://game/crane.gd")
 const Mast := preload("res://game/mast.gd")
 const Slab := preload("res://game/slab.gd")
 const Train := preload("res://game/train.gd")
+const Lift := preload("res://game/lift.gd")
 const Net := preload("res://game/net.gd")
 const Coop := preload("res://game/coop.gd")
 const Mason := preload("res://game/mason.gd")
@@ -170,6 +171,7 @@ var hose := Hose.new() # on the walls of indoor floors
 var loose := Loose.new() # what lies about and can be thrown
 var carriers := Carrier.new() # which enemies bring an item, and which brought items lie about
 var crane: Crane # the crane that the floor hangs from, or null
+var lift: Lift # the lift beside the floor of a dead boss, or null
 var train: Train # the night train that goes through the floor, or null
 var slab: Slab # the next floor that hangs over this one as a weapon, or null
 var mast: Node3D # and the crane's mast, from the floor before to the floor after the crane floor, or null
@@ -926,7 +928,7 @@ func _physics_process(delta: float) -> void:
 			nearest = far
 			shop = s
 	player.grabs.step(delta)
-	if collapse or freefall.how: # nobody comes any more, and nothing is ever cleared
+	if collapse or freefall.how or lift and lift.rides(): # nobody comes any more, and nothing is ever cleared
 		return
 	recount(delta)
 	astray.step(delta)
@@ -1039,7 +1041,7 @@ func is_cleared() -> bool:
 	return collapse != null or (next != null or crane != null and crane.is_home()) and (not is_dark() or alive == 0 and not (vigil and vigil.busy()))
 
 func floor_cleared() -> void:
-	if next or collapse or freefall.how:
+	if next or collapse or freefall.how or lift and lift.rides(): # the last enemy aboard dies long before the lift is up
 		return
 	if crane and not crane.is_down(): # the crane floor has to be put back on the tower first, and then floor_cleared comes again
 		crane.home()
@@ -1150,6 +1152,10 @@ func lower_next() -> void:
 		down.tween_callback(func() -> void: site.rests = true))
 
 # --- Between floors ---
+
+# Which storey the player is on right now, for the display: on the way up in the lift the number of the floor doesn't change.
+func storey() -> int:
+	return wave + int(lift.high / FLOOR_H) if lift and lift.rides() else wave
 
 func twist() -> String:
 	return Floors.twist_of(wave)
@@ -1269,6 +1275,8 @@ func settle_in(floor_number: int) -> void:
 		arrival.ends()
 	if slab:
 		slab.ends()
+	if lift:
+		lift.ends()
 	pools.moves_in()
 	bounce.moves_in(floor_number)
 	var known: bool = upper.get("level") == level # the player has seen the floor from the stairs, and may have broken things there
@@ -1395,6 +1403,8 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 		return
 	player.last.stops()
 	stands_again()
+	if lift: # before the floor is built, because on the way up the old floor's number belongs to the deck
+		lift.ends()
 	player.last.settled.erase(floor_number) # the floor begins anew
 	player.last.owed.erase(floor_number)
 	memory.leave()
@@ -1436,6 +1446,8 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 # For the console: a floor the player has been on, as the player left the floor and with the lamps out. The dead who lay there get up again.
 func go_back(floor_number: int) -> void:
 	stands_again()
+	if lift:
+		lift.ends()
 	memory.leave()
 	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies") + get_tree().get_nodes_in_group("bowing") + get_tree().get_nodes_in_group("gibs"):
 		e.free()
@@ -1597,7 +1609,7 @@ func spawn_enemy(kind := "") -> void:
 		player.last.hurts_boss(e)
 	alive += 1
 	var out_there: bool = player.ledge.out_there() and prey == (coop.net.me if coop else 0)
-	var edge: Variant = way.get("edge") if way else ways.way_over(near_to, player.ledge.where().out if out_there else Vector3.ZERO) if not shell and not crane and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in Enemy.COMMON and randf() < (0.6 if out_there else 0.28) else null
+	var edge: Variant = way.get("edge") if way else ways.way_over(near_to, player.ledge.where().out if out_there else Vector3.ZERO) if not shell and not crane and not (lift and lift.rides()) and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in Enemy.COMMON and randf() < (0.6 if out_there else 0.28) else null
 	if edge and not way and out_there and player.edge.hangs() and player.edge.high > 1 and randf() < 0.5: # right under your boots
 		edge = player.edge.way_up()
 	if edge:

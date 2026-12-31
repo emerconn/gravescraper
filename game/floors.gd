@@ -9,6 +9,7 @@ extends RefCounted
 
 const Arena := preload("res://game/arena.gd")
 const Rig := preload("res://game/rig.gd")
+const Lift := preload("res://game/lift.gd")
 const CHUNK := 4
 const START := 270 # cells on the first floor, and how many more on each floor after the first. The user found twice that much too big, and
 const GROW := 10 # growing by a quarter each floor too fast (2026-12-24).
@@ -70,9 +71,10 @@ const PLANS := {
 	stacks = {wide = 1.2, shell = "rig"}, # platforms everywhere
 	arena = {wide = 1.1, shell = "open"}, # for bosses
 	crane = {wide = 1.1, shell = "open"}, # nothing but a deck that hangs from a crane, and leans
+	lift = {wide = 1.0, shell = "open", once = true}, # the deck of the lift on the outside of the tower (lift.gd). Never a floor that the player climbs to
 }
 # What each is called where you choose your next floor.
-const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", bowels = "THE BOWELS", studio = "A SHOW", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS", crane = "FROM A CRANE", railway = "THE NIGHT TRAIN"}
+const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", bowels = "THE BOWELS", studio = "A SHOW", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS", crane = "FROM A CRANE", railway = "THE NIGHT TRAIN", lift = "THE LIFT"}
 # What can be different about the other floor the player could climb to: worse in one way, and worth the trouble in another. from: which floor.
 # arena.gd does all the twists: search for the name in quotes.
 const TWISTS := {
@@ -200,7 +202,7 @@ static func other_theme(tower: int, floor_number: int, from: Array) -> Dictionar
 	return from[0]
 
 static func theme(tower: int, floor_number: int) -> Dictionary:
-	if floor_number in picked and picked[floor_number].plan == "crane":
+	if floor_number in picked and picked[floor_number].plan in ["crane", "lift"]:
 		return themes_of("crane")[0]
 	if floor_number in picked:
 		return other_theme(tower, floor_number, themes_of(shell(tower, floor_number)))
@@ -352,6 +354,8 @@ static func weather(tower: int, floor_number: int) -> String:
 # Which cells a floor covers, with a ring of nothing around the floor. The stairs never move, but the floor reaches out from the stairs
 # in another direction each time.
 static func area(tower: int, floor_number: int) -> Rect2i:
+	if plan_of(tower, floor_number) == "lift":
+		return Lift.place(tower, floor_number).deck.grow(1)
 	var rng := Arena.seeded(hash("%d/%d/size" % [tower, floor_number]))
 	var plan := plan_of(tower, floor_number)
 	var cells := roundi(mini(START + (floor_number - 1) * GROW, MOST) * ROOMY.get(plan, ROOMY.get(PLANS[plan].shell, 1.0)))
@@ -443,6 +447,9 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 	for y in range(all.position.y, all.end.y):
 		for x in range(all.position.x, all.end.x):
 			map[Vector2i(x, y)] = "." if inside.has_point(Vector2i(x, y)) else " "
+	if plan == "lift":
+		map[inside.get_center()] = "S"
+		return [map, laid, {}, Vector2i.MAX]
 	match plan:
 		"yard": yard(rng, map, inside)
 		"streets": streets(rng, map, inside)

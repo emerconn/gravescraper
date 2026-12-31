@@ -307,7 +307,7 @@ func due_on(n: int) -> bool:
 
 # Whether there's a tower under the floor. A floor that hangs from a crane has nothing the zombies could climb.
 func has_wall(n: int) -> bool:
-	return Floors.plan_of(arena.tower_seed, n) != "crane"
+	return Floors.plan_of(arena.tower_seed, n) not in ["crane", "lift"]
 
 func forecast() -> void:
 	left = 0

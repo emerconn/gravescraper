@@ -1356,7 +1356,7 @@ func falls_say() -> String: # at first there's nothing you could do, and nothing
 # The player's hand is off the stone (edge.gd), or the player was pushed too hard. Returns false if the fall isn't the business of last.gd.
 func falls_from(e: RefCounted) -> bool:
 	arena = me.arena
-	if friends() and not together or arena.over or arena.collapse: # the tower is coming down (collapse.gd)
+	if friends() and not together or arena.over or arena.collapse or arena.lift and arena.lift.rides(): # the tower is coming down (collapse.gd), or the lift goes up
 		return false
 	if me.holds.has("ankle"):
 		me.holds.end("ankle")
@@ -1787,7 +1787,7 @@ func boots_first(feet: Array[Dictionary]) -> void:
 func catches_rope(e: RefCounted) -> bool:
 	arena = me.arena
 	spent = false
-	if not friends() or together or arena.over or arena.collapse:
+	if not friends() or together or arena.over or arena.collapse or arena.lift and arena.lift.rides(): # beside the lift hangs no cradle, but under the deck a hook
 		sunk = 0.0
 		sinks_at = 0.0
 		pullers.clear()

@@ -44,7 +44,7 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
 | `shaft`, `valves`, `job`, `skipped`, `headroom` | `test_derrick.gd` | BLOW THE RIG. No floor reaches the next floor |
 | `bridge`, `bridge2`, `bridge3`, `crossing` | `test_bridge.gd` | The fallen skyscraper |
-| `slab` to `slab7`, `train` | `test_slab.gd`, `test_train.gd` | The next floor crushes the crowd. The night train |
+| `slab` to `slab7`, `train`, `lift`, `lift2` | `test_slab.gd`, `test_train.gd`, `test_lift.gd` | The next floor crushes the crowd. The night train. The lift, falling off, and every other way out |
 | `clings`, `stands`, `balls` | `test_clings.gd` | No scenery floats (`-- together`). Walls break, and nothing hangs in the air. Mirror balls |
 | `holes`, `doorways`, `upstairs`, `dashes`, `blaze`, `horde` | `test_holes.gd`, `test_blaze.gd`, `test_horde.gd` | Walls, doors and windows break. Fire spreads. Thousands on the wall |
 | `flush` | `test_flush.gd` | No two faces lie in the same place, in any theme |

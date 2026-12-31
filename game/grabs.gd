@@ -26,6 +26,7 @@ const ALL := {
 	wrist = {near = 1.9, ahead = 0.0}, # of a friend who hangs from the edge (wrist.gd)
 	rail = {early = 0.4}, # something to hold on to, when the floor leans or is about to (lean.gd)
 	axe = {near = 2.1, ahead = 0.75, early = 0.25}, # in an executioner's skull, or standing in the floor (axe.gd)
+	lift = {}, # the lever on the deck (lift.gd)
 	bell = {}, # a dead boss's. F does nothing to the bell, but the bell's tag says what V would (toll.gd)
 	shop = {}, # whatever stand the player walks up to and uses, from right before the stand's front (`before_you` in shop.gd)
 	coffin = {}, # the iron one, open (mech.gd)
@@ -257,6 +258,11 @@ func take_collar(m: Node3D) -> void: me.reach.collar = Reach.Collar.new(me, aren
 func find_gift() -> Variant: return arena.rest if arena.rest.can_take() else null
 func says_gift(_rest: Node3D) -> String: return "[F] Take the gift out of the hand"
 func take_gift(rest: Node3D) -> void: rest.take()
+
+func find_lift() -> Variant: return arena.lift if arena.lift and arena.lift.prompt() else null
+func says_lift(l: Node3D) -> String: return l.prompt()
+func more_lift(l: Node3D) -> Array[String]: return l.more()
+func take_lift(l: Node3D) -> void: l.pulls()
 
 func find_bell() -> Variant: return arena.toll if arena.toll and is_instance_valid(arena.toll) and arena.toll.in_reach(me) else null
 func says_bell(bell: Node3D) -> String: return bell.prompt()
