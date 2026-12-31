@@ -6,6 +6,12 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[100, "TODAY", "The ropes of the title", "", 0, "Look up in the menu as far as the mouse goes: no rope ends any more. Then click CLIMB OUT and watch the ropes come down after the letters. Real? Too wild for a moment?"],
+	[98, "TODAY", "The curve of the scythe", "god;ammo;give scythe;give scythe 2;floor 1;sky clear;calm;go middle;spawn walker 9", 0, "The blade is one smooth curve down to a sharp point now, plain and out of the Black Forge. Look, slash, and try LONG BLADE at the gunsmith. Sharp enough?"],
+	[99, "TODAY", "Wind on the walls", "god;floor 1;sky storm;calm;go 8 13 180", 0, "Stand still and watch cloth and tape on the walls and the parapet. A gust swells, runs down the strip, and the strip swings back and settles. Then type sky clear. Like real cloth?"],
+	[102, "TODAY", "Arms out of the graves", "god;ammo;give rifle 1;floor 1;wait 3;tide", 0, "Look at the graves when everything goes quiet. The arm stands where the arm leaves the earth, and the hand feels about, grabs the edge and slips. Real and frightening?"],
+	[101, "TODAY", "A clean gun stays clean", "god;money 90000;ammo;give rifle;floor 2;clear;wait 4;go gunsmith", 0, "F at the bench, clean the gun with the rag, then put parts on and take parts off. The gun stays spotless, also out of the Black Forge."],
+	[0, "TODAY", "The morning after the way down", "god;ring 2", 0, "Run down, out of the front and into the grave. After the dark comes a soft morning sky, brown dust falls, and no blood hangs in the air where the tower was. Beautiful enough?"],
 	[84, "TODAY", "The floor with the lift", "god;ammo;give rifle 2;floor 14", 0, "The lift has a separate floor now: the stairs are broken, and the lift hangs right beside the stairs. Clear the floor, and the lift comes down and takes you to the boss. No floor is skipped."],
 	[84, "TODAY", "The ride in the lift", "god;ammo;give rifle 2;lift", 0, "Walk onto the deck and pull the lever with F. Enemies jump out of the windows and drop from above. Throw enemies and bodies off, and the lift gets faster. Too slow with a crowd, or right?"],
 	[84, "TODAY", "Only a full death makes a ghost", "friend", 0, "One of you dies and does nothing: dragged away, over the edge, into the street. Only then the dead player walks on as an enemy. Before that you can fight free, or a friend saves you."],
