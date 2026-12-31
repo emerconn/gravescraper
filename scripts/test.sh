@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 all=$(sed -n '/^#/d; s/^.*: //p' test/suites.txt | tr ' ' '\n') # script:suite
 [ "$SUITES" ] || SUITES=$(echo "$all" | sed 's/.*://')
 for s in $SUITES; do echo "$all" | grep -q ":$s\$" || { echo "There is no suite $s. All suites are in test/suites.txt."; exit 1; }; done
-[ "$GODOT" ] && LONG=300 || LONG=900 # seconds: a suite hung on GitHub once, and after 15 minutes nobody knew which suite (2026-12-28)
+[ "$GODOT" ] && LONG=420 || LONG=900 # seconds: a suite hung on GitHub once, and after 15 minutes nobody knew which suite (2026-12-28). With 300 long suites ended too early on a busy machine (2026-12-31)
 
 # Docker has little memory, and several agents test at once: with too many games in Docker some games are killed. And each game takes a whole core, on the
 # computer the user plays on. So the games wait for room. GAMES=12 when nobody else is there.
