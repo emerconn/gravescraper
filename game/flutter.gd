@@ -7,6 +7,7 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const Gunship := preload("res://game/gunship.gd")
+const Drapes := preload("res://game/drapes.gd")
 const WAY := Vector2(0.894, 0.447) # which way the wind blows, in x and z. The rain slants the same way
 const BODIES := 10 # who pushes strips and chains aside: the player, and the enemies nearest to the player
 const BLOWS := 1.5 # seconds until everything hangs still again after an explosion
@@ -31,6 +32,7 @@ global uniform vec4 puffs; // and how strongly each of the four pushes. Less tha
 global uniform vec4 heart_at; // the light of the heartbeat (sight.gd), as in paint.gd
 global uniform vec4 heart_rings;
 uniform vec4 bodies[10]; // who pushes things aside: where, and how wide
+uniform vec4 strips[112]; // the cloth in two doorways, 8 strips of 7 points each (drapes.gd): how far each point is from where the point hangs in still air, and how far the strip has twisted
 uniform float worn = 0.0; // 1: on a zombie, and no zombie pushes the zombie's own rags
 instance uniform vec3 dyed = vec3(1.0); // the zombie's own cloth
 instance uniform vec3 going = vec3(0.0); // how fast the zombie goes: rags trail behind. For what has come off a wall, x: how far down everything is, 0 to 1
@@ -51,7 +53,11 @@ void vertex() {
 	across /= size.x;
 	out_ /= size.z;
 	float down_there = going.x * (1.0 - worn); // nothing holds the nail any more, and the nail ends on the floor
-	nail.y = mix(nail.y, max(nail.y, bounce_at.y + 0.03 + 0.05 * INSTANCE_CUSTOM.z), step(0.001, down_there));
+	float number = fract(INSTANCE_CUSTOM.z);
+	veil = step(0.45, COLOR.a) * step(COLOR.a, 0.55);
+	bool swings = veil > 0.5 && down_there <= 0.0; // cloth in a doorway has weight: a script says where
+	int strip = int(INSTANCE_CUSTOM.z) * 7;
+	nail.y = mix(nail.y, max(nail.y, bounce_at.y + 0.03 + 0.05 * number), step(0.001, down_there));
 	// The gust: a front that runs over the floor, hits all at once and dies down slowly.
 	float strong = length(wind.xy);
 	vec2 way = wind.xy / max(strong, 0.001);
@@ -61,17 +67,18 @@ void vertex() {
 	vec2 blows = wind.xy * (0.45 + 2.3 * gust) + wind_pull.xy + pushed.xz - going.xz * 0.5 * worn;
 	float hard = length(blows);
 	vec2 leans = blows * light + wind_pull.zw; // how far to the side for each metre down
-	if (worn < 0.5) {
+	if (worn < 0.5 && !swings) {
 		for (int i = 0; i < 10; i++) {
 			vec3 off = nail - vec3(0.0, whole * 0.75, 0.0) - bodies[i].xyz;
 			float beside = length(off.xz);
 			leans += off.xz / max(beside, 0.05) * smoothstep(bodies[i].w, bodies[i].w * 0.3, beside) * step(abs(off.y), 1.4) * 1.5;
 		}
 	}
-	leans += (out_.xz + across.xz * (INSTANCE_CUSTOM.z - 0.5) * 2.4) * down_there * down_there * 24.0; // and the rest swings out and lies down
+	leans += (out_.xz + across.xz * (number - 0.5) * 2.4) * down_there * down_there * 24.0; // and the rest swings out and lies down
 	float phase = dot(nail, vec3(1.9, 0.7, 2.3)) + INSTANCE_CUSTOM.z * 6.283, clock = wind.w;
 	float flaps = light * (0.1 + 0.2 * min(hard, 3.0)) * (1.0 + 0.35 * min(hard * hard, 9.0) * light);
 	vec3 ends[2];
+	float twist = 0.0;
 	for (int i = 0; i < 2; i++) { // where the block begins and where the block ends
 		float s = from + size.y * float(i), q = s / whole;
 		float wave = sin(clock * 1.7 + phase - s * 4.5) * 0.6 + sin(clock * 4.3 + phase * 1.7 - s * 10.0) * 0.55 * min(hard, 1.0);
@@ -79,14 +86,21 @@ void vertex() {
 		float into = dot(to, out_.xz);
 		to += out_.xz * (max(into, abs(into) * 0.12 + 0.02) - into) * wall; // a wall is in the way
 		ends[i] = nail + normalize(vec3(to.x, -1.0, to.y)) * s;
+		if (swings) {
+			float n = s / 0.4;
+			int k = min(int(n), 7);
+			vec4 off = mix(k > 0 ? strips[strip + k - 1] : vec4(0.0), strips[strip + min(k, 6)], fract(n));
+			ends[i] += off.xyz;
+			twist = off.w * q;
+		}
 	}
 	vec3 y = ends[0] - ends[1];
 	float high = length(y);
 	y /= high;
 	across += out_ * sin(clock * 1.1 + phase + from * 2.5) * 0.7 * light * min(hard, 1.0) * (1.0 - wall) + vec3(0.0, 0.001, 0.0); // what hangs free turns as well
+	across = across * cos(twist) + out_ * sin(twist);
 	vec3 x = normalize(across - y * dot(across, y)), z = cross(x, y);
 	spot = VERTEX * size + INSTANCE_CUSTOM.z * 7.0 + from;
-	veil = step(0.45, COLOR.a) * step(COLOR.a, 0.55);
 	vec3 here = (ends[0] + ends[1]) * 0.5 + x * VERTEX.x * size.x + y * VERTEX.y * high + z * VERTEX.z * size.z;
 	if (nail.y > bounce_at.y - 0.1) { // rags of a zombie that lies there lie on the floor
 		here.y = max(here.y, bounce_at.y + 0.02 + VERTEX.y * 0.01);
@@ -139,10 +153,12 @@ var clock := 0.0
 var pull := Vector2.ZERO
 var blasts := [] # [where, how far, how strong, seconds]
 var pushes := [] # what the shaders were told last: [where and how far, how strong]
+var drapes: Drapes # the cloth in the doorways
 var drift := Vector3.ZERO # how far the wind has carried the mist (mist.gd)
 
 func _ready() -> void:
 	name = "flutter"
+	drapes = Drapes.new(arena)
 
 # An explosion blows everything away from the blast, and everything swings back once.
 func blast(at: Vector3, reach: float) -> void:
@@ -198,12 +214,14 @@ func _process(delta: float) -> void:
 			how[i] = pushes[i][1]
 			tell("puff%d" % i, pushes[i][0])
 	tell("puffs", how)
+	drapes.tell(look(), Engine.get_physics_interpolation_fraction())
 
 func tell(what: String, value: Vector4) -> void:
 	RenderingServer.global_shader_parameter_set(what, value)
 
 # Who walks past, and how fast. The mist has the list already, nearest first, with the place where each body was a moment ago.
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	drapes.step(delta)
 	var all := PackedVector4Array()
 	for who: Variant in arena.mist.wakes:
 		if not is_instance_valid(who):
@@ -307,14 +325,14 @@ class Hangs:
 					continue
 				block(nail + Vector3.UP.cross(out) * (i + 0.5 - across / 2.0) * step, out, Vector3(step * 0.97, step, 0.014), k * step, Color(Color(pick(colors)) * some(0.86, 1.05), PLASTIC), 0.62, number, rows * step * (-1.0 if against else 1.0))
 
-	# Strips from the top of a doorway nearly to the floor, instead of a door. Each strip sways alone, so a body parts the strips.
-	func veil(nail: Vector3, out: Vector3, wide: float, long: float, colors: Array) -> void:
-		var many := roundi(wide / 0.24)
-		for i in many:
-			var number := dice.randf()
+	# Strips from the top of a doorway nearly to the floor, instead of a door. drapes.gd moves each strip, so a body parts the strips. which: the first or the second doorway of the floor.
+	func veil(nail: Vector3, out: Vector3, wide: float, long: float, colors: Array, which := 0) -> void:
+		var nails := Drapes.nails(nail, out, wide)
+		for i in nails.size():
+			var number := which * Drapes.STRIPS + i + dice.randf() * 0.99
 			var rows := ceili((long - (some(0.3, 1.1) if dice.randf() < 0.22 else some(0, 0.12))) / 0.2)
 			for k in rows:
-				block(nail + Vector3.UP.cross(out) * (i + 0.5 - many / 2.0) * wide / many + out * 0.02 * (i % 2), out, Vector3(wide / many * 1.12, 0.2, 0.012), k * 0.2, Color(Color(pick(colors)) * some(0.9, 1.04), VEIL), 0.3, number, long)
+				block(nails[i], out, Vector3(wide / nails.size() * 1.12, 0.2, 0.012), k * 0.2, Color(Color(pick(colors)) * some(0.9, 1.04), VEIL), 0.3, number, long)
 
 	# Torn tape, black and yellow.
 	func tape(nail: Vector3, out: Vector3, long: float, against := true) -> void:

@@ -257,8 +257,8 @@ func pierce(from: Vector3, to: Vector3) -> bool:
 			break_saint(cell, (b - a).normalized())
 	for cell: Vector2i in veils: # the strips fly aside, and fibres fly off
 		var through: Variant = parts(cell, a, b)
-		if through is Vector3 and arena.flutter.blasts.size() < 4:
-			arena.flutter.blast(to_global(through), 0.1)
+		if through is Vector3:
+			arena.flutter.drapes.kicks(cell, through, b - a)
 			arena.burst(to_global(through), Color(Arena.Flutter.VEILS[look.wall][0][2]), 6, 0.035)
 	if arena.is_roof(to) and arena.is_roof(from):
 		return false

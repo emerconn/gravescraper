@@ -1,6 +1,7 @@
 ---
 paths:
   - "game/flutter.gd"
+  - "game/drapes.gd"
   - "game/mist.gd"
   - "game/city.gd"
 ---
@@ -14,6 +15,7 @@ There is one wind for rain, rags, chains and mist, and one fog for near and far 
 | File | What the file does |
 |---|---|
 | `game/flutter.gd` | The one wind, and everything that hangs in the wind: rags, hair, banners, tape, plastic, chains. |
+| `game/drapes.gd` | The strips of cloth in doorways, with weight: bodies take the strips along, and the strips swing back. |
 | `game/mist.gd` | The air on the player's floor, and the mist that bodies and blasts push aside. |
 | `game/city.gd` | Weather (`WEATHER`): how strong the wind blows, and how thick the haze is over the city (`apply`). |
 
@@ -27,10 +29,12 @@ There is one wind for rain, rags, chains and mist, and one fog for near and far 
 
 ## What hangs in the wind
 
-- **All rows of hard little blocks**, and no script moves any of the blocks: the shader works out where each block hangs, from the block's own numbers (metres down from the nail, how light, any number, how long the whole thing is, less than 0 for a thing on a wall).
+- **All rows of hard little blocks**, and no script moves any of the blocks (but the cloth in doorways, below): the shader works out where each block hangs, from the block's own numbers (metres down from the nail, how light, any number, how long the whole thing is, less than 0 for a thing on a wall).
 - **`Hangs`** collects what hangs somewhere (`strip`, `chain`, `noose`, `sheet`, `tape`), and `hang` makes one MultiMesh of everything, one for each patch of eight cells. Use the dice in `Hangs`, never `randf()`.
 - **What a theme has** is in `HANGS`, by the kind of wall. No red in there: blood is the strongest red there is.
 - **Cloth with light behind** (`VEIL` in the alpha of the colour): only such cloth lets light through, and only from a lamp that stands low (`light`), or rags would glow in the light of lamps behind the wall.
+- **The cloth in a doorway has weight** (`drapes.gd`; the user, 2026-12-30: the cloth "just perfectly lays back down, no physics"). The shader only knew where a body stands, not where a body came from, so the strips sank back like in syrup. Now each strip is a chain of seven points: a body and the gun before the chest push the points, the strips take on some of the speed, slide off, swing back past the middle, twist and hang still after some seconds. Sixteen strips at most on a floor, and only while a body is near, so the script costs little. The shader gets how far each point is from the resting place (`strips`), and adds the wind. The number of a strip stands before the point in the block's third number, which is a dice everywhere else.
+- **A shot kicks the strip** (`kicks`) at the height of the shot. Before, a shot was a small explosion for all strips.
 - **Nothing is solid, and nothing throws a shadow** (a lamp would draw the lamp's shadows again and again). Nothing hangs lower than a head where the player or enemies walk.
 - **What hangs has to hang from something the player sees**: the nail is 14 cm in front of the wall, so `peg` puts an iron peg between wall and nail, and chains over a shaft hang from a beam of the tower (`lattice`). The suite `clings` follows every block back to the wall.
 - **Where nothing may hang**: on a side of a wall where something glows (`faces` in `dressing.gd`), on a crate or on a ceiling. What hangs on a wall is in the group `hangs`, and `on` says what hangs on which cell, so that `clings.gd` takes everything down with the wall.

@@ -231,7 +231,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 				if not inside and plan[at] in ".SP":
 					hangs.edges(at, middle, plan, gates)
 				if inside and at in inside.veils and not inside.veils[at].torn:
-					hangs.veil(middle + Vector3.UP * (Shell.DOOR.y - 0.02), inside.veils[at].out, Shell.DOOR.x, Shell.DOOR.y - 0.2, Flutter.VEILS[look.wall][0])
+					hangs.veil(middle + Vector3.UP * (Shell.DOOR.y - 0.02), inside.veils[at].out, Shell.DOOR.x, Shell.DOOR.y - 0.2, Flutter.VEILS[look.wall][0], inside.veils.keys().find(at))
 				if plan[at] in " PHDO":
 					continue
 				d.on = Vector3i(x, 0 if plan[at] in "#c" else Clings.UNDER, y)

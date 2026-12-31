@@ -19,10 +19,59 @@ func _initialize() -> void:
 		["floors"]:
 			await floors()
 			await hangings()
+		["cloth"]:
+			await hinges_and_cloth()
 		["vaults"]:
 			await vaults()
-		_: check(false, "pass inside, floors or vaults after --")
+		_: check(false, "pass inside, cloth, floors or vaults after --")
 	await finish()
+
+# How far each point of the cloth is through the doorway, less than 0 on this side.
+func strips_off(a: Node3D, at: Vector2i, out: Vector3) -> Array:
+	for d in a.flutter.drapes.doors:
+		if d.cell == at:
+			return range(d.at.size()).map(func(k: int) -> float: return (d.at[k] - d.nails[k / 7]).dot(out))
+	return [0.0]
+
+# The user, 2026-12-30: "when i run through this cloth, the cloth just perfectly lays back down, no physics".
+func cloth_swings(a: Node3D, at: Vector2i, out: Vector3) -> void:
+	var p = a.player
+	var was: Vector3 = p.position
+	var from: Vector3 = a.cell_center(at.x, at.y) + Vector3.UP * a.floor_y(maxi(a.wave, 1)) - out * 2.0
+	p.position = from
+	await frames(2)
+	for k in 45: # as fast as a runner
+		p.position = from + out * k * 0.1
+		p.velocity = Vector3.ZERO
+		await physics_frame
+	var behind: float = strips_off(a, at, out).max()
+	p.position = from + out * 9.0
+	p.velocity = Vector3.ZERO
+	var most := [behind, 0.0] # through the doorway, and back past the middle
+	var later := 0.0
+	var long := 0.0
+	var spent := 0
+	for k in 700:
+		p.position = was
+		p.velocity = Vector3.ZERO
+		var began := Time.get_ticks_usec()
+		await physics_frame
+		spent = maxi(spent, Time.get_ticks_usec() - began)
+		var off := strips_off(a, at, out)
+		most = [maxf(most[0], off.max()), minf(most[1], off.min())]
+		if k == 150:
+			later = maxf(off.max(), -off.min())
+		for d in a.flutter.drapes.doors:
+			for i in 8:
+				var far: float = d.nails[i].distance_to(d.at[i * 7])
+				for n in range(1, 7):
+					far += d.at[i * 7 + n].distance_to(d.at[i * 7 + n - 1])
+				long = maxf(long, far)
+	var still := strips_off(a, at, out)
+	check(most[0] > 0.5 and most[1] < -0.15, "the cloth goes along with a runner, and swings back past the middle (%.2f m, and %.2f m back)" % most)
+	check(later > 0.05, "and still swings after two and a half seconds (%.2f m)" % later)
+	check(long < 2.95, "no strip gets longer (%.2f m)" % long)
+	check(maxf(still.max(), -still.min()) < 0.06, "in the end the cloth hangs still (%.2f m)" % maxf(still.max(), -still.min()))
 
 # Doors that hang crooked, and strips of cloth in a doorway with a lantern behind (issue 86, picked by the user).
 func hinges_and_cloth() -> void:
@@ -70,8 +119,10 @@ func hinges_and_cloth() -> void:
 			var there := middle + out * 1.8
 			var many := func() -> int: return a.clings.hung().reduce(func(sum: int, m: Node) -> int: return sum + m.get_meta("on").get(at, []).size(), 0)
 			check(many.call() > 60 and s.hides(here, there) and not s.hides(here, here + out.cross(Vector3.UP)) and a.ray(here, there, a.WORLD).is_empty() and a.map[at] == "D", "%s: cloth hangs in the doorway, no enemy sees through, and everybody walks and shoots through (%d)" % [at, many.call()])
+			await cloth_swings(a, at, out)
 			a.pierce(here, there)
-			check(many.call() > 60 and a.flutter.blasts.size() > 0, "a shot only moves the cloth")
+			await frames(4)
+			check(many.call() > 60 and strips_off(a, at, out).max() > 0.03, "a shot only moves the cloth (%.2f m)" % strips_off(a, at, out).max())
 			s.shock(middle + out, 3.0) # as every blast does (arena.gd)
 			await frames(3)
 			check(many.call() == 0 and not s.hides(here, there) and at in s.broken()[2], "an explosion takes the cloth down, and the floor remembers that")
