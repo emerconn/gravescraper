@@ -58,4 +58,4 @@ The user (issue 7): the tree mostly unlocks options, with one branch for each bu
 
 ## Sound
 
-All cues are borrowed: `hammer_blow` for each nail, `caw` and `lid` for the last nail, `sod_heaves` and `stone_seats` for the stone of the last climb, `nail_slip` for the counting, `axe_timber` for the axe. The wishes for sounds of the tree's own are in [the Codex sound log](https://github.com/emerconn/gravescraper/issues/40).
+`--fight=yew,knacks` checks the nail and the last blow, the axe, the held breath, the heavier shot and BAD GAS. Each machine plays the tearing skin. Keep `meat` on the blast for the wall damage and friends.

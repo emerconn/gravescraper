@@ -20,6 +20,7 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	heel_wave = 11.0, boot_ball = 9.0, gas_swells = 11.0, gas_skin = 10.0,
 	muscle_beat = 24.0, valve_beat = 24.0, wall_lung = 8.0, lip_flutter = 8.0, gum_smack = 9.0,
 	gape_hurt = 9.0, gape_yawn = 10.0, gut_chews = 10.0, wall_pulp = 7.0, knit_wall = 6.0,
 	muscle_step = 5.0, blood_jet = 12.0, last_spasm = 28.0, empty_lung = 28.0,
@@ -257,6 +258,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	damp_boot = -8.0, root_lift = -8.0, root_set = -7.0, nail_tin = -10.0, bough_cost = -10.0,
+	nail_drive = -7.0, nail_home = -6.0, wick_yew = -10.0, taut_yew = -9.0, axe_yew = -6.0,
+	bare_yew = -7.0, heel_wave = 6.0, held_air = -2.0, still_blast = 8.0, rounds_in = 0.0,
+	boot_ball = 4.0, gas_swells = 4.0, gas_skin = 4.0,
 	muscle_beat = 1.0, valve_beat = -1.0, wall_lung = -8.0, lip_flutter = 3.0, gum_smack = 4.0,
 	gape_hurt = 3.0, gape_yawn = 1.0, gut_chews = 4.0, wall_pulp = 1.0, knit_wall = -2.0,
 	muscle_step = 0.0, blood_jet = 1.0, organ_cry = 5.0, last_spasm = 6.0, empty_lung = 4.0,
@@ -619,6 +624,10 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	damp_boot = 2, root_lift = 1, root_set = 1, nail_tin = 5, bough_cost = 1,
+	nail_drive = 3, nail_home = 2, wick_yew = 1, taut_yew = 1, axe_yew = 2,
+	bare_yew = 1, heel_wave = 1, held_air = 1, still_blast = 1, rounds_in = 1,
+	boot_ball = 2, gas_swells = 4, gas_skin = 4,
 	muscle_beat = 2, valve_beat = 2, wall_lung = 1, lip_flutter = 2, gum_smack = 3,
 	gape_hurt = 3, gape_yawn = 3, gut_chews = 2, wall_pulp = 4, knit_wall = 2,
 	muscle_step = 5, blood_jet = 3, organ_cry = 1, last_spasm = 1, empty_lung = 1,
@@ -1326,6 +1335,7 @@ static func recipes() -> Dictionary:
 	Foley.needlework(r)
 	Foley.the_collector(r)
 	Foley.chambers(r)
+	Foley.yew_tree(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

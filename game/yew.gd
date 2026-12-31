@@ -79,7 +79,7 @@ func opens() -> void:
 	wants = true
 	show()
 	grave.reveal()
-	grave.noise("soil", 0.92, -3)
+	grave.noise("damp_boot", 0.86)
 	grave.crumble(20, 0.8)
 	greets = hud.learnt("dead tree") == 0
 	hud.learn.call("dead tree")
@@ -96,7 +96,7 @@ func closes() -> void:
 	wants = false
 	over = ""
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
-	grave.noise("soil", 0.85, -4)
+	grave.noise("damp_boot", 0.91)
 
 func total() -> int:
 	return Nails.gain.reduce(func(sum: int, g: Array) -> int: return sum + g[1], 0)
@@ -352,7 +352,7 @@ func step(delta: float) -> void:
 		grave.reveal()
 		return
 	if int(was * 6) != int(up * 6) and up > 0.3 and up < 0.98:
-		grave.noise("soil", randf_range(1.1, 1.3), -14)
+		grave.noise("damp_boot", randf_range(0.96, 1.13), -4)
 	looks()
 	arena.city.goes_down(up)
 	for l: Dictionary in grave.letters: # the name of the game goes up into the dark on the ropes, or the letters would hang in the crown
@@ -435,14 +435,14 @@ func rises(s: Dictionary, delta: float) -> void:
 	var before: float = s.rises
 	s.rises += delta * float(up > 0.7)
 	if before < 0 and s.rises >= 0:
-		grave.noise("sod_heaves", 0.95, -3)
+		grave.noise("root_lift")
 		grave.shock = 0.5
 		sparks(s.on.position + Vector3.UP * 0.1, 26, ["3a2a1c", "553b26", "2c2016"], 3.2)
 	var t := clampf(s.rises / 0.45, 0, 1)
 	s.on.position.y = -1.7 * pow(1 - t, 2)
 	if t >= 1:
 		s.rises = 9.0
-		grave.noise("stone_seats", 0.9, -4)
+		grave.noise("root_set")
 		sparks(s.on.position + Vector3.UP * 1.0, mini(int(s.of[4]) * 2, 24), ["aab0b4", "8a9094"], 3.6, Vector3(TIN.x - s.on.position.x, 0, 1.9 - s.on.position.z))
 
 # The number the player reads goes up or down nail by nail.
@@ -451,7 +451,7 @@ func counts(delta: float) -> void:
 	var before := roundi(counted)
 	counted = move_toward(counted, goal, delta * maxf(absf(goal - counted) * 2.2, 5.0))
 	if roundi(counted) > before:
-		grave.noise("nail_slip", randf_range(1.0, 1.3), -8)
+		grave.noise("nail_tin", randf_range(0.82, 1.16) + minf(0.19, counted * 0.009))
 	tells -= delta
 
 # --- What the player does ---
@@ -491,7 +491,7 @@ func uses(what: String) -> void:
 		greets = false
 	else:
 		things[what].speed += 1.2
-		grave.noise("deny", 1.0, -6)
+		grave.noise("bough_cost")
 
 # Nail after nail goes into the wood, and with the last nail the thing is the player's.
 func hammer(delta: float) -> void:
@@ -503,7 +503,7 @@ func hammer(delta: float) -> void:
 		h[2] = HITS
 		var th: Dictionary = things[h[0]]
 		var at: Vector3 = holds(h[0]) if Nails.ALL[h[0]].on != "kits" else th.at + Vector3.UP * 0.4
-		grave.noise("hammer_blow", 1.5 + 0.06 * (Nails.ALL[h[0]].price - h[1]), -7)
+		grave.noise("nail_home" if h[1] == 0 else "nail_drive", 0.83 + 0.073 * (Nails.ALL[h[0]].price - h[1]))
 		grave.shock = maxf(grave.shock, 0.22)
 		sparks(at + Vector3(0, 0, 0.15), 7, ["ffd890", "ffb050", "6a5236"], 2.4)
 		for other: Dictionary in things.values(): # the whole tree shakes
@@ -514,8 +514,8 @@ func hammer(delta: float) -> void:
 		freshens()
 		th.speed += 2.5
 		grave.shock = 0.5
-		grave.noise("caw", 0.9, -8)
-		grave.noise("lid", 0.9, -4)
+		grave.noise("wick_yew")
+		grave.noise("taut_yew")
 		sparks(th.at, 30, [Color(th.color).to_html(false), "ffd890", "fff0c8"], 3.4)
 
 func freshens() -> void:
@@ -532,7 +532,7 @@ func hits() -> void:
 	chops += 1
 	chopped = 5.0
 	axe.rotation.z = -1.1
-	grave.noise("axe_timber", 1.0 - 0.06 * chops, -3)
+	grave.noise("axe_yew", 1.04 - 0.06 * chops)
 	grave.shock = 0.35 + 0.2 * chops
 	sparks(Vector3(0.35, 1.0, 0.5), 16, ["8a6a44", "6a4c2c", "b8925c"], 3.4)
 	for other: Dictionary in things.values():
@@ -548,7 +548,7 @@ func hits() -> void:
 	hammers.clear()
 	plants_stones()
 	freshens()
-	grave.noise("sod_heaves", 0.7, 0)
+	grave.noise("bare_yew")
 
 # colors: of the pieces. to: which way most of the pieces fly.
 func sparks(at: Vector3, many: int, colors: Array, fast: float, to := Vector3.ZERO) -> void:

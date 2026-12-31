@@ -2452,6 +2452,57 @@ func encounter(a, which: String) -> bool:
 			b.stabbed(b.to_global(b.middle), b.most, Vector3.LEFT)
 			await frames(60 * 9)
 			assert("empty_lung" in a.heard and not b.has_node("motor_wall_lung"))
+		"yew":
+			var nails = a.Nails
+			assert(not nails.real)
+			nails.nails = 9
+			nails.gain = [["FLOORS", 9]]
+			nails.stones = [[6, 120, 4, "", 9, false]]
+			a.need_mouse = true
+			a.playing = false
+			a.hud.lie_down()
+			var g = a.hud.grave
+			g.open("menu")
+			await frames(8)
+			var tree = g.yew
+			tree.opens()
+			await frames(216)
+			tree.uses("slam")
+			await frames(94)
+			tree.uses("chute")
+			await frames(108)
+			assert(nails.has("chute") and tree.hammers.is_empty())
+			tree.uses("missile")
+			await frames(47)
+			for i in 3:
+				tree.hits()
+				await frames(48)
+			assert(nails.open.is_empty())
+			tree.closes()
+			await frames(98)
+		"knacks":
+			stand_at(a, p, Vector3(18, 0, 20))
+			p.god = true
+			p.add_perk("slam")
+			p.add_perk("silence")
+			p.knacks.still = 0.0
+			await frames(144)
+			p.shots.shoot(p.weapon())
+			await frames(50)
+			assert("still_blast" in a.heard)
+			p.perks.erase("silence")
+			p.knacks.loads()
+			await frames(31)
+			p.knacks.lands(12.0)
+			await frames(78)
+			for i in 6:
+				put.call("walker", i - 2.5, 3.4)
+			await frames(74)
+			p.knacks.swells(put.call("walker", 0, 2.6), true)
+			await frames(29)
+			p.shots.shoot(p.weapon())
+			await frames(135)
+			assert("gas_skin" in a.heard and "heel_wave" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

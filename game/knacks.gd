@@ -36,7 +36,7 @@ func step(delta: float) -> void:
 	var before := still
 	still = still + delta if Vector2(me.velocity.x, me.velocity.z).length() < 0.4 and me.is_on_floor() and not me.hands_full() else 0.0
 	if "silence" in me.perks and before < HUSH.after and still >= HUSH.after:
-		arena.play("draw_breath", null, 1.0, -4)
+		arena.play("held_air")
 	if Nails.has("stubborn") and "skull" in me.perks and calm > STUBBORN.after and me.health < STUBBORN.upto:
 		knitting += delta
 		if knitting > STUBBORN.each:
@@ -59,7 +59,7 @@ func fires() -> void:
 	loud = HUSH.times if hushed() else 1.0
 	if loud > 1:
 		me.rattle(0.6)
-		me.arena.play("gun_down", null, 0.8, -3)
+		me.arena.play("still_blast")
 	still = 0.0
 	refunded = false
 
@@ -87,7 +87,7 @@ func loads() -> void:
 	g.ammo += many
 	g.reserve -= many
 	me.reloading = 0
-	me.arena.play("bandolier", null, 1.3, -5)
+	me.arena.play("rounds_in")
 
 func reloads_alone(delta: float) -> void:
 	for i in me.guns.size():
@@ -97,7 +97,7 @@ func reloads_alone(delta: float) -> void:
 			var many: int = mini(g.stats.mag - g.ammo, g.reserve)
 			g.ammo += many
 			g.reserve -= many
-			arena.play("belt_seat", null, 1.1, -6)
+			arena.play("rounds_in", null, 1.15, -3)
 
 # --- The player's body ---
 
@@ -105,7 +105,7 @@ func reloads_alone(delta: float) -> void:
 func lands(fast: float) -> void:
 	if "slam" not in me.perks or fast < SLAM.from:
 		return
-	arena.play_for_all("tomb_weight", me.position, 1.15, -2)
+	arena.play_for_all("heel_wave", me.position)
 	me.rattle(1.0)
 	for k in 14: # a ring of dust that runs outwards
 		var way := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 14)
@@ -185,7 +185,7 @@ func trips(e: Node3D) -> void:
 # Dead, and full of gas: the body hisses, swells green and bursts. Every player's machine shows that, and only the machine of the player who killed the enemy hurts enemies.
 func swells(e: Node3D, mine: bool) -> void:
 	bloats.append([e, GAS.waits + randf() * 0.2, e.position, mine])
-	e.arena.play("hiss", e.position, 0.8)
+	e.arena.play("gas_swells", e.position)
 
 func watches(delta: float) -> void:
 	for f in flung.duplicate():
@@ -206,7 +206,7 @@ func watches(delta: float) -> void:
 				kicked.erase(k)
 				e.hurt(int(PENALTY.hurts * sqrt(e.toughness(maxi(arena.wave, 1)))))
 				e.launch(k[0].linear_velocity, PENALTY.power)
-				arena.play_for_all("skull_butt", e.position)
+				arena.play_for_all("boot_ball", e.position)
 				arena.hud.hit_marker(false)
 				break
 	for b in bloats.duplicate():
@@ -232,6 +232,7 @@ func fumes(at: Vector3, many: int) -> void:
 
 func bursts(at: Vector3, mine: bool) -> void:
 	arena.untold(fumes.bind(at, 40))
+	arena.play("gas_skin", at) # the usual meat blast also tells friends how much wall breaks
 	if mine:
 		arena.blast(at, GAS.reach, int(GAS.hurts * sqrt(arena.Enemy.toughness(maxi(arena.wave, 1)))), true, "meat")
 	if me.position.distance_to(at + Vector3.DOWN * 0.8) < GAS.near:

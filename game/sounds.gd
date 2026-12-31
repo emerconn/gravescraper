@@ -843,6 +843,9 @@ func drain(injury := 0.0) -> void:
 	var muffled := maxf(arena.faint * 0.75, smoothstep(0, 0.7, arena.player.fall.daze) if not arena.over else 0.0)
 	# The pulse and pale colours last longer than the ringing. Let the player
 	# hear again while getting up, even with the heart still pounding.
+	if arena.player.knacks.hushed():
+		var held := (Time.get_ticks_msec() - int(arena.heard.get("held_air", -10000))) * 0.001
+		muffled = maxf(muffled, 0.55 * smoothstep(0.0, 0.12, held) * (1 - smoothstep(0.42, 0.93, held)))
 	var fall = arena.player.fall
 	if not arena.over and fall.stunned > 0:
 		var up := smoothstep(fall.FOURS[0], fall.TIMES.down.over, fall.t) if fall.how == "down" else 1.0
