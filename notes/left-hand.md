@@ -3,6 +3,7 @@ paths:
   - "game/holds.gd"
   - "game/grabs.gd"
   - "game/onehand.gd"
+  - "game/glint.gd"
 ---
 
 # The left hand: who has hold of the player, what F takes, and guns in one hand
@@ -15,6 +16,7 @@ paths:
 |---|---|
 | `game/holds.gd` | Who has hold of the player (`me.holds`): the one list of everything that can, how strong each hold is, and what each hold leaves the player free to do. |
 | `game/grabs.gd` | What F takes hold of (`me.grabs`): the one list of what F can take, what each paper tag says, and what taking does. |
+| `game/glint.gd` | The light that runs over whatever lies there and can be taken (`arena.glint`). |
 | `game/onehand.gd` | Every gun in one hand (`me.one`), while something has the left hand: how the gun hangs, kicks and climbs, a pistol reloaded on the player's belt, stabbing with an arrow. |
 
 ## Holds
@@ -28,6 +30,8 @@ paths:
 - **An enemy that a hold keeps** (`keeps` in `holds.gd`): whatever picks zombies near the player asks `holds.keeps` first, so that the player's guns and friends leave that enemy alone.
 
 ## F takes
+
+- **What can be taken shines** (`glint.gd`; the user, 2026-12-31: "really hard to see things on the floor that can be picked up and used", and no arrow for everything): every `EVERY` seconds a band of light runs over each thing within `FAR` metres, near things first, like a wave from the player outwards. One material laid over the thing's own blocks. A new kind of thing on the floor needs a line in `near`. Of the arms that lie about only the two nearest shine.
 
 - **The list** (`ALL` in `grabs.gd`): the most important thing first, from a friend's wrist, something to hold on to and an axe, over the shops, the iron coffin, cords, a brute's arm and throats, down to clubs and a warhead. F takes the first thing the player can take, before a thing the player can't take (a crate of ammo when the player is full).
 - **To add something for F** (`grabs.gd`): a line in `ALL` and the functions `find_`, `says_` and `take_` with the name of the line, and `more_` for lines under the tag. What a tag says goes through `signs.gd` like every other tag.

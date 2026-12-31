@@ -226,6 +226,7 @@ func _ready() -> void:
 	rope.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
 	all.add_child(rope)
 	all.add_child(Arena.Ropes.sample())
+	all.add_child(Arena.Glint.sample())
 	var sign := Label3D.new() # flat on a wall
 	sign.text = "."
 	all.add_child(sign)

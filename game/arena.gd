@@ -47,6 +47,7 @@ const Brass := preload("res://game/brass.gd")
 const Rites := preload("res://game/rites.gd")
 const Bowels := preload("res://game/bowels.gd")
 const Rift := preload("res://game/rift.gd")
+const Glint := preload("res://game/glint.gd")
 const Vents := preload("res://game/vents.gd")
 const Shell := preload("res://game/shell.gd")
 const Rig := preload("res://game/rig.gd")
@@ -172,6 +173,7 @@ var goal: Goals # what this floor wants from you besides killing everybody, or n
 var rig: Rig # what makes the floor an oil rig, or null
 var hose := Hose.new() # on the walls of indoor floors
 var loose := Loose.new() # what lies about and can be thrown
+var glint := Glint.new(self) # the light that runs over whatever the player can take from the floor
 var carriers := Carrier.new() # which enemies bring an item, and which brought items lie about
 var crane: Crane # the crane that the floor hangs from, or null
 var lift: Lift # the lift beside the broken stairs, or null
@@ -933,6 +935,7 @@ func _physics_process(delta: float) -> void:
 			nearest = far
 			shop = s
 	player.grabs.step(delta)
+	glint.step(delta)
 	if collapse or freefall.how or lift and lift.rides(): # nobody comes any more, and nothing is ever cleared
 		return
 	recount(delta)

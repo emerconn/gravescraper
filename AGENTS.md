@@ -138,7 +138,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **falling**: falling, dying. `last` `facade`
 - **dragged**: by zombies, by brutes. `last` `hauler` `brute_haul`
 - **flight**: thrown through the air. `flight` `fall`
-- **left-hand**: holds, F, one-handed guns. `holds` `grabs` `onehand`
+- **left-hand**: holds, F, one-handed guns. `holds` `grabs` `onehand` `glint`
 - **throat**: throats, clubs. `throat` `club`
 - **graft**: the brute's arm, the staff. `graft` `staff`
 - **doll**: the summoner's doll. `doll` `doll_look`
