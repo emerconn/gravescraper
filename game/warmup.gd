@@ -264,6 +264,12 @@ func _ready() -> void:
 	arena.splat(arena.player.position + Vector3.FORWARD * 3, Vector3.UP, 0.02)
 	var letters := arena.hud.letters()
 	arena.hud.add_child(letters)
+	Carrier.Rodeo.Mate.new(0).free() # paints the body on the photograph
+	var second := Carrier.Rodeo.camera(arena, Vector2i(64, 40))
+	second.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	arena.add_child(second)
+	if get_viewport().get_camera_3d():
+		second.get_child(0).global_transform = get_viewport().get_camera_3d().global_transform
 	var lights := arena.level.find_children("*", "Light3D", true, false).filter(func(l: Light3D) -> bool: return l.visible)
 	for near: int in 4: # lamps change how things are drawn: right under one, with fewer, far from any, and where there are none at all
 		arena.player.flash_mesh.visible = near == 0
@@ -301,6 +307,7 @@ func _ready() -> void:
 	torch.queue_free()
 	all.queue_free()
 	letters.queue_free()
+	second.queue_free()
 	if arena.hud.grave:
 		arena.hud.grave.lamp.show()
 	for i in 300: # the grave's colours come from another thread, and with the empty table everything dark is black and everything bright burns out

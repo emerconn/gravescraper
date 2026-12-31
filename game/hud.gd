@@ -634,7 +634,7 @@ func key(at: Vector2, what: String, size := 17, seen := 1.0) -> float:
 
 # Nothing to read while the helicopter brings the player to the roof, or while the player falls in the iron coffin, but for the key that opens the door.
 func is_quiet() -> bool:
-	return arena.arrival != null and arena.arrival.hides_display() or arena.player.suit != null and arena.player.suit.over.falls() and not arena.player.suit.over.says()
+	return arena.arrival != null and arena.arrival.hides_display() or arena.player.holds.has("rodeo") and not arena.player.holds.on.rodeo.says() or arena.player.suit != null and arena.player.suit.over.falls() and not arena.player.suit.over.says()
 
 func paint_glass() -> void:
 	if not arena or arena.over or paused or grave and grave.eye.current or is_quiet():

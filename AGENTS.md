@@ -113,6 +113,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **strays**: loose limbs crawl. `rest`
 - **heap**: out of the grave. `heap`
 - **carriers**: warhead, belts. `carrier` `gear` `warhead` `belts`
+- **rodeo**: `rodeo`
 - **axe**: the axe, the weapon in a boss. `axe` `prize`
 - **bosses**: `boss` `ram` `hurler` `wheel` `giants` `scars` `wreck` `redrain`
 - **climber**: `climber` `antenna`

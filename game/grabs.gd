@@ -18,6 +18,7 @@ const Wrist := preload("res://game/wrist.gd")
 const Staff := preload("res://game/staff.gd")
 const Doll := preload("res://game/doll.gd")
 const Ride := preload("res://game/ride.gd")
+const Rodeo := preload("res://game/rodeo.gd")
 # The first entry there is what F takes. near: metres. ahead: how much in front of the player: 1 is exactly where the player looks, 0 beside the player. early: how
 # long before that a press of F still counts, in seconds.
 const ALL := {
@@ -38,6 +39,7 @@ const ALL := {
 	prize = {near = 2.1, ahead = 0.75}, # what stuck in a boss (prize.gd). After the throat, or the player would swap the best gun when the player only wanted the enemy off
 	tossed = {near = 2.1, ahead = 0.6}, # a gun that a dead spectator has thrown (live.gd)
 	club = {near = 2.0, ahead = 0.3}, # or an ordinary arm, to beat enemies with (club.gd)
+	rodeo = {early = 0.25}, # a warhead at the edge, or just over the edge, to ride down (rodeo.gd)
 	thing = {early = 0.45}, # whatever lies about to be thrown, or flies by (loose.gd)
 	warhead = {near = 1.9, ahead = 0.75}, # that lies there (warhead.gd)
 }
@@ -180,6 +182,11 @@ func more_tossed(_g: Node3D) -> Array[String]:
 		lines.append("your %s stays here" % me.weapon().stats.name)
 	return lines
 func take_tossed(g: Node3D) -> void: g.taken()
+
+func find_rodeo() -> Variant: return Rodeo.finds(me)
+func says_rodeo(_w: Node3D) -> String: return "[F] Ride the warhead down"
+func more_rodeo(_w: Node3D) -> Array[String]: return ["nobody comes back from that ride, but the floor is won", "V kicks the warhead over the edge"]
+func take_rodeo(w: Node3D) -> void: Rodeo.begins(me, w)
 
 func find_warhead() -> Variant:
 	return closest(arena.get_tree().get_nodes_in_group("warheads").filter(func(w: Node3D) -> bool: return w.mood == "lies" and absf(w.position.y - me.position.y) < 1.5), ALL.warhead.near, ALL.warhead.ahead)

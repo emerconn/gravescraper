@@ -108,7 +108,19 @@ func _init(player: CharacterBody3D) -> void:
 	add_child(palm)
 	Arena.show_in_the_dark(self)
 
+static var sewn := {} # [name, side, whether an enemy has that boot]: the shape of each piece. Everybody has the same pieces, and a friend's whole body cost a step of 20 ms
+
 func part(name: String, side: int) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var key := [name, side, bare[side]]
+	if key not in sewn:
+		sewn[key] = sew(name, side)
+	m.mesh = sewn[key]
+	wears(m, [name, side])
+	add_child(m)
+	return m
+
+func sew(name: String, side: int) -> ArrayMesh:
 	var d: Vector3i = SHAPES[name][1]
 	var piece := {size = SHAPES[name][0], dims = d, solid = PackedByteArray(), paint = PackedColorArray(), root = Vector3.ZERO}
 	var rng := Arena.seeded(hash([name, side]))
@@ -118,11 +130,7 @@ func part(name: String, side: int) -> MeshInstance3D:
 		var color: Variant = call("paint_" + name, c, d, out, side)
 		piece.solid.append(int(color != null))
 		piece.paint.append(color * Color(Color.WHITE * rng.randf_range(0.82, 1.14), 1) if color != null else Color.BLACK)
-	var m := MeshInstance3D.new()
-	m.mesh = Gore.mesh_of(Gore.arrays(Gore.snapshot(piece, piece.solid)))
-	wears(m, [name, side])
-	add_child(m)
-	return m
+	return Gore.mesh_of(Gore.arrays(Gore.snapshot(piece, piece.solid)))
 
 # --- Blood on the player's clothes ---
 
@@ -286,11 +294,11 @@ func step(delta: float) -> void:
 		bob_was = me.bob
 		me.last.legs(feet, delta)
 		return
-	if me.holds.has("ride"):
+	if me.holds.mount():
 		facing_was = facing
 		facing = me.rotation.y
 		bob_was = me.bob
-		me.holds.on.ride.boots(feet)
+		me.holds.mount().boots(feet)
 		return
 	if me.sled.body:
 		facing_was = facing
@@ -878,8 +886,8 @@ func show_at(base: Vector3, t: float) -> void:
 		middle = me.flight.hips(base)
 	elif me.hurdle.how:
 		middle = me.hurdle.hips(base, t)
-	elif me.holds.has("ride"):
-		middle = me.holds.on.ride.hips(base)
+	elif me.holds.mount():
+		middle = me.holds.mount().hips(base)
 	elif me.arena.arrival and me.arena.arrival.carries():
 		middle = me.arena.arrival.hips()
 	var on_back: bool = me.last.lies()

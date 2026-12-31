@@ -385,8 +385,8 @@ func _physics_process(delta: float) -> void:
 	var falling := velocity.y
 	if edge.how:
 		edge.step(delta)
-	elif holds.has("ride"): # the brute moves the player
-		holds.on.ride.carries(delta)
+	elif holds.mount(): # a brute moves the player, or the warhead
+		holds.mount().carries(delta)
 	else:
 		move_and_slide()
 		arena.freefall.keeps_in()
@@ -425,6 +425,8 @@ func _physics_process(delta: float) -> void:
 	flight.pose(delta)
 	hurdle.pose()
 	sled.pose()
+	if holds.has("rodeo"):
+		holds.on.rodeo.pose()
 	limbs.clears(delta)
 	shown_was = shown
 	shown = [position, head.position, head.rotation - carry.at * arena.hud.movement.value, gun.transform]
@@ -1061,7 +1063,7 @@ func move_grip(delta: float) -> void:
 	gun.position.y -= smoothstep(0, 1, stowed) * 0.7
 	stab.step(delta)
 	kit.step(delta)
-	if not stab.how and not kit.how and not holds.has("bench") and not holds.has("load"):
+	if not stab.how and not kit.how and not holds.has("bench") and not holds.has("load") and not holds.has("rodeo"):
 		stab.hold_on(delta)
 
 # Does something in so many seconds, unless another game has begun by then. A timer of the tree outlives the game, and what a helper of the player's (a blow, the

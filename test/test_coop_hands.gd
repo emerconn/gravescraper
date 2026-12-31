@@ -1280,3 +1280,47 @@ func dolls() -> void:
 		await all_at("seen shaken")
 	await wait(4.0)
 	await same("after the doll")
+
+# ONE rides the warhead down to the street, and the floor is won for both (rodeo.gd).
+func bombed() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	await empty_floor()
+	var p = a.player
+	p.god = false
+	p.health = 100
+	p.position = Vector3(18, 0, 8 if who == 0 else 14)
+	await wait(1.0)
+	if who == 0:
+		put("walker", Vector3(12, 0, 20), 0, 0.0)
+		check(p.grabs.Rodeo.brings(p), "a warhead lies at the edge")
+	var bombs := func() -> Array: return get_nodes_in_group("warheads").filter(func(w: Node3D) -> bool: return not w.is_queued_for_deletion())
+	check(await until(func() -> bool: return bombs.call().size() == 1, 6), "both see the warhead")
+	await all_at("the warhead is there")
+	var bomb: Node3D = bombs.call()[0]
+	if who == 0:
+		check(p.grabs.Rodeo.begins(p, bomb), "sits on the warhead")
+	else:
+		var mate = a.coop.mates.values()[0]
+		bomb.goes = {} # nothing left of the way over the roof
+		check(await until(func() -> bool: return bomb.mood == "ridden", 6), "knows that a friend sits on the warhead")
+		check(await until(func() -> bool: return is_instance_valid(bomb) and bomb.position.y < a.level.position.y - 20, 12), "sees the warhead fall")
+		var far := 0.0
+		var hat := false
+		var level := 0.0
+		for i in 40:
+			await create_timer(0.0).timeout
+			if is_instance_valid(bomb) and bomb.mood == "ridden":
+				far = maxf(far, mate.parts[-1].global_position.distance_to(bomb.global_position))
+				hat = hat or mate.loose.has(mate.LOOSE.find("hat"))
+				level = maxf(level, bomb.global_basis.y.dot(Vector3.DOWN))
+		check(far < 2.2 and far > 0.5, "with the friend on top all the way (%.2f m at most)" % far)
+		check(hat, "and the friend waves a hat")
+		check(level > 0.4, "the nose of the warhead points down (%.2f)" % level)
+	check(await until(func() -> bool: return a.city.kaboom.since < 2.0, 25), "the warhead goes off in the street")
+	check(bombs.call().is_empty(), "and is gone")
+	if who == 0:
+		check(await until(func() -> bool: return p.down, 8), "the rider lies by the stairs, with no health left")
+	check(await until(func() -> bool: return a.next != null, 60), "the floor is cleared for both")
+	check(await until(func() -> bool: return not p.down and p.health > 0, 6), "and both stand again")
+	await all_at("the end")

@@ -34,6 +34,10 @@ func _initialize() -> void:
 	await finish()
 
 func you(a, p, at := Vector3(18, 0, 20)) -> void:
+	p.holds.drop("rodeo")
+	for w in get_nodes_in_group("warheads"):
+		w.free()
+	a.carriers.loose.clear()
 	p.holds.drop("ride")
 	p.holds.drop("throat")
 	p.holds.drop("club")
@@ -233,11 +237,14 @@ func pairs(a, p) -> void:
 				p.dragged = Vector3(0, -3, 2),
 		ankle = func() -> void: p.holds.take("ankle", Holder.new()),
 		gullet = func() -> void: p.holds.take("gullet", Holder.new()),
+		rodeo = func() -> void: # the warhead at the edge
+			if p.holds.can_you(Holds.USE) and p.grabs.Rodeo.brings(p):
+				p.grabs.Rodeo.begins(p, get_nodes_in_group("warheads")[-1]),
 		claw = func() -> void: p.holds.take("claw", Holder.new()),
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of the holds is tried")
-	var asks := ["ride", "suit", "soda", "cord", "throat", "club", "staff", "doll", "box", "bench", "axe", "stump", "lug", "load"] # what you do yourself, with F
+	var asks := ["ride", "suit", "soda", "cord", "throat", "club", "staff", "doll", "box", "bench", "axe", "stump", "lug", "load", "rodeo"] # what you do yourself, with F
 	var wrong := []
 	var stuck := []
 	var both := 0
@@ -265,7 +272,7 @@ func pairs(a, p) -> void:
 			ok = had and p.holds.has(second) == wins and now.has(first) == (not clash or not wins)
 			ok = ok and not now.any(func(x: String) -> bool: return now.any(func(y: String) -> bool: return p.holds.clash(x, y)))
 			if wins and clash and others.has(first):
-				ok = ok and (others[first].gone if others[first] is Holder else p.reach.how == "" if first in arm else p.edge.how == "" if first == "edge" else p.flight.how != "lifted" if first == "lifted" else others[first].over or [first, second] == ["graft", "stump"])
+				ok = ok and (not is_instance_valid(others[first]) or others[first].how == "over" if first == "rodeo" else others[first].gone if others[first] is Holder else p.reach.how == "" if first in arm else p.edge.how == "" if first == "edge" else p.flight.how != "lifted" if first == "lifted" else others[first].over or [first, second] == ["graft", "stump"])
 			if not p.holds.pulled():
 				ok = ok and p.dragged == Vector3.ZERO
 			both += int(wins and not clash)
@@ -283,13 +290,15 @@ func pairs(a, p) -> void:
 				p.stab.finish()
 			clear(a)
 			p.flight.ends()
-			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "wrist", "slope", "ankle", "claw", "gullet", "bench", "airborne", "sled", "lug", "load"] + arm:
+			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "wrist", "slope", "ankle", "claw", "gullet", "bench", "airborne", "sled", "lug", "load", "rodeo"] + arm:
 				p.holds.drop(id)
 			if p.axe: # the axe would come back out of the player's belt
 				p.holds.drop("axe")
 				p.axe.gone()
 			kit.cancel()
 			p.graft.gone()
+			if "rodeo" in [first, second]: # the ride leaves the player at the parapet, and the free hand on the stone
+				p.position = Vector3(18, 0, 20)
 			await frames(22)
 			var left: Node3D = p.hands[0].get_node("left")
 			if p.holds.now() or p.leech or not p.grabbing.is_empty() or not left.visible or p.limbs.palm.visible or not p.gun.visible or p.dragged or p.one.much > 0 or not p.holds.can_you(Holds.SHOOT | Holds.USE | Holds.MOVE | Holds.HURT):

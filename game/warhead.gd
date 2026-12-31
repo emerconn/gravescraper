@@ -37,6 +37,7 @@ var beacon: Node3D
 var goes := {} # what a friend says: at, speed
 var apart := 0.0 # seconds the warhead has been somewhere else than what the friend says
 var split := false
+var rider := -1 # who sits on the warhead (rodeo.gd): the number of the player
 var fuse := 0.0 # seconds until the warhead goes off without a shot, if the carrier was on fire
 # What the gravity gun wants to know about whatever the gravity gun holds
 var held := 0.0
@@ -184,6 +185,7 @@ func _init() -> void:
 	physics_interpolation_mode = Arena.GLIDES
 
 func _ready() -> void:
+	set_process(false)
 	add_to_group("warheads")
 	set_meta("warhead", true)
 	top_level = true
@@ -222,6 +224,8 @@ func _physics_process(delta: float) -> void:
 			return
 		"down":
 			fall()
+			return
+		"ridden": # the rider moves the warhead, or `_process`
 			return
 	var every := 1.1 if fuse <= 0 else 0.12
 	shine(beacon, float(fposmod(t, every) < maxf(every * 0.15, 0.06)))
@@ -561,6 +565,47 @@ class Plume extends Node3D:
 			smoke.gravity = 0.8
 			smoke.life = 2.4
 			smoke.shrinks = true
+
+# --- With a rider (rodeo.gd) ---
+
+func ridden_by(who: int) -> void:
+	rider = who
+	mood = "ridden"
+	fuse = 0.0
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze = true
+	collision_layer = 0
+	collision_mask = 0
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	process_priority = 50 # after the friends' bodies
+	set_process(true)
+
+# The rider is off again.
+func lies_again(at: Vector3, speed: Vector3) -> void:
+	rider = -1
+	set_process(false)
+	mood = "lies"
+	collision_layer = Arena.DEAD
+	collision_mask = Arena.SOLID
+	freeze = false
+	physics_interpolation_mode = Arena.GLIDES
+	global_position = at
+	reset_physics_interpolation()
+	shove(speed)
+
+# On a friend's machine the warhead is under the rider's body, however late the messages come, and with every frame, like the body: in steps the warhead was up to
+# 2.5 metres away from the rider.
+func _process(delta: float) -> void:
+	if mood != "ridden" or not arena.coop or rider == arena.coop.net.me:
+		return
+	var m: Node3D = arena.coop.mates.get(rider)
+	if not m:
+		over_the_edge()
+		return
+	shine(beacon, float(fposmod(t, 0.36) < 0.16))
+	global_position = m.global_position
+	if goes: # which way the nose points
+		global_basis = Basis(global_basis.get_rotation_quaternion().slerp(goes.at.basis.get_rotation_quaternion(), 1 - exp(-delta * 17)))
 
 # --- For friends ---
 

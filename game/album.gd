@@ -195,9 +195,18 @@ func take(m: Dictionary) -> void:
 	latest = m
 	look(m.picture)
 
+# A picture that something else has taken (rodeo.gd), in place of the least of the others.
+func adds(what: String, worth: float, line: String, picture: Texture2D) -> void:
+	for p: Dictionary in photos.filter(func(p: Dictionary) -> bool: return p.what == what):
+		forget(p)
+	if photos.size() == MOST:
+		forget(photos.reduce(func(a: Dictionary, b: Dictionary) -> Dictionary: return a if a.worth <= b.worth else b))
+	photos.append({what = what, worth = worth, line = line, when = clock, floor = arena.wave, picture = picture, kept = "", warm = 0.0})
+
 func forget(p: Dictionary) -> void:
 	photos.erase(p)
-	blanks.append(p.picture)
+	if p.picture is DrawableTexture2D:
+		blanks.append(p.picture)
 
 # The next frame goes on that print.
 func look(print_: DrawableTexture2D) -> void:

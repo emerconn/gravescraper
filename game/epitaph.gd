@@ -3,13 +3,14 @@ extends RefCounted
 # player climbs, kept in the settings file, and sent to friends as three numbers, so no friend's computer can put words on a headstone.
 
 const DEATHS := ["", "EATEN BY THE SLOWEST ONE", "NOT FAST ENOUGH", "SWALLOWED ACID", "HUGGED A HOST", "FOLLOWED A PRIEST", "MET THE FLOCK OF FOUR", "ARGUED WITH A BRUTE", "KISSED A PARASITE", "HIT BY A STATUE",
-	"WENT TO A FUNERAL", "THE TOWER FELL ON TOP", "NOBODY WAS NEAR", "STOOD UNDER A BALLOON", "KILLED BY A BIRD", "FORGOT THE EDGE", "STOOD UNDER THE NEXT FLOOR", "FED THE WORM"] # the further down, the more stupid: of several falls in one climb the most stupid counts
+	"WENT TO A FUNERAL", "THE TOWER FELL ON TOP", "NOBODY WAS NEAR", "STOOD UNDER A BALLOON", "KILLED BY A BIRD", "FORGOT THE EDGE", "STOOD UNDER THE NEXT FLOOR", "FED THE WORM", "RODE THE BOMB HOME"] # the further down, the more stupid: of several falls in one climb the most stupid counts
 const BY := {walker = 1, runner = 2, spitter = 3, host = 4, summoner = 5, necromancer = 5, wheel = 6, brute = 7, leech = 8, gargoyle = 9, boss = 10, hurler = 10, climber = 10, heap = 10, floater = 13, crow = 14}
 const BURIED := 11
 const ALONE := 12
 const EDGE := 15
 const CRUSHED := 16
 const EATEN := 17
+const RODE := 18
 const NEAR := 3.2 # metres from where a blow came to the enemy who struck the blow
 const MOST := {floor = 9999, far = 5000} # nobody climbs higher, and no shot goes further (in tenths of a metre)
 
@@ -42,7 +43,7 @@ static func hurts(arena: Node3D, from: Vector3) -> void:
 # The player is down, or dead.
 static func falls(arena: Node3D) -> void:
 	var p = arena.player
-	var how := BURIED if arena.collapse and arena.collapse.how == "buried" else EDGE if p.edge.how == "falls" or p.last.how == "falls" or p.suit and p.suit.over.falls() else hit_by
+	var how := RODE if p.holds.has("rodeo") else BURIED if arena.collapse and arena.collapse.how == "buried" else EDGE if p.edge.how == "falls" or p.last.how == "falls" or p.suit and p.suit.over.falls() else hit_by
 	death = maxi(death, how if not arena.collapse or arena.collapse.how != "out" else 0)
 
 static func ends(arena: Node3D) -> void:

@@ -8,7 +8,7 @@ const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
 const Fire := preload("res://game/fire.gd")
-const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower", "staff", "doll", "doll face", "thing"] # what hands can be doing off a gun, and hold: what crawls out of the mystery box (reach.gd) and clings is in the list, too, and the axe, the brute's arm and the staff. After the last of the list come the cans, and guns out of the box
+const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower", "staff", "doll", "doll face", "thing", "hat"] # what hands can be doing off a gun, and hold: what crawls out of the mystery box (reach.gd) and clings is in the list, too, and the axe, the brute's arm and the staff. After the last of the list come the cans, and guns out of the box
 const Limbs := preload("res://game/limbs.gd")
 const Shade := preload("res://game/shade.gd")
 const Kit := preload("res://game/kit.gd")
@@ -20,6 +20,7 @@ const Club := preload("res://game/club.gd")
 const Lying := preload("res://game/loose.gd")
 const Staff := preload("res://game/staff.gd")
 const Doll := preload("res://game/doll.gd")
+const Rodeo := preload("res://game/rodeo.gd")
 const Reach := preload("res://game/reach.gd")
 const Axe := preload("res://game/axe.gd")
 const Graft := preload("res://game/graft.gd")
@@ -145,8 +146,8 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 	out[3] = int(p.gun.visible and p.stowed < 0.5) | int(p.limbs.arms[0][0].visible) << 1 | int(p.limbs.arms[1][0].visible) << 2 | int(p.down) << 3 | int(is_away) << 4 | int(is_up) << 5 | int(p.suit != null and not p.limbs.hips.visible) << 6 | int(p.reach.in_there()) << 7
 	out[4] = floor_now & 255
 	out[12] = parts_as(g.id, g.get("extras", {}))
-	out[5] = int(p.edge.how in ["over", "hangs", "up"]) | (1 if p.flight.how == "lifted" else 2 if p.flight.how or p.edge.how == "falls" or p.arena.freefall.how == "falls" or p.last.sinks_at > 0 else 0) << 1 | int(p.last.lead() != null) << 3
-	var feet: Vector3 = p.global_position
+	out[5] = int(p.edge.how in ["over", "hangs", "up"]) | (1 if p.flight.how == "lifted" else 2 if p.flight.how or p.edge.how == "falls" or p.arena.freefall.how == "falls" or p.last.sinks_at > 0 or p.holds.has("rodeo") else 0) << 1 | int(p.last.lead() != null) << 3
+	var feet := stands_at(p)
 	put_place(out, 6, feet - Vector3.UP * Arena.floor_y(floor_now))
 	var i := START
 	for n: Node3D in nodes_of(p.limbs) + [p.hands[0], p.hands[-1]]:
@@ -155,6 +156,10 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 		put_turn(out, i + 6, t.basis.get_rotation_quaternion())
 		i += 12
 	return out
+
+# Where the player's body is: the feet, or the warhead under the player (rodeo.gd).
+static func stands_at(p: CharacterBody3D) -> Vector3:
+	return p.holds.on.rodeo.base() if p.holds.has("rodeo") else p.global_position
 
 # How every part of the player's gun is that isn't as usual: a slide, a magazine on the way out, a string, a drum, the hands on the gun. So a
 # reload shows, and whatever attachments move, and the code needn't know what moves. Then the player's hands when the hands aren't on the gun, and what
@@ -209,6 +214,8 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 	for small: String in ["staff", "doll"]:
 		for held_prop: Array in p.holds.on[small].seen() if p.holds.has(small) else []:
 			all.append([LOOSE.find(held_prop[0]), held_prop[1], held_prop[2]])
+	if p.holds.has("rodeo") and p.holds.on.rodeo.hat.visible:
+		all.append([LOOSE.find("hat"), 0, p.holds.on.rodeo.hat])
 	if is_instance_valid(p.reach.prop) and p.reach.prop.visible:
 		all.append([out_of_the_box(p.reach.got), 0, p.reach.prop])
 	out.append(all.size())
@@ -217,7 +224,7 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 		out.resize(at + 14)
 		out[at] = maxi(held_prop[0], 0)
 		out[at + 1] = held_prop[1]
-		put_small(out, at + 2, held_prop[2].global_position - p.global_position)
+		put_small(out, at + 2, held_prop[2].global_position - stands_at(p))
 		put_turn(out, at + 8, held_prop[2].global_basis.orthonormalized().get_rotation_quaternion())
 	return out
 
@@ -557,6 +564,8 @@ static func loose_one(which: int, by: Node3D) -> Node3D:
 		root.free()
 		root = Axe.model()
 		root.add_child(Trail.of_blade(root, Axe.EDGE, by))
+	elif LOOSE[which] == "hat" if which < LOOSE.size() else false:
+		root.add_child(Rodeo.headgear())
 	elif LOOSE[which] == "staff" if which < LOOSE.size() else false:
 		root.free()
 		root = Staff.Look.new(0)
@@ -792,7 +801,15 @@ func hold(what: String) -> void:
 # --- What the friend's body is made of ---
 
 # from, to: only the rows of blocks from there to there, counted from the bottom, because a cap can fly off (sitter.gd).
+static var sewn := {} # what `painted` has painted already, by the name, the look and which rows
+
 func painted(name: String, from := 0, to := 99) -> ArrayMesh:
+	var key := [name, who, look().color, from, to]
+	if key not in sewn:
+		sewn[key] = paint(name, from, to)
+	return sewn[key]
+
+func paint(name: String, from: int, to: int) -> ArrayMesh:
 	var d: Vector3i = BLOCKS[name]
 	var piece := {size = Limbs.SHADE[name], dims = d, solid = PackedByteArray(), paint = PackedColorArray(), root = Vector3.ZERO}
 	var rng := Arena.seeded(hash([name, who]))

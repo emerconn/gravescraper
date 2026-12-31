@@ -15,6 +15,7 @@ const Belts := preload("res://game/belts.gd")
 const Axe := preload("res://game/axe.gd")
 const Prize := preload("res://game/prize.gd")
 const Gear := preload("res://game/gear.gd")
+const Rodeo := preload("res://game/rodeo.gd")
 const ALL := Gear.ALL
 const WHO := Gear.WHO
 const CRACK := {reach = 5.8, hurts = 72, least = 10, enemies = 260}
@@ -167,6 +168,7 @@ func lays(what: String, at: Transform3D, speed: Vector3, much := 0, id := 0, tol
 	at = Transform3D(at.basis.orthonormalized(), at.origin)
 	match what:
 		"bomb":
+			Rodeo.Adrift.prepare() # who falls beside a rider
 			loot = Warhead.new()
 			loot.transform = at
 			loot.linear_velocity = speed
@@ -558,6 +560,20 @@ func hear(from: int, v: Array) -> void:
 					warhead.over_the_edge()
 				elif (rest[2] * Vector3(1, 0, 1)).length() > 0.5:
 					warhead.goes_up((rest[2] * Vector3(1, 0, 1)).normalized())
+		"ridden": # a friend sits on the warhead, or got off again (rodeo.gd)
+			var warhead: Variant = loose.get(rest[0]) if rest.size() == 3 and rest[0] is int and rest[1] is int and is_place(rest[2]) else null
+			if is_instance_valid(warhead) and warhead is Warhead:
+				if rest[1] == from:
+					warhead.ridden_by(from)
+				elif warhead.mood == "ridden":
+					warhead.lies_again(rest[2].origin, Vector3.ZERO)
+		"rode": # and has met the street
+			if rest.size() == 3 and rest[0] is int and fits.call(rest.slice(1), [TYPE_VECTOR3, TYPE_VECTOR3]) and (rest[2] * Vector3(1, 0, 1)).length() > 0.5:
+				for w: Warhead in get_tree().get_nodes_in_group("warheads"):
+					if w.id == rest[0]:
+						gone(w)
+						w.queue_free()
+				Rodeo.lands(arena, rest[1], (rest[2] * Vector3(1, 0, 1)).normalized())
 		"cooks":
 			if fits.call(rest, [TYPE_INT, TYPE_VECTOR3]):
 				var e: Node3D = arena.coop.anyone(rest[0])
@@ -676,7 +692,7 @@ func wade(speed: Vector3) -> void:
 
 # One of each, to be drawn once while the game loads.
 static func samples() -> Array[Node3D]:
-	var all: Array[Node3D] = [Warhead.model(), Axe.model(), Axe.model(3)]
+	var all: Array[Node3D] = [Warhead.model(), Axe.model(), Axe.model(3), Rodeo.headgear()]
 	for made: Dictionary in [Belts.harness(), Belts.crate()]:
 		var m := Arena.shown(made.mesh, Arena.coat)
 		all.append(m)

@@ -28,6 +28,7 @@ const HURT := 64 # and others can still hurt you
 # away: the player's gun is put away for the hold.
 const ALL := {
 	suit = {rank = 9, needs = ALL_OF_YOU, leaves = LOOK, away = true}, # the iron coffin (mech.gd)
+	rodeo = {rank = 8.7, needs = ALL_OF_YOU, leaves = LOOK, away = true}, # the player rides the warhead down to the street (rodeo.gd)
 	gullet = {rank = 8.5, needs = ALL_OF_YOU, leaves = LOOK | SHOOT}, # in a tunnel of the worm, or in the throat of the worm (gullet.gd)
 	floored = {rank = 8, needs = ALL_OF_YOU, leaves = LOOK}, # on your back, after a KABOOM or with no health left (fall.gd). You can shoot once you've found your gun
 	staggered = {rank = 8, needs = ALL_OF_YOU, leaves = LOOK}, # brought to your knees by one
@@ -152,6 +153,10 @@ func end(what: String) -> void:
 	on.erase(what)
 	if not pulled():
 		me.dragged = Vector3.ZERO
+
+# What carries the player instead of the player's own legs, or null.
+func mount() -> Object:
+	return on.ride if has("ride") else on.rodeo if has("rodeo") else null
 
 # Whether anything has your legs and may drag you.
 func pulled() -> bool:

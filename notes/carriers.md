@@ -51,7 +51,7 @@ To try: `carry bomb`, `carry ammo` or `carry axe` in the console.
 - **Kill the convict without hitting the warhead** and the warhead is the player's: the warhead rolls, V kicks the warhead, F rolls the warhead, the gravity gun throws the warhead.
 - **What sets the warhead off** (`TOUGH`, `HARD`): a shot, a rocket or a hard throw, but not an exploding bullet. `busy` keeps two warheads from going off at once.
 - **A blade sets the warhead off like a shot does** (the user; `cuts_bomb` and `cuts_load` in `blows.gd`): the scythe, in the player's hands or on the chain, and the axe. On the convict's back only when the blade gets to the warhead before the blade gets to the convict: from behind, or when the player looks right at the warhead. Cut the convict down from the front and the warhead is the player's.
-- **Over the edge** the warhead goes off in the street. Left behind on a cleared floor the warhead goes off under the player, which only shakes the player (`below` in `carrier.gd`).
+- **Over the edge** the warhead goes off in the street, with a player on top if the player wants ([rodeo](rodeo.md)). Left behind on a cleared floor the warhead goes off under the player, which only shakes the player (`below` in `carrier.gd`).
 
 ## The belts (`belts.gd`)
 

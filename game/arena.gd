@@ -1095,7 +1095,7 @@ func floor_cleared() -> void:
 # After a KABOOM the next floor waits until the player is standing again and some seconds more, so the player can feel all of the KABOOM (the user). Also while
 # a warhead is still on the way.
 func is_awed() -> bool:
-	return awe > 0 or carriers.busy() or freefall.how != ""
+	return awe > 0 or carriers.busy() or freefall.how != "" or player.holds.has("rodeo")
 
 # How many are still to come, or to get up.
 func still_to_come() -> int:
