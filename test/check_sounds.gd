@@ -51,7 +51,7 @@ func _initialize() -> void:
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
 			a.tower_seed = 11
-		if scenes[i] in ["ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] in ["blocks", "burrow", "breach"]:
 			for tower_seed in range(1, 200): # same long way round as the holes suite
@@ -2503,6 +2503,40 @@ func encounter(a, which: String) -> bool:
 			p.shots.shoot(p.weapon())
 			await frames(135)
 			assert("gas_skin" in a.heard and "heel_wave" in a.heard)
+		"spoken":
+			stand_at(a, p, Vector3(18, 0, 20))
+			p.rotation.y = 0
+			var v = TestTalk.new(a)
+			v.signs.free()
+			var friend = v.Speaker.new(v, 1)
+			a.game.add_child(friend)
+			var e = dummy(a, p.position + Vector3(0, 0, -8))
+			e.sees = false
+			e.storms = false
+			e.strike = 10
+			a.noise.heeds(e, p.position)
+			assert("heard_words" in a.heard)
+			var piece := PackedVector2Array()
+			piece.resize(v.EARLY + v.PIECE)
+			for i in 164:
+				if i in [31, 44, 55]:
+					p.shots.shoot(p.weapon())
+				if i == 73:
+					assert(friend.wall == 0 and friend.volume_db > 4.9)
+					v.departed = true
+				for j in piece.size():
+					var t: float = (i * v.PIECE + j - v.EARLY) / float(v.RATE)
+					var x := sin(754 * t) + 0.68 * sin(2262 * t) + 0.51 * sin(6786 * t)
+					piece[j] = Vector2.ONE * 0.135 * x * (0.66 - 0.34 * cos(t * 26))
+				friend.hears(PackedByteArray([i & 127, v.USUAL]) + v.squeeze(piece))
+				friend.step(0.04)
+				if i == 90:
+					assert(not friend.playing and friend.cut > 0 and "last_word" in a.heard)
+				await frames(3 if i % 5 in [1, 3] else 2)
+			assert(friend.playing and friend.ghost)
+			friend.free()
+			v.free()
+			await frames(86)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9
@@ -5116,3 +5150,13 @@ func energy(wave: AudioStreamWAV) -> float:
 		total += pow(data.decode_s16(i), 2)
 	assert(total > 0)
 	return total / data.size()
+
+# Feed the real speaker a synthetic friend, without a device or a network.
+class TestTalk extends "res://game/voices.gd":
+	var departed := false
+
+	func is_dead(_id: int) -> bool:
+		return departed
+
+	func place_of(_id: int) -> Variant:
+		return arena.player.position + Vector3(4, 1.6, -8)

@@ -118,7 +118,7 @@ class Mouth extends AudioStreamPlayer3D:
 		if is_instance_valid(listener):
 			emission_angle_enabled = listener.global_basis.z.dot(global_position - listener.global_position) <= 0
 
-const VOICES := ["groan", "snarl", "scream", "roar", "rasp", "lunge", "defiance", "friend_voice", "convict_roar",
+const VOICES := ["heard_words", "groan", "snarl", "scream", "roar", "rasp", "lunge", "defiance", "friend_voice", "convict_roar",
 	"last_cry", "crowd_gasp", "wall_cry", "kill"]
 const CLEAR_CALLS := ["lunge", "rasp", "bellow", "defiance", "heavy_swing", "convict_roar", "last_cry"]
 

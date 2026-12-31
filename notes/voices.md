@@ -62,3 +62,5 @@ Issue 88. The voice comes from the friend's head: near or far, left or right, du
 - **Page SOUND:** VOICES, MICROPHONE, HEAR YOURSELF (12 seconds), ENEMIES HEAR YOUR VOICE, and at the player's feet for each friend how loud, and HEARD or MUTED, and the key to talk. Page FRIENDS: VOICES once more.
 - **The key to talk** is `talk` in `START` of `keys.gd`, not in `WHAT`, because the page CONTROLS is full.
 - **The microphone stays open in the menu**, because friends go on talking there (`PROCESS_MODE_ALWAYS`).
+
+A living voice gets 5 dB of help up to 10 m, fading out by 19 m. Only a talking friend leaves a short breath at the cut. `--fight=spoken` sends a generated voice through the real codec and speaker, never a microphone. Listen for the enemy turning and the silence before the ghost.

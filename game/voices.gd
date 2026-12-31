@@ -380,7 +380,7 @@ class Speaker extends AudioStreamPlayer3D:
 		stream = sound
 		unit_size = 9.0 # friends understand each other across a floor
 		bus = voices.bus_of(id)
-		max_db = 6.0
+		max_db = 11.1 # leave room for the full 200 percent at close range
 		attenuation_filter_cutoff_hz = 20500 # a wall makes a voice dull, not the way
 
 	func talks() -> bool:
@@ -428,6 +428,8 @@ class Speaker extends AudioStreamPlayer3D:
 		var was := ghost
 		ghost = voices.is_dead(who)
 		if ghost and not was: # in the middle of a word
+			if who >= 0 and playing and talks() and not voices.muted.get(who, false):
+				voices.arena.play("last_word", global_position, 1.0, volume_db)
 			cut = CUT
 			quiet = 9.0
 			stop()
@@ -461,6 +463,8 @@ class Speaker extends AudioStreamPlayer3D:
 		bend = lerpf(bend, Sounds.Flyby.shift(closes) if absf(closes) < 80 else 1.0, 1 - exp(-delta * 8))
 		pitch_scale = bend
 		volume_db = linear_to_db(maxf(voices.loudness.get(who, 1.0), 0.001)) - 5 * wall - 5 * float(ghost)
+		if who >= 0 and not ghost and now >= 0:
+			volume_db += 5 * (1 - smoothstep(10.0, 19.0, now))
 		if who >= 0:
 			sounds_like(AudioServer.get_bus_index(bus))
 

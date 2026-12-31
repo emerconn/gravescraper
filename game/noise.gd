@@ -61,6 +61,7 @@ func heeds(e: Node3D, at: Vector3) -> void:
 	if not e.sees and e.position.distance_to(at) > BESIDE and clock > listened.get(e.tag, -1.0):
 		listened[e.tag] = clock + AGAIN
 		e.hark(LISTENS * randf_range(0.75, 1.25))
+		arena.play_for_all("heard_words", e.mouth(), e.throat)
 		e.hears = at
 	else:
 		e.pacing = 1.45
