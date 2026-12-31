@@ -2569,6 +2569,21 @@ func encounter(a, which: String) -> bool:
 				await frames(68)
 				assert(a.sounds.rides.is_empty())
 			assert("sled_shins" in a.heard and "sled_wall" in a.heard)
+		"teacher":
+			a.hud.console.run("school")
+			await frames(120)
+			var d = a.digger
+			p.position = d.global_position + Vector3.BACK * 2.4 + Vector3.UP * 0.05
+			await frames(158)
+			assert("teacher_nod" in a.heard and "lamp_match" in a.heard)
+			p.position = d.target - Vector3.UP
+			a.hud.did("sprint")
+			await frames(110)
+			a.play("paper_done")
+			await frames(42)
+			d.ends(true)
+			await frames(162)
+			assert("buried_laugh" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

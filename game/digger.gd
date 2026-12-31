@@ -64,6 +64,7 @@ func _ready() -> void:
 	god = me.god
 	me.god = true
 	build()
+	arena.play("spade_earth", global_position)
 	next()
 
 # --- What the gravedigger is made of ---
@@ -157,7 +158,7 @@ func _physics_process(delta: float) -> void:
 			next()
 	elif is_done():
 		since = 0.0
-		says("waker_bark", 0.72)
+		says("teacher_nod", 1.05)
 	elif t > 1.0 and STEPS[step][0] in ["shoot", "hit", "dodge", "throat", "shove"] and not lives():
 		calls()
 
@@ -172,7 +173,7 @@ func next() -> void:
 		ends(true)
 		return
 	begins(STEPS[step][0])
-	says("waker_growl", 0.85)
+	says("teacher_word", 1.0)
 
 # Whether the player has done that since the step began.
 func did(what: String) -> bool:
@@ -188,7 +189,7 @@ func begins(what: String) -> void:
 			target = far_cell()
 			lamp.global_position = target
 			lamp.show()
-			arena.play("lamp_return", target)
+			arena.play("lamp_match", target)
 			target += Vector3.UP * 1.1
 		"over":
 			var crates: Array = arena.hud.console.places("crate")
@@ -277,7 +278,7 @@ func _process(_delta: float) -> void:
 		foe.set_physics_process(true)
 
 func says(voice: String, pitch: float) -> void:
-	arena.play(voice, global_position + Vector3.UP * 1.3, pitch * randf_range(0.94, 1.06), 8)
+	arena.play(voice, global_position + Vector3.UP * 1.3, pitch)
 
 # For signs.gd.
 func tag() -> Array:
@@ -331,7 +332,8 @@ func ends(whole: bool) -> void:
 		arena.hud.learn.call("schooled")
 		arena.hud.announce("SCHOOL IS OUT\nF takes, V hits. The rest you learn while dying")
 		arena.hud.announce("THE HEART IS YOU\nblack means nearly dead. One medkit lies on every floor")
-		says("waker_howl", 0.7)
+		says("buried_laugh", 1.0)
+		arena.play("spade_earth", global_position, 0.93)
 
 # A shot has met the gravedigger (`trace` in shots.gd): school is over, and in the gravedigger's place a zombie dies who can come apart.
 func struck(at: Vector3, way: Vector3) -> void:
@@ -367,6 +369,7 @@ func flies(delta: float) -> void:
 	hat.position += falls * delta
 	hat.rotation += Vector3(2.6, 1.7, 0.9) * delta
 	if hat.position.y < 0.02 and falls.y < 0:
+		arena.play("teacher_hat", hat.global_position)
 		falls = Vector3.ZERO
 		hat.position.y = -0.13
 		hat.rotation = Vector3(0.04, hat.rotation.y, 0.05)

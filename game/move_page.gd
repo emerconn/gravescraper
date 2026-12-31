@@ -19,7 +19,7 @@ func _process(delta: float) -> void:
 		ready_at = Time.get_ticks_msec()
 	elif Lessons.done(arena.hud, ready_at):
 		learnt_at = 0.0
-		arena.play("blessing")
+		arena.play("paper_done")
 
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo or arena.hud.console.visible or event.is_command_or_control_pressed():

@@ -34,3 +34,5 @@ The user (issue 83): the tutorial has "everything the game has to offer so playe
 - **A shot at the gravedigger ends school.** What the player sees is a puppet, which can't come apart. So `struck` puts a real zombie in the same place, and that zombie dies.
 - **A step** is a line in `STEPS`, a branch in `begins` and a branch in `is_done`. In one of six towers floor 1 has no coffin to jump over, and that step is left out.
 - **The enemy at the edge** stands still with the back to the player until the player is near, or the shove would never be over the edge.
+
+The gravedigger murmurs before each task. Two spade knocks mean success. The hat sounds only on contact with the floor. HOW TO PLAY stamps paper. `--fight=teacher` checks the lantern and the last laugh.

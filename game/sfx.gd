@@ -20,6 +20,8 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	teacher_word = 14.0, teacher_nod = 14.0, buried_laugh = 15.0, spade_earth = 10.0, lamp_match = 21.0,
+	teacher_hat = 10.0,
 	sled_ribs = 8.0, sled_cloth = 8.0, sled_spray = 8.0, sled_shins = 9.0, sled_wall = 10.0,
 	last_word = 10.0, heard_words = 10.0,
 	heel_wave = 11.0, boot_ball = 9.0, gas_swells = 11.0, gas_skin = 10.0,
@@ -260,6 +262,8 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	teacher_word = 3.0, teacher_nod = 3.0, buried_laugh = 4.0, spade_earth = 0.0, lamp_match = 4.0,
+	teacher_hat = 0.0, paper_done = 3.0,
 	sled_ribs = 4.0, sled_cloth = 0.0, sled_spray = 0.0, sled_shins = 3.0, sled_wall = 5.0,
 	sled_leap = 1.0, sled_brake = 2.0,
 	last_word = -3.0, heard_words = 2.0,
@@ -629,6 +633,8 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	teacher_word = 2, teacher_nod = 2, buried_laugh = 1, spade_earth = 1, lamp_match = 2,
+	teacher_hat = 2, paper_done = 1,
 	sled_ribs = 2, sled_cloth = 4, sled_spray = 4, sled_shins = 4, sled_wall = 2,
 	sled_leap = 1, sled_brake = 1,
 	last_word = 3, heard_words = 2,
@@ -1346,6 +1352,7 @@ static func recipes() -> Dictionary:
 	Foley.yew_tree(r)
 	Foley.speech_cues(r)
 	Foley.downhill_sled(r)
+	Foley.spade_lesson(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)
