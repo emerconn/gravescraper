@@ -322,7 +322,7 @@ class Site extends Node:
 		# Leave a hole for the stairs coming up.
 		for r: Rect2i in Arena.pieces(torn, ".#cPSHD/T", 8, Arena.stairs_of(number - 1).cells if number > 1 else Rect2i()):
 			arena.builder.slab(root, Rect2(r.position * Arena.CELL, r.size * Arena.CELL), ground)
-		if number > 1 and note and not how.has("open"): # the stairs you came up by are the floor by now
+		if number > 1 and (note or how.has("gates")) and not how.has("open"): # the stairs you came up by are the floor by now, and the lift needs no hole
 			arena.builder.slab(root, Arena.stairwell(number - 1), ground)
 		if tired(): await go
 		var inside: Shell = null
@@ -342,6 +342,8 @@ class Site extends Node:
 		var posts: Array[Vector3] = []
 		if not hoisted and not lifts:
 			posts = await arena.builder.add_edges(root, plan, look, inside, frame, self)
+		if Floors.plan_of(tower, number) == "shaft":
+			Arena.Lift.wrecks(root, arena)
 		if Floors.plan_of(tower, number) == "railway" and not how.has("holes"):
 			var line := Arena.Train.new()
 			root.add_child(line)

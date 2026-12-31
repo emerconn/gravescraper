@@ -51,7 +51,7 @@ throw               hangs you on a friend's gravity gun, though nobody's there. 
 ring [number]       the way down, from that floor. 5 if you don't say
 bolt [near|sky|glow] lightning: into a tower, down on your own roof, across the sky, or only behind the clouds
 bolt climber        the Climber, down to half of the health, and drawing lightning. Again: the next lightning at once
-lift                a dead boss's floor with the lift, right before the plate. Again: up
+lift                the floor with the broken stairs, cleared, right before the lift. Again: up
 train               the floor of this tower with the night train, and the train is on the way. Again: the next train at once
 slab [1 to 3]       the next floor hangs on chains over this floor, or over a floor further up. With a number: that many locks break, and the third drops the floor
 collector           the Collector comes now, as when you stay too long on a floor
@@ -342,23 +342,19 @@ func do_freefall() -> String:
 		do_floor(arena.freefall.due())
 	return "The floor breaks in some five seconds" if arena.freefall.goes() else "Not now. The player has to stand on the floor."
 
-# The next boss is dead already, and the lift comes down. With the lift there: everybody up.
+# The floor with the lift is cleared already, and the lift comes down. With the lift there: everybody up.
 func do_lift() -> String:
 	if arena.lift and arena.lift.mood == "waits":
 		arena.player.position = arena.lift.at(arena.lift.middle) + Vector3.UP * 0.05
 		arena.lift.pulls()
 		return "Up"
-	if arena.lift:
+	if arena.lift and arena.lift.rides():
 		return "The lift is on the way"
-	var n: int = ceili(maxi(arena.wave, 1) / float(arena.BOSS_EVERY)) * arena.BOSS_EVERY
-	while not arena.Lift.place(arena.tower_seed, n) and n < 95: # a floor without a straight side
-		n += arena.BOSS_EVERY
-	do_floor(n)
-	arena.boss_due = false
+	do_floor(arena.Floors.LIFT)
 	arena.to_spawn = 0
 	arena.timer = 0.0
-	arena.yard.wants_lift = true
-	return "The lift comes down beside the floor. Walk onto the deck and pull the lever"
+	arena.lift.asked = true
+	return "The lift comes down beside the broken stairs. Walk onto the deck and pull the lever"
 
 # The floor with the tracks is one of the two ways up, so the player goes there as if the player had chosen that way.
 func do_train() -> String:

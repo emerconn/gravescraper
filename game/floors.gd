@@ -29,6 +29,7 @@ const SEATS := 5.1 # how far from the middle of the stage the rope before the de
 const ARC := 1.05 # and how far the seats go round the stage to each side
 const ALIVE := 6 # from this floor on: the first floor under a roof is made of flesh, once in a run (bowels.gd)
 const SPLIT := 8 # from this floor on: the first floor without another big moment breaks in two, once in a run (rift.gd)
+const LIFT := 14 # the floor with the broken stairs and the lift (lift.gd), in every run: the last floor before a boss, where nothing falls and nothing hangs on chains
 const ROOMY := {inside = 1.55, rig = 1.6, crane = 0.95, railway = 1.5, rift = 1.2} # walls and shafts take up a lot of the room
 
 # How a theme looks is up to dressing.gd; "wall" and "crate" say which dressing.gd builders to use. Each theme has two separate colours, so the player knows
@@ -73,10 +74,11 @@ const PLANS := {
 	stacks = {wide = 1.2, shell = "rig"}, # platforms everywhere
 	arena = {wide = 1.1, shell = "open"}, # for bosses
 	crane = {wide = 1.1, shell = "open"}, # nothing but a deck that hangs from a crane, and leans
+	shaft = {wide = 1.1, shell = "open", once = true}, # the stairs are broken, and beside the stairs stands the lift
 	lift = {wide = 1.0, shell = "open", once = true}, # the deck of the lift on the outside of the tower (lift.gd). Never a floor that the player climbs to
 }
 # What each is called where you choose your next floor.
-const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", bowels = "THE BOWELS", rift = "OPEN GROUND", studio = "A SHOW", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS", crane = "FROM A CRANE", railway = "THE NIGHT TRAIN", lift = "THE LIFT"}
+const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", bowels = "THE BOWELS", rift = "OPEN GROUND", studio = "A SHOW", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS", crane = "FROM A CRANE", railway = "THE NIGHT TRAIN", shaft = "THE LIFT", lift = "THE LIFT"}
 # What can be different about the other floor the player could climb to: worse in one way, and worth the trouble in another. from: which floor.
 # arena.gd does all the twists: search for the name in quotes.
 const TWISTS := {
@@ -147,6 +149,11 @@ static func course(tower: int, block: int) -> Array:
 			if has_slab(tower): # that is the floor before the boss then, and the floor under the slab lies in the open as well
 				turns[(SLAB - 1) % Arena.BOSS_EVERY] = "open"
 				turns[SLAB % Arena.BOSS_EVERY] = "open"
+		if block == block_of(LIFT): # one floor under a roof less, so the block keeps the open floor that may break away
+			var turns: Array = courses[key]
+			if turns[-1] != "inside":
+				turns[turns.rfind("inside")] = turns[-1]
+			turns[-1] = "open"
 	return courses[key]
 
 # An item from the list, a different item each turn until all have been used, and never the same twice in a row.
@@ -186,7 +193,7 @@ static func stage_of(all: Rect2i) -> Array:
 static func usual_theme(tower: int, floor_number: int) -> Dictionary:
 	if floor_number <= 1: # always out of the graveyard
 		return THEMES[0]
-	if hoisted(tower, floor_number):
+	if hoisted(tower, floor_number) or floor_number == LIFT:
 		return themes_of("crane")[0]
 	if on_air(tower, floor_number):
 		return THEMES[THEMES.find_custom(func(t: Dictionary) -> bool: return t.wall == "flat")]
@@ -243,7 +250,7 @@ static func other_way(tower: int, floor_number: int) -> Dictionary:
 
 # Whether the floor hangs from a crane, if the player hasn't chosen another floor.
 static func hoisted(tower: int, floor_number: int) -> bool:
-	if floor_number <= HOIST + Arena.BOSS_EVERY or floor_number % Arena.BOSS_EVERY == 0:
+	if floor_number <= HOIST + Arena.BOSS_EVERY or floor_number % Arena.BOSS_EVERY == 0 or floor_number in [LIFT - 1, LIFT]: # the lift stands on a building site as well
 		return floor_number == HOIST
 	var rng := Arena.seeded(hash("%d/%d/hoist" % [tower, floor_number]))
 	return turn_of(tower, floor_number)[0] == "open" and rng.randf() < HOISTS
@@ -320,7 +327,7 @@ static func heart(tower: int, floor_number: int) -> Vector2i:
 
 # Some floors everybody has to meet, so there's only one way up to such a floor.
 static func one_way(floor_number: int, tower := 0) -> bool:
-	return floor_number % Arena.BOSS_EVERY == 0 or floor_number == HOIST or tower > 0 and (lives(tower, floor_number) or splits(tower, floor_number))
+	return floor_number % Arena.BOSS_EVERY == 0 or floor_number in [HOIST, LIFT] or tower > 0 and (lives(tower, floor_number) or splits(tower, floor_number))
 
 # Black Forge is out there while you fight: on the floor before the first boss, and after that boss on every floor (the user, 2026-12-30).
 const PRESSES := 6 # from this floor on
@@ -358,6 +365,8 @@ static func usual_plan(tower: int, floor_number: int) -> String:
 		return "yard"
 	if hoisted(tower, floor_number):
 		return "crane"
+	if floor_number == LIFT:
+		return "shaft"
 	if lives(tower, floor_number):
 		return "bowels"
 	if splits(tower, floor_number):
@@ -379,7 +388,7 @@ static func weather(tower: int, floor_number: int) -> String:
 # in another direction each time.
 static func area(tower: int, floor_number: int) -> Rect2i:
 	if plan_of(tower, floor_number) == "lift":
-		return Lift.place(tower, floor_number).deck.grow(1)
+		return Lift.DECK.grow(1)
 	var rng := Arena.seeded(hash("%d/%d/size" % [tower, floor_number]))
 	var plan := plan_of(tower, floor_number)
 	var cells := roundi(mini(START + (floor_number - 1) * GROW, MOST) * ROOMY.get(plan, ROOMY.get(PLANS[plan].shell, 1.0)))
@@ -407,6 +416,8 @@ static func area(tower: int, floor_number: int) -> Rect2i:
 			from[i] = ends[floor_number & 1]
 		elif plan == "crane": # the same on every side of the hook
 			from[i] = (least[i] - size[i]) / 2
+		elif i == 0 and floor_number in [LIFT, LIFT + 1]: # both floors end right beside the broken stairs, and there goes the lift
+			from[i] = least.x - size.x
 	return Rect2i(from, size)
 
 # A map is a dictionary from cell to character, so cells can be below zero.
@@ -477,7 +488,7 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 		map[inside.get_center()] = "S"
 		return [map, laid, {}, Vector2i.MAX]
 	match plan:
-		"yard": yard(rng, map, inside)
+		"yard", "shaft": yard(rng, map, inside)
 		"streets": streets(rng, map, inside)
 		"rooms": rooms(rng, map, inside)
 		"aisles": aisles(rng, map, inside)

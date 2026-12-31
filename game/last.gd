@@ -2278,7 +2278,7 @@ func opens_up() -> void:
 	arena.lower_next()
 	arena.builder.build_stairs()
 	arena.play("stairs_below")
-	arena.hud.announce("THE STAIRS\nGet back up to %d" % (arena.wave + 1))
+	arena.hud.announce("%s\nGet back up to %d" % ["THE STAIRS" if not arena.lift else "THE LIFT", arena.wave + 1])
 
 # Somewhere before your boots that a trapdoor fits, or INF.
 func hatch_near(spot: Vector3, into: Vector3) -> Vector3:

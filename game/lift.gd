@@ -1,13 +1,15 @@
 extends Node3D
-# The lift on the outside of the tower (issue 84, number 30): once a boss is dead a builders' hoist comes down beside the floor, and takes the player five floors up without a stop, straight to
-# the next boss. Enemies jump on from the windows and drop from above, and the more people stand on the deck, the slower the lift. arena.lift is the lift, or null.
-#   comes   the lift comes down out of the dark, like the next floor
-#   waits   the plate lies on the floor, and a player on the deck can pull the lever. The player may take the stairs instead
+# THE LIFT (issue 84, number 30), a separate floor in every run (`LIFT` in floors.gd, plan `shaft`): the stairs up are broken, and right beside the broken stairs, on the outside of the tower, hangs
+# a builders' hoist. Once the floor is cleared the lift comes down to the player, and the way to the next floor, a boss's, is the ride: enemies jump on from the windows and drop from above, and the
+# more people stand on the deck, the slower the lift. arena.lift is the lift, or null.
+#   hangs   the lift waits over the player's head until the floor is cleared
+#   comes   down to the player
+#   waits   the plate lies on the floor, and a player on the deck can pull the lever
 #   rides   up. `high` says how many metres
 #   top     the lift has reached the floor. Everybody gets off, and then the lift falls
 # The deck is a separate small floor (plan `lift` in floors.gd) with the same number as the floor that the player leaves, so everybody walks, fights and falls there as anywhere. Nobody moves
-# on the way up: the city, the old floor and the storeys of the tower (`wall`) sink past the deck. Only at the top everybody, the deck and the lift are put HIGH metres further up, in the
-# moment of the jolt, because the new floor belongs there.
+# on the way up: the city, the old floor and the dead storeys (`wall`) sink past the deck. Between the two floors lie storeys that are in no count, so the near things sink HIGH metres, and the city
+# only the one floor that the player really climbs. Only at the top everybody, the deck and the lift are put that floor higher, in the moment of the jolt, because the new floor belongs there.
 # The player who leads says who jumps on and when the lift is up. Every machine works out the speed from who stands there, and follows the leader's `high`.
 
 const Arena := preload("res://game/arena.gd")
@@ -15,14 +17,16 @@ const Floors := preload("res://game/floors.gd")
 const Mason := preload("res://game/mason.gd")
 const Look := preload("res://game/lift_look.gd")
 const Wreck := preload("res://game/wreck.gd")
-const UP := 5 # floors
-const HIGH := UP * Arena.FLOOR_H
+const STOREYS := 5 # that the lift passes, with the next floor
+const HIGH := STOREYS * Arena.FLOOR_H
 const WIDE := 5 # cells along the tower
 const DEEP := 4 # and away from the tower
 const PLATE := 3 # cells: how wide the way onto the deck is
-const REACHES := 5 # cells: at most so much further out than the floor stands the tower beside the deck
+const DECK := Rect2i(Arena.COLS, 4, DEEP, WIDE) # beside the stairs. This floor and the next floor both end there (`area` in floors.gd)
+const MOUTH := Vector3((Arena.COLS - 1) * Arena.CELL, 0, (4 + WIDE / 2.0) * Arena.CELL) # where the floor ends, before the middle of the deck
+const BROKEN := Rect2i(14, 5, 2, 6) # the cells of what is left of the stairs
+const HANGS := 9.0 # metres over the floor, out of everybody's reach
 const COMES := 1.7
-const FALLS_IN := 30.0 # metres
 const FASTEST := 1.7 # metres a second with one player and nobody else
 const SLOWS := 0.5 # how much each more slows the lift
 const SLOWEST := 0.2 # so the ride always ends
@@ -32,17 +36,13 @@ const LANDS := 1.1 # seconds that a storey falls
 const JUMPERS := [5, 7, 8, 10] # who jumps on from the windows of each storey, on floor 5. One more every five floors, and with each friend
 const DROPS := [3, 3, 4, 0] # and who drops from above
 const MOST := 14 # living enemies at once
-const COFFINS := 3 # more to take after the next boss, for the floors that the player has missed
 const FLAT := Vector3(1, 0, 1)
-
-static var places := {} # [tower, floor]: where the lift stands
 
 var arena: Node3D
 var number := 0
-var mood := "comes"
+var mood := "hangs"
 var t := 0.0
 var high := 0.0
-var spot := {}
 var out := Vector3.RIGHT # away from the tower
 var across := Vector3.BACK # along the wall
 var middle := Vector3.ZERO # of the deck, on the floor's own ground
@@ -68,74 +68,54 @@ var lever := 0.0
 var asked := false # by the console: the player is put before the plate
 var pulled := false # by a friend, whose lift was here a moment earlier
 
-# --- Where ---
+# --- What always stands on that floor ---
 
-# The lift stands beside a straight side that both floors have, clear of both floors and of the next floor, which hangs over the player. As near as possible, or the plate gets long.
-# {way: away from the tower, deck: the cells, here and there: how far out the floor below and the floor at the top reach, wall: how far out the tower does}, or nothing.
-static func place(tower: int, n: int) -> Dictionary:
-	var key := [tower, n]
-	if key in places:
-		return places[key]
-	var maps := [n, n + UP, n + 1].map(func(k: int) -> Dictionary: return Floors.as_if(k, {}, Floors.generate.bind(tower, k)))
-	var best := {}
-	var least := INF
-	for way: Vector2i in Floors.WAYS:
-		var along := Vector2i(absi(way.y), absi(way.x))
-		var rims := maps.map(func(map: Dictionary) -> Dictionary: return rim(map, way, along))
-		for from: int in range(-30, 40):
-			var rows := range(from, from + WIDE)
-			if not rows.all(func(k: int) -> bool: return rims[0].get(k, -99) == rims[0].get(from, 99) and rims[1].get(k, -99) == rims[1].get(from, 99)):
-				continue
-			var ends := [rims[0][from], rims[1][from]]
-			var far: int = range(from - 1, from + WIDE + 1).map(func(k: int) -> int: return rims.map(func(r: Dictionary) -> int: return r.get(k, -99)).max()).max()
-			if far - mini(ends[0], ends[1]) > REACHES:
-				continue
-			var free := true
-			for i in 2: # room before the plate, on both floors
-				for k in PLATE:
-					for deep in 2:
-						var c: Vector2i = along * (from + 1 + k) + way * (ends[i] - deep)
-						free = free and maps[i].get(c, " ") == "." and not Floors.kept_clear(c, [n, n + UP][i])
-			var cost: float = (far * 2 - ends[0] - ends[1]) * 4.0 + absf(from + WIDE / 2.0 - (Arena.COLS if along.x else Arena.ROWS) / 2.0)
-			if free and cost < least:
-				least = cost
-				var a: Vector2i = along * from + way * (far + 2)
-				var b: Vector2i = along * (from + WIDE - 1) + way * (far + 1 + DEEP)
-				best = {way = way, deck = Rect2i(a.min(b), (a - b).abs() + Vector2i.ONE), here = ends[0], there = ends[1], wall = far, from = from}
-	places[key] = best
-	return best
-
-# How far out that way each row of the floor reaches.
-static func rim(map: Dictionary, way: Vector2i, along: Vector2i) -> Dictionary:
+# The sides of cells where neither floor has a parapet: before the plate.
+static func gates() -> Dictionary:
 	var all := {}
-	for c: Vector2i in map:
-		if map[c] != " ":
-			var row := c.x * along.x + c.y * along.y
-			all[row] = maxi(all.get(row, -99), c.x * way.x + c.y * way.y)
+	for k in PLATE:
+		all[[Vector2i(Arena.COLS - 2, DECK.position.y + 1 + k), Vector2i.RIGHT]] = true
 	return all
 
-# Where the plate lies on a floor whose rows end there: [the place where the floor ends, before the middle of the deck].
-func mouth(ends: int) -> Vector3:
-	var row: float = (spot.from + WIDE / 2.0) * Arena.CELL
-	var deep: float = (ends + (1 if spot.way.x + spot.way.y > 0 else 0)) * Arena.CELL
-	return across * row + out * deep
+# The broken stairs, and the bars across the way to the lift (mason.gd).
+static func wrecks(root: Node3D, arena_: Node3D) -> void:
+	var stairs := Look.stairs(arena_)
+	stairs.name = "broken_stairs"
+	root.add_child(stairs)
+	var cells := Rect2(BROKEN.position * Arena.CELL, BROKEN.size * Arena.CELL)
+	var middle_ := Vector3(cells.get_center().x, 0, cells.get_center().y)
+	solid(stairs, middle_ + Vector3.UP * 3, Vector3(cells.size.x, 6, cells.size.y), Arena.FENCE)
+	for part: Array in Look.LUMPS:
+		solid(stairs, part[0], part[1], Arena.WORLD)
+	bars(root)
 
-# --- The lift comes, and waits ---
+# Across the way onto the plate, before the lift is there and after the lift has gone.
+static func bars(root: Node3D) -> void:
+	var fence := Look.barrier()
+	fence.name = "bars"
+	fence.transform = Transform3D(Basis(Vector3.FORWARD, Vector3.UP, Vector3.RIGHT), MOUTH + Vector3.RIGHT * Arena.PARAPET_W / 2)
+	root.add_child(fence)
+	solid(fence, Vector3(0, 3, 0), Vector3(PLATE * Arena.CELL, 6, 0.5), Arena.FENCE)
+	solid(fence, Vector3(0, 0.15, 0), Vector3(PLATE * Arena.CELL, 0.4, 0.5), Arena.WORLD)
 
-# After a boss (`open_market` in yard.gd).
-static func comes(to: Node3D) -> void:
-	if to.lift or to.wave < 1 or to.wave % Arena.BOSS_EVERY or to.collapse:
+# --- The lift hangs there, comes, and waits ---
+
+# The player is on another floor (`settle_in` in arena.gd).
+static func comes(to: Node3D, n: int) -> void:
+	if to.lift or to.collapse or Floors.plan_of(to.tower_seed, n) != "shaft":
 		return
+	for x in BROKEN.size.x:
+		for y in BROKEN.size.y:
+			to.in_the_way(to.cell_center(BROKEN.position.x + x, BROKEN.position.y + y))
 	var one := new()
 	one.arena = to
-	one.number = to.wave
+	one.number = n
 	to.lift = one
 	to.game.add_child(one)
 
 func _init() -> void:
 	name = "lift"
-	for n: Node3D in [wall]:
-		add_child(n)
+	add_child(wall)
 
 func leads() -> bool:
 	return not arena.coop or arena.coop.leads()
@@ -143,33 +123,33 @@ func leads() -> bool:
 func ground() -> float:
 	return Arena.floor_y(number)
 
+# Whether the lift is the way to the next floor, instead of stairs.
+func is_way() -> bool:
+	return mood in ["hangs", "comes", "waits"]
+
+# The floor is cleared.
+func wakes() -> void:
+	if mood == "hangs":
+		mood = "comes"
+		t = 0.0
+		arena.play("winch_horn", at(middle), 0.9, 2)
+
 # Whether everybody is on the way up. No enemy but the lift's own comes meanwhile, and no floor is cleared.
 func rides() -> bool:
 	return mood == "rides"
 
-# Everything of the lift that stands there from the start. false: the maps aren't drawn yet.
-func builds() -> bool:
-	for k: int in [number + UP, number + 1]:
-		if not Floors.as_if(k, {}, Floors.is_drawn.bind(arena.tower_seed, k)):
-			return false
-	spot = place(arena.tower_seed, number)
-	if not spot: # no side of this tower has room
-		ends()
-		return false
+# Everything of the lift.
+func builds() -> void:
 	faces()
-	site = arena.mason.ask(number, {way = {plan = "lift", twist = ""}, high = FALLS_IN})
+	site = arena.mason.ask(number, {way = {plan = "lift", twist = ""}, high = HANGS})
 	site.rests = false
 	site.when_solid(furnishes)
 	masts.position = at(middle)
-	return true
 
 # The numbers that follow from the place, and what slides past the deck.
 func faces() -> void:
-	out = Vector3(spot.way.x, 0, spot.way.y)
-	across = Vector3(absf(out.z), 0, absf(out.x))
 	turn = Basis(Vector3.UP.cross(out), Vector3.UP, out)
-	var cells: Rect2i = spot.deck
-	middle = Vector3(cells.get_center().x + 0.5 * (cells.size.x % 2), 0, cells.get_center().y + 0.5 * (cells.size.y % 2)) * Arena.CELL
+	middle = Vector3(DECK.position.x + DEEP / 2.0, 0, DECK.position.y + WIDE / 2.0) * Arena.CELL
 	masts = Look.masts(turn)
 	add_child(masts)
 
@@ -195,7 +175,6 @@ func furnishes() -> void:
 	for post: Vector3 in Look.POSTS:
 		solid(deck, post + Vector3.UP * 2.2, Vector3(0.24, 4.4, 0.24), Arena.WORLD)
 	door = solid(deck, Vector3(0, 3, -deep / 2 - 0.15), Vector3(PLATE * Arena.CELL, 6, 0.3), Arena.FENCE)
-	door.collision_layer = 0
 	gear = Look.motor()
 	deck.add_child(gear)
 	solid(deck, gear.position + Vector3.UP * 0.7, Vector3(1.5, 1.4, 1.0), Arena.WORLD)
@@ -203,31 +182,31 @@ func furnishes() -> void:
 	deck.add_child(plate)
 	plate.rotation.x = 1.5
 
-func solid(on: Node3D, where: Vector3, size: Vector3, layer: int) -> StaticBody3D:
+static func solid(on: Node3D, where: Vector3, size: Vector3, layer: int) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.collision_layer = layer
 	body.add_child(Arena.box_shape(size, where))
 	on.add_child(body)
 	return body
 
-# The way from the floor onto the deck. The parapet gives way, and the plate slams down on what is left.
-func opens(ends: int) -> void:
-	var from := mouth(ends)
-	Wreck.gap(arena, at(from) + out * 0.3, PLATE * Arena.CELL)
-	Wreck.opens_fence(arena, from + out * Arena.PARAPET_W / 2, across, PLATE * Arena.CELL)
-	for stand: Arena.Shop in arena.get_tree().get_nodes_in_group("shops"):
-		var off := stand.position - from
-		if stand.get_parent() == arena.level and absf(off.dot(across)) < PLATE * Arena.CELL / 2.0 + 0.8 and off.dot(out) > -4:
-			stand.sink()
-	lays(ends, site.root)
+# The way from the floor onto the deck: the bars burst, and the plate slams down.
+func opens() -> void:
+	door.collision_layer = 0
+	var shut: Node = arena.level.get_node_or_null("bars")
+	if shut:
+		shut.queue_free()
+		for k in 3:
+			var bits = arena.burst(at(MOUTH) + across * (k - 1) * 2 + Vector3.UP * 0.7, Color("a87c1e"), 14, 0.09)
+			bits.direction = -out
+			bits.spread = 60
+			bits.fastest = 7
+	lays(site.root)
 
-func lays(ends: int, on: Node3D) -> void:
-	var from := mouth(ends)
-	var inner := middle.dot(out) - DEEP * Arena.CELL / 2.0
-	var long := inner - from.dot(out)
+func lays(on: Node3D) -> void:
+	var long := middle.dot(out) - DEEP * Arena.CELL / 2.0 - MOUTH.dot(out)
 	var way := solid(on, Vector3.ZERO, Vector3(PLATE * Arena.CELL, 0.2, long + 0.1), Arena.WORLD)
 	way.name = "way"
-	way.transform = Transform3D(turn, from + out * long / 2 - Vector3.UP * 0.1)
+	way.transform = Transform3D(turn, MOUTH + out * long / 2 - Vector3.UP * 0.1)
 	for side: float in [-1, 1]: # nobody steps off beside the plate
 		var rail := Arena.box_shape(Vector3(0.2, 6, long + 0.1), Vector3(side * (PLATE * Arena.CELL / 2.0 + 0.1), 3, 0))
 		var fence := StaticBody3D.new()
@@ -236,9 +215,9 @@ func lays(ends: int, on: Node3D) -> void:
 		way.add_child(fence)
 	plate.scale.z = long / Look.PLATE
 	plate.rotation.x = 0
-	arena.play("slab_slam", at(from), 1.3)
+	arena.play("slab_slam", at(MOUTH), 1.3)
 	arena.player.rattle(0.9)
-	dust(at(from), 24, 3.0)
+	dust(at(MOUTH), 24, 3.0)
 
 func dust(where: Vector3, many: int, fast: float) -> void:
 	var b = arena.burst(where, Color("8a8274"), many, 0.09)
@@ -255,10 +234,10 @@ func prompt() -> String:
 	var to: Vector3 = gear.global_position - arena.player.global_position
 	if (to * FLAT).length() > 2.6 or (to * FLAT).normalized().dot(-arena.player.basis.z) < 0.5 or not on_deck(arena.player.position):
 		return ""
-	return "[F] Up, five floors, without a stop" if everybody() else "The lift waits for everybody"
+	return "[F] Up to floor %d" % (number + 1) if everybody() else "The lift waits for everybody"
 
 func more() -> Array[String]:
-	return ["straight to the next boss, and three more coffins after the boss", "the fewer stand here, the faster the lift"]
+	return ["enemies jump on from the windows", "the fewer stand here, the faster the lift"]
 
 func on_deck(p: Vector3) -> bool:
 	var off := turn.inverse() * (p - at(middle))
@@ -278,29 +257,26 @@ func pulls() -> void:
 func _physics_process(delta: float) -> void:
 	t += delta
 	match mood:
-		"comes":
+		"hangs", "comes":
 			if not site:
-				if not builds():
-					t = 0.0
+				builds()
 				return
 			if not site.solid or not door:
 				t = 0.0
 				return
-			var u := clampf(t / COMES, 0, 1)
-			site.root.position.y = ground() + FALLS_IN * pow(1 - u, 3)
-			masts.position = at(middle) + Vector3.UP * FALLS_IN * pow(1 - u, 3)
-			if u >= 1:
+			var up := HANGS * (1 - pow(clampf(t / COMES, 0, 1), 2)) if mood == "comes" else HANGS
+			site.root.position.y = ground() + up
+			if up <= 0:
 				site.rests = true
 				mood = "waits"
 				t = 0.0
-				opens(spot.here)
-				arena.hud.announce("THE LIFT\nfive floors up, straight to the next boss")
+				opens()
 		"waits":
 			if pulled:
 				goes()
-			elif asked and arena.next:
+			elif asked:
 				asked = false
-				arena.player.position = at(mouth(spot.here) - out * 1.5)
+				arena.player.position = at(MOUTH - out * 1.5) + Vector3.UP * 0.05
 				arena.player.rotation.y = atan2(-out.x, -out.z)
 		"rides": climbs(delta)
 		"top": leaves(delta)
@@ -317,12 +293,9 @@ func goes() -> void:
 	changes = true
 	was = arena.level
 	arena.memory.leave() # the old floor as the floor is, before the deck takes the number
-	var up: Node3D = arena.next
-	arena.rush.above.leave_with(up)
+	arena.next.queue_free()
 	arena.next = null
-	var flies := up.create_tween()
-	flies.tween_property(up, "position:y", up.position.y + 70, 1.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	flies.tween_callback(arena.mason.clear_away.bind(up))
+	var calm: bool = arena.is_dark() # the player has fallen back down, and only wants to go up again
 	var plan := Arena.ground_plan(arena.tower_seed, number)
 	var sky: String = arena.Floors.weather(arena.tower_seed, number)
 	Floors.picked[number] = {plan = "lift", twist = ""}
@@ -336,7 +309,7 @@ func goes() -> void:
 	var way: Node = site.root.get_node_or_null("way")
 	if way:
 		way.queue_free()
-	begins(plan)
+	begins(plan, calm)
 	arena.play("winch_horn", null, 0.8, 4)
 	arena.play("drum_slips", at(middle), 0.8, 5)
 	me.rattle(2.0)
@@ -344,8 +317,8 @@ func goes() -> void:
 	me.neck.speed += Vector3(1.4, 0, 0.6)
 	arena.hud.announce("KEEP THE LIFT EMPTY\nthe more stand here, the slower the lift", true)
 
-# The deck is the floor now. under: what the tower below the old floor looks like from above.
-func begins(under: Array) -> void:
+# The deck is the floor now. under: what the tower below the old floor looks like from above. calm: nobody jumps on.
+func begins(under: Array, calm := false) -> void:
 	tower = under
 	arena.level.set_meta("noted", true) # the tower remembers the floor and not the deck
 	arena.city.raise_to(ground(), tower)
@@ -361,24 +334,16 @@ func begins(under: Array) -> void:
 	due.clear()
 	arena.to_spawn = 0
 	var more: int = number / Arena.BOSS_EVERY - 1 + (arena.coop.mates.size() * 2 if arena.coop else 0)
-	for k in JUMPERS.size():
+	for k in JUMPERS.size() if not calm else 0:
 		due[k + 1] = {jumps = JUMPERS[k] + more, drops = DROPS[k] + mini(more, 2)}
 		arena.to_spawn += due[k + 1].jumps + due[k + 1].drops
 	weight = Look.counterweight()
 	add_child(weight)
-	there = arena.mason.ask(number + UP, {high = HIGH, way = {}, gates = gates()})
+	there = arena.mason.ask(number + 1, {high = HIGH, way = {}, gates = gates(), remembered = true}) # the player may have been up there
 	there.rests = false
 	there.when_solid(func() -> void:
 		if mood == "rides":
 			there.root.hide())
-
-# Where the floor at the top has no parapet: before the plate.
-func gates() -> Dictionary:
-	var all := {}
-	var along := Vector2i(absi(spot.way.y), absi(spot.way.x))
-	for k in PLATE:
-		all[[along * (spot.from + 1 + k) + spot.way * spot.there, spot.way]] = true
-	return all
 
 func climbs(delta: float) -> void:
 	if arena.over:
@@ -401,7 +366,7 @@ func climbs(delta: float) -> void:
 		high = HIGH - 0.01
 	sinks()
 	stacks(delta)
-	if leads():
+	if leads() and due:
 		sends()
 	strains(delta)
 
@@ -418,10 +383,10 @@ func weighs() -> void:
 		if on_deck(e.position):
 			load += WEIGHS.get(e.kind, 1.0) * 0.5
 
-# Everything but the deck is that much further down.
+# Everything near the deck is that much further down, and the city a fifth of that.
 func sinks() -> void:
 	var down := Vector3.DOWN * high
-	arena.city.tilt(Transform3D(Basis(), down))
+	arena.city.tilt(Transform3D(Basis(), down / STOREYS), Transform3D(Basis(), down)) # the tower under the player goes as fast as the storeys
 	if is_instance_valid(was):
 		was.position.y = ground() - high
 	for e: Variant in lies:
@@ -441,7 +406,7 @@ func sinks() -> void:
 		arena.mason.clear_away(was)
 		was = null
 		arena.city.raise_to(ground(), tower) # or the tower down there would get the shape of the deck
-	wall.position = at(mouth(spot.wall) + out * 0.7) + down
+	wall.position = at(MOUTH + out * 0.7) + down
 	wall.basis = turn
 	masts.position = at(middle) + Vector3.DOWN * fposmod(high, Look.SECTION)
 	weight.transform = Transform3D(turn, at(middle) + turn * Look.WEIGHT_RUNS + Vector3.UP * (HIGH - high * 2))
@@ -450,8 +415,8 @@ func sinks() -> void:
 # The tower the player has left has no more storeys yet: each storey slams down onto the storey below while the lift is still under the place, and the floor with the boss comes last.
 func stacks(delta: float) -> void:
 	var k := storeys.size() + 1
-	if k < UP and high >= (k - 1) * Arena.FLOOR_H + 0.6:
-		var one := Look.storey(arena, number + k, k, hash([arena.tower_seed, number, k]))
+	if k < STOREYS and high >= (k - 1) * Arena.FLOOR_H + 0.6:
+		var one := Look.storey(arena, k, hash([arena.tower_seed, number, k]))
 		wall.add_child(one.node)
 		one.merge({k = k, falls = LANDS, jumped = 0, dropped = 0})
 		storeys.append(one)
@@ -463,7 +428,7 @@ func stacks(delta: float) -> void:
 		s.node.position.y = s.k * Arena.FLOOR_H + 45 * (1 - pow(1 - s.falls / LANDS, 2))
 		if s.falls <= 0:
 			slams(wall.to_global(s.node.position))
-	if high >= (UP - 1) * Arena.FLOOR_H + 0.6 and there.solid:
+	if high >= (STOREYS - 1) * Arena.FLOOR_H + 0.6 and there.solid:
 		var before: float = there.root.position.y
 		var from: float = ground() + HIGH - high
 		if not there.root.visible:
@@ -472,7 +437,7 @@ func stacks(delta: float) -> void:
 			before = from + 46
 		there.root.position.y = maxf(before - pace * delta - 40 * delta, from)
 		if there.root.position.y == from and before > from + pace * delta + 0.1:
-			slams(there.root.position + mouth(spot.there))
+			slams(there.root.position + MOUTH)
 	elif there.solid:
 		there.root.hide()
 
@@ -577,7 +542,7 @@ func catches() -> Vector3:
 
 # --- The top ---
 
-# The jolt at the top hides that everybody on the deck, the deck and the lift are put where the new floor belongs.
+# The jolt at the top hides that everybody on the deck, the deck and the lift are put one floor higher, where the new floor belongs.
 func arrives() -> void:
 	var me = arena.player
 	changes = true
@@ -588,7 +553,7 @@ func arrives() -> void:
 		me.position = at(middle) + Vector3.UP * 0.05
 	if me.down:
 		me.get_up(me.max_health / 2)
-	var up := Vector3.UP * HIGH
+	var up := Vector3.UP * Arena.FLOOR_H
 	var stays := []
 	for e: Arena.Enemy in arena.get_tree().get_nodes_in_group("enemies") + arena.get_tree().get_nodes_in_group("bodies"):
 		if not on_deck(e.position):
@@ -597,14 +562,14 @@ func arrives() -> void:
 				e.remove_from_group("enemies")
 			continue
 		e.position += up
-		e.ground += HIGH
+		e.ground += Arena.FLOOR_H
 		stays.append_array(e.parts)
 	for thing: RigidBody3D in stays + arena.get_tree().get_nodes_in_group("gibs"):
 		thing.position += up
 	me.position += up
 	me.velocity = Vector3.ZERO
 	var deck: Node3D = site.root
-	number += UP
+	number += 1
 	deck.position.y = ground()
 	masts.position = at(middle)
 	Arena.rid(weight)
@@ -612,7 +577,7 @@ func arrives() -> void:
 		s.node.queue_free()
 	storeys.clear()
 	lies.clear()
-	Floors.picked.erase(number - UP)
+	Floors.picked.erase(number - 1)
 	arena.city.tilt(Transform3D())
 	there.finish(false)
 	there.root.position.y = ground()
@@ -621,7 +586,6 @@ func arrives() -> void:
 	arena.come_to(there)
 	arena.bleeds.show()
 	arena.alive = arena.get_tree().get_nodes_in_group("enemies").filter(func(e: Arena.Enemy) -> bool: return e.health > 0).size()
-	arena.yard.missed = COFFINS
 	changes = false
 	arena.wave = number - 1
 	arena.start_wave()
@@ -629,7 +593,7 @@ func arrives() -> void:
 	if motor:
 		arena.hush(motor)
 	door.collision_layer = 0
-	lays(spot.there, deck)
+	lays(deck)
 	arena.play("collision", null, 0.8, 5)
 	arena.play("brake_seats", at(middle), 0.8, 5)
 	me.rattle(3.0)
@@ -646,15 +610,15 @@ func arrives() -> void:
 func leaves(delta: float) -> void:
 	var me = arena.player
 	if lever == 0.0:
-		var off: bool = arena.is_roof(me.position) and (me.position - at(mouth(spot.there))).dot(out) < -0.4
+		var off: bool = arena.is_roof(me.position) and (me.position - at(MOUTH)).dot(out) < -0.4
 		if not off and t > 8.0: # nobody can stay
-			me.position = at(mouth(spot.there) - out * 1.2) + Vector3.UP * 0.05
+			me.position = at(MOUTH - out * 1.2) + Vector3.UP * 0.05
 			me.velocity = -out * 4
 			me.rattle(1.5)
 			off = true
 		if off and t > 1.5 or t > 14:
 			lever = 0.01
-			shuts()
+			bars(there.root) # behind the player, where the plate was
 			arena.play("yield_iron", at(middle), 0.9, 4)
 			arena.play("shackle_burst", at(middle) + Vector3.UP * 4, 0.9, 5)
 		return
@@ -666,14 +630,6 @@ func leaves(delta: float) -> void:
 	masts.position.y = ground() - 5 * falls * falls
 	if lever > 4.0:
 		ends()
-
-# The railing goes up behind the player, where the plate was.
-func shuts() -> void:
-	var fence := Look.barrier()
-	fence.transform = Transform3D(turn, mouth(spot.there) + out * Arena.PARAPET_W / 2)
-	there.root.add_child(fence)
-	solid(fence, Vector3(0, 3, 0), Vector3(PLATE * Arena.CELL, 6, 0.5), Arena.FENCE)
-	solid(fence, Vector3(0, 0.15, 0), Vector3(PLATE * Arena.CELL, 0.4, 0.5), Arena.WORLD)
 
 # The player has gone another way, or the lift is at the bottom of the street.
 func ends() -> void:
@@ -724,14 +680,13 @@ static func joins(to: Node3D, v: Variant) -> void:
 	one.picks_up(clampf(v[1], 0, HIGH - 0.5))
 
 func picks_up(how_high: float) -> void:
-	spot = place(arena.tower_seed, number)
 	faces()
 	furnishes()
 	var come: int = arena.to_spawn # as the others say
 	begins(Floors.as_if(number, {}, Arena.ground_plan.bind(arena.tower_seed, number)))
 	arena.to_spawn = come
 	high = how_high
-	while storeys.size() + 1 < UP and high >= storeys.size() * Arena.FLOOR_H + 0.6:
+	while storeys.size() + 1 < STOREYS and high >= storeys.size() * Arena.FLOOR_H + 0.6:
 		stacks(0.0)
 		storeys[-1].falls = 0.001
 	for s in storeys.slice(0, -1): # everybody from down there has jumped already

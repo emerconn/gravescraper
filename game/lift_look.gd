@@ -179,12 +179,56 @@ static func barrier() -> Node3D:
 	Arena.batch(root, all)
 	return root
 
+# The stairs up, broken long ago (LIFT in floors.gd): the flight still climbs over half way, gets narrower where pieces are gone, and ends in the air with bent bars out of the torn end. The upper
+# half has come down and lies crooked behind that. Measured on the floor: the well is 4 metres wide around x 30, and the flight went from z 10 up to z 22.
+const LUMPS := [[Vector3(30, 0.35, 11.2), Vector3(4, 0.7, 2.4)], [Vector3(30, 1.1, 13.4), Vector3(4, 2.2, 2.0)], [Vector3(29.4, 2.9, 15.7), Vector3(2.8, 1.3, 2.8)], [Vector3(29.9, 0.6, 19.4), Vector3(3.8, 1.2, 4.6)]] # what stops a bullet: middle and size
+const WIDTHS := [4.0, 3.7, 4.0, 4.0, 3.6, 4.0, 3.8, 3.3, 3.5, 2.6, 2.9, 1.7] # of the steps that still stand
+static func stairs(arena: Node3D) -> Node3D:
+	var rng := Arena.seeded(14)
+	var root := Node3D.new()
+	var stone: Material = arena.stone
+	var torn: Material = Arena.matte(Color("3c3f3a"))
+	var all := []
+	var run := 12.0 / Arena.STEPS
+	var rise := Arena.FLOOR_H / Arena.STEPS
+	for i in WIDTHS.size():
+		var wide: float = WIDTHS[i]
+		var c := Vector3(28 + wide / 2, (i + 0.5) * rise, 10 + (i + 0.5) * run)
+		var thick := minf(c.y - Arena.STEP_H, 0.75) # the first steps lie on the floor, and further up the flight hangs free
+		all.append(at(c - Vector3.UP * Arena.STEP_H / 2, Vector3(wide, Arena.STEP_H, run), stone))
+		if thick > 0:
+			all.append(at(c - Vector3.UP * (Arena.STEP_H + thick / 2), Vector3(wide - 0.2, thick, run), torn))
+		all.append(at(c + Vector3(0, -0.01, -run / 2), Vector3(wide + 0.01, 0.05, 0.06), arena.amber if i not in [1, 4, 8, 10] else black))
+		for k in 3 if wide < 4 else 1: # crumbled at the side where a piece is gone
+			all.append(at(Vector3(28 + wide + rng.randf_range(-0.1, 0.2), c.y - rng.randf_range(0.1, 0.5), c.z + rng.randf_range(-0.3, 0.3)), Vector3.ONE * rng.randf_range(0.15, 0.36), [stone, torn][k % 2], Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * 1.4)))
+	for x: float in [28.5, 31.0]: # what holds the flight up
+		all.append(at(Vector3(x, 0.95, 14.2), Vector3(0.5, 1.9, 0.5), torn, Basis(Vector3.RIGHT, 0.04)))
+	for k in 9: # bars out of the torn end, up to where the flight went on
+		var bends := Basis(Vector3.RIGHT, rng.randf_range(0.6, 1.3)) * Basis(Vector3.BACK, rng.randf_range(-0.6, 0.6))
+		var from := Vector3(28.2 + k * 0.3, 3.2 - maxf(k - 4, 0) * 0.16, 17.1 - maxf(k - 4, 0) * 0.32)
+		all.append(at(from + bends.y * 0.5, Vector3(0.05, rng.randf_range(0.9, 1.7), 0.05), rust, bends))
+	var fell := Transform3D(Basis(Vector3.UP, 0.16) * Basis(Vector3.BACK, 0.2) * Basis(Vector3.RIGHT, 0.2), Vector3(29.9, 0.72, 19.6)) # the upper half on the floor
+	all.append([fell * Transform3D(Basis(), Vector3(0, -0.22, 0)), Vector3(3.5, 0.4, 4.6), torn])
+	for i in 7:
+		var gone := i in [1, 4]
+		all.append([fell * Transform3D(Basis(Vector3.RIGHT, 0.46), Vector3(-0.7 if gone else 0.0, 0.08, (i - 3) * run)), Vector3(3.5 if not gone else 2.0, 0.13, run * 0.92), stone])
+		if not gone:
+			all.append([fell * Transform3D(Basis(Vector3.RIGHT, 0.46), Vector3(0, 0.15, (i - 3) * run - 0.24)), Vector3(3.51, 0.04, 0.05), arena.amber if i == 2 else black])
+	for k in 6:
+		all.append([fell * Transform3D(Basis(Vector3.RIGHT, 1.35 + k * 0.1), Vector3(-1.4 + k * 0.55, -0.15, -2.6)), Vector3(0.05, 0.9, 0.05), rust])
+	for k in 30: # rubble under the torn end and around the fallen half
+		var size := rng.randf_range(0.12, 0.55)
+		var where := Vector2(rng.randf_range(28.3, 31.7), rng.randf_range(15.6, 18.0)) if k < 14 else Vector2([28.1, 31.9][k % 2] + rng.randf_range(-0.2, 0.2), rng.randf_range(12.0, 21.8))
+		all.append(at(Vector3(where.x, size * 0.3, where.y), Vector3(size, size * 0.8, size * rng.randf_range(0.7, 1.3)), [stone, torn][k % 2], Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))))
+	Arena.batch(root, all)
+	return root
+
 # One storey of the tower: a wall with windows and dark rooms behind the windows. y: 0 is the storey's floor, z: 0 the front of the wall. In five windows before the deck stand the enemies who
 # will jump. Returns {node, windows: [{at, who, pane}]}.
-static func storey(arena: Node3D, number: int, k: int, seed: int) -> Dictionary:
+static func storey(arena: Node3D, k: int, seed: int) -> Dictionary:
 	var rng := Arena.seeded(seed)
 	var root := Node3D.new()
-	var look: Dictionary = Arena.Floors.theme(arena.tower_seed, number)
+	var look: Dictionary = Arena.Floors.shuffled(Arena.Floors.THEMES.duplicate(), "%d storeys" % arena.tower_seed)[k]
 	var stone: Paint = Paint.wall("brick" if k % 2 else "rock", Color(look.stone).lightened(0.04 * (k % 3)), 0.0, {still = 0.0})
 	var trim: Material = Arena.matte(Color(look.stone).darkened(0.35))
 	var tall := Arena.FLOOR_H
@@ -225,9 +269,6 @@ static func storey(arena: Node3D, number: int, k: int, seed: int) -> Dictionary:
 			all.append(at(Vector3(x, -3.2, z), Vector3(0.6, 5.6, 0.6), rust))
 	Arena.batch(root, all)
 	Arena.shadeless(root)
-	var sign: Node3D = arena.player.Last.Facade.number_sign(str(number))
-	sign.position = Vector3(-APART * 1.5 - 1.2, 4.3, 0.1)
-	root.add_child(sign)
 	var lamp := Arena.lamp_of(Color("ffb060"), 7.0, 2.4, Vector3(0, 2.6, -1.0))
 	lamp.add_to_group("bare")
 	root.add_child(lamp)

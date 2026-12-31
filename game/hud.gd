@@ -386,8 +386,8 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	arena = from
 	paused = is_paused
 	var p = arena.player
-	if floor_shown != arena.storey():
-		floor_shown = arena.storey()
+	if floor_shown != arena.wave:
+		floor_shown = arena.wave
 		killed_for = 0
 		floor_for = 0
 		goal("")
@@ -1008,7 +1008,7 @@ func paint_floor() -> void:
 		return
 	var fresh := clampf(2.0 - floor_for / 3.0, 0, 1)
 	var at := Vector2(ink.size.x - 24, 54)
-	var wide := text(at, str(arena.storey()), 48, Color(BONE.lerp(AMBER, fresh), 0.95), 1)
+	var wide := text(at, str(arena.wave), 48, Color(BONE.lerp(AMBER, fresh), 0.95), 1)
 	wide += 8 + text(at + Vector2(-wide - 8, 0), "FLOOR", 20, Color(BONE, 0.85), 1, plain, 5)
 	signs.takes("floor", Rect2(at.x - wide - 4, at.y - 42, wide + 8, 48))
 

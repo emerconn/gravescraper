@@ -660,10 +660,11 @@ func stands_up() -> void:
 	shaft.multimesh = boxes(all, BoxMesh.new())
 
 # The floor the player is on leans, or a crane has carried the floor off. The floor never moves, so the whole city goes the other way.
-func tilt(to: Transform3D) -> void:
+# ours: how the tower under the player goes, if not like the rest (lift.gd).
+func tilt(to: Transform3D, ours: Variant = null) -> void:
 	outside = to
 	for ink: ShaderMaterial in inks:
-		var here := to if arena.crane or arena.lift or ink != inks[0] else Transform3D() # our own tower leans along with the player, unless a crane has taken the floor off the tower
+		var here: Transform3D = to if ink != inks[0] else ours if ours != null else to if arena.crane else Transform3D() # our own tower leans along with the player, unless a crane has taken the floor off the tower
 		ink.set_shader_parameter("outside", Projection(here))
 		ink.set_shader_parameter("inside", Projection(here.affine_inverse()))
 	sky.basis = to.basis

@@ -1004,7 +1004,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"train":
 			if arena.train:
 				arena.train.hear(v)
-		"cage": # the lift beside the floor of a dead boss. "lift" is what the gravity gun does with a friend
+		"cage": # the lift beside the broken stairs. "lift" is what the gravity gun does with a friend
 			if arena.lift:
 				arena.lift.hear(v)
 		"hangs": hear_hangs(from, v)

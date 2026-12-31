@@ -5,30 +5,36 @@ paths:
   - "test/test_lift.gd"
 ---
 
-# The lift: five floors up on the outside of the tower, with enemies who jump on
+# THE LIFT: the floor with the broken stairs, and the ride up on the outside of the tower
 
-After each boss a builders' hoist comes down beside the floor (issue 84, number 30; `arena.lift`, null elsewhere), and takes the player straight to the next boss. The most important thing to keep: the weight on the deck decides the speed, and the player sees that from the lamps and the motor. `lift` in the console puts the player before the lift, and once more goes up.
+Floor 14 (`LIFT` in `floors.gd`, plan `shaft`) is a separate, unique floor in every run (issue 84, number 30; the user, 2026-12-31: the lift skips no floor, the stairs are broken, and the lift stands next to the broken stairs). The lift is the only way to floor 15, a boss's (`arena.lift`, null elsewhere). The most important thing to keep: the weight on the deck decides the speed, and the player sees that from the lamps and the motor. `floor 14` in the console begins the floor, `lift` puts the player before the lift, and once more goes up.
+
+Until 2026-12-31 the lift came after every boss and skipped four floors. The user didn't want that.
 
 ## Files
 
 | File | What the file does |
 |---|---|
-| `game/lift.gd` | Where the lift stands, the way up, the storeys that slam down, who jumps on, falling off, the arrival, friends. |
-| `game/lift_look.gd` | The deck with the cage, the masts, the motor with the row of lamps, the storeys, the counterweight. |
+| `game/lift.gd` | What always stands on that floor, the lift, the way up, the storeys that slam down, who jumps on, falling off, the arrival, friends. |
+| `game/lift_look.gd` | The broken stairs, the deck with the cage, the masts, the motor with the row of lamps, the storeys, the counterweight. |
 
-## Where and when
+## The floor
 
-- **Only from a boss to the next boss**, so no boss is ever left out. The player misses four floors, and gets three more coffins after the boss at the top (`missed` in `yard.gd`).
-- **The place** (`place`): a straight side that both bosses' floors have, clear of the next floor over the player's head. On 20 of 240 floors there is none, and then no lift comes (`-- sides`).
-- **The way on** (`opens`, `gates_of` in `builder.gd`): below, the parapet breaks and a stand in the way sinks. The floor at the top is built with the gap, so no lamp, cloth or stand is there. A new thing along the edge of a floor has to ask `gates_of`.
+- **Which floor, and why 14:** the last floor before a boss is the only one where nothing else big comes (no falling floor, no chains, no crane). Before floors 5 and 10 the first runs and the bridge need the room.
+- **The place is always the same** (`DECK`, `MOUTH`, `BROKEN`): floor 14 and floor 15 both end one cell beside the stairs (`area` in `floors.gd`), and there hangs the lift. Suite `-- sides` looks at 120 towers.
+- **The floor has the gap in the parapet from the start** (`gates`, asked by `gates_of` in `builder.gd`), closed by `bars`. A new thing along the edge of a floor has to ask `gates_of`.
+- **Fewer enemies than elsewhere** (two of three, `start_wave`), because the ride is the second half of the fight.
+- **The lift hangs `HANGS` metres up** until the floor is cleared, so nobody gets on early. Then `lower_next` in `arena.gd` wakes the lift instead of a floor, and no stairs grow (`build_stairs`). `next` is an empty node far up then, so everything that asks `arena.next` knows that the floor is cleared.
+- **`stairs_foot` is the place before the lift there**, so the arrow, the lamps and the zombies between the player and the way up are right.
+- **A player who falls from floor 15 back down** finds the lift again, and nobody jumps on (`calm`).
 
 ## Nobody moves on the way up
 
 - **The deck is a small floor** (plan `lift` in `floors.gd`) with the number of the floor the player leaves. So enemies walk, fly and fall there as anywhere, and the player hangs from the edge of the deck. The city, the old floor and the storeys sink (`sinks`, `tilt` in `city.gd`).
-- **Only at the top** everybody and the deck are put 30 metres higher at once (`arrives`), because the new floor belongs there. The jolt and the sparks hide that.
+- **Between the two floors lie four dead storeys that are in no count.** The storeys and the tower under the player sink 30 metres, the city only a fifth of that, because the player really climbs one floor. So nothing jumps at the top.
+- **Only at the top** everybody and the deck are put one floor higher at once (`arrives`), because the new floor belongs there. The jolt and the sparks hide that.
 - **`rides()`** stops everything that belongs to an ordinary fight: no enemy of the floor comes, and no floor is cleared. The last enemy aboard dies long before the lift is up, and once a dead boss's bell and the coffins rose out of the deck (2026-12-31): `floor_cleared` in `arena.gd` asks too.
 - **Every way to another floor ends the lift first** (`ends`, called by `settle_in`, `go_to_floor` and `go_back`): on the way up the old floor's number belongs to the deck, and a floor built then would be a deck. After the end the lift takes no step more, or the step meets a deck that is gone (suite `lift2`).
-- **The number on the display** counts the storeys (`storey` in `arena.gd`), and `wave` stays.
 - **The tower below keeps the shape of the old floor** (`tower`): code that raises the tower on the way up gives the tower the shape of the deck, so `raise_to` runs again after that.
 
 ## The fight
@@ -36,7 +42,7 @@ After each boss a builders' hoist comes down beside the floor (issue 84, number 
 - **Speed** (`weighs`, `SLOWS`): 1.7 m/s for one player alone, less than half of that with three more. A brute counts four, a dead body half: throw bodies off as well. Never slower than `SLOWEST`, so every ride ends.
 - **Who comes** (`JUMPERS`, `DROPS`, `sends`): by the height and not by the clock, so a fast lift meets more enemies at once. Who hasn't jumped when the windows are gone has missed the lift.
 - **What the lift costs** (2026-12-31, 1728x1080x2): 290 frames a second with a crowd aboard, 301 while the lift waits.
-- **How hard** (`-- robot`, a bot that never misses, 2026-12-31): 40 to 50 seconds, and up to half of all health. With a quarter fewer enemies the bot lost nothing on three of four towers.
+- **How hard** (`-- robot` on the way from floor 5 to 10, when the lift still did that, a bot that never misses, 2026-12-31): 40 to 50 seconds, and up to half of all health. With a quarter fewer enemies the bot lost nothing on three of four towers.
 - **The storeys** (`stacks`) slam down just ahead of the lift, because the tower has no more floors yet. The boss's floor comes last.
 - **Falling off** (`catches`): a chain with a hook hangs under the deck, and the player comes to on the deck again for 40 health (`wakes` in `edge.gd`), alone and with friends. With less health the fall is the end. No window and no cradle there (`falls_from`, `catches_rope` in `last.gd`): both would hang beside a tower that sinks.
 

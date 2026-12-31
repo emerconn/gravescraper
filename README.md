@@ -39,7 +39,7 @@ Every key and mouse button can be changed on the page CONTROLS of the menu, and 
 - Over some floors from floor 8 on the next floor hangs on four chains. Shoot three of the glowing locks and run into the light: the whole floor comes down and crushes everything else.
 - Every floor indoors has a fire hose in a red box on a wall. Water sweeps a crowd out through the windows, puts out fires, and carries current.
 - Some floors belong to something else: a railway with a night train at full speed, a TV studio with a dead audience that throws guns for style and bones for boredom, a floor made of flesh with a heart behind a wall, or a floor that splits in two, with a gap down to the street.
-- After a boss an open lift waits beside the tower: five floors up without a stop, while enemies jump on from the windows. The fewer stand on the deck, the faster the lift.
+- On floor 14 the stairs are broken, and an open lift beside the stairs is the only way up to the boss, while enemies jump on from the windows. The fewer stand on the deck, the faster the lift.
 - Stay too long on a floor, and three knocks come from below: THE COLLECTOR walks slowly, takes money, upgrades and guns, and cannot be killed. A push over the edge buys two minutes.
 - Something as tall as a skyscraper walks behind the city, comes nearer floor by floor, and in the end reaches over the edge with a hand as big as a room.
 - By the stairs a dead hand bets against you: hold the bet on the next floor, and there is one coffin more.
@@ -61,7 +61,7 @@ Every key and mouse button can be changed on the page CONTROLS of the menu, and 
 - About half of the enemies you throw off climb back up. Lean out and look down.
 - A dead gargoyle leaves wings. SPACE in the air opens the wings, and each beat lifts you, over the edge and back.
 - A warhead at the edge can be ridden down to the street. Nobody comes back from that ride, but the floor is won.
-- With friends death is not the end: a dead friend slips into an enemy, fights on for the living, and climbs out of a grave after three saves.
+- With friends death is not the end: a friend who fell off the tower slips into an enemy, fights on for the living, and climbs out of a grave after three saves.
 - Without health, zombies drag you to the edge by your leg. Shoot the zombies before the throw, because then the game is over. After any other fall, get in through a window, one floor down, in the dark.
 
 **Something went wrong?** PROBLEM? SAVE A REPORT in your grave puts one zip into your Downloads: errors, crashes, frame rates and what your computer is, without your name. The game sends nothing, so send the file yourself. `node scripts/read_report.mjs <file>` turns the file into one page.

@@ -1,10 +1,10 @@
 extends "res://test/test_fps.gd"
-# The lift on the outside of the tower (lift.gd).
+# The floor with the broken stairs, and the lift (lift.gd).
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_lift.gd -- lift
 #   -- falls_off   only over the railing on the way up
-#   -- lift2   whatever else a player can do: the stairs instead, the bell, the console, the iron coffin, death
+#   -- lift2   whatever else a player can do: the console, the iron coffin, death, a fall back down to the floor with the lift
 #   -- robot   a bot with a rifle rides up: how long, and how much health the ride takes
-#   -- sides   on how many floors of how many towers there is room for the lift
+#   -- sides   the place for the lift on both floors of many towers
 
 func _initialize() -> void:
 	await call(OS.get_cmdline_user_args()[0])
@@ -13,24 +13,22 @@ func _initialize() -> void:
 func sides() -> void:
 	var Lift = load("res://game/lift.gd")
 	var Floors = load("res://game/floors.gd")
-	var none := []
-	var far := {}
-	for tower in range(1, 61):
-		for n: int in [5, 10, 15, 20]:
-			var spot: Dictionary = Lift.place(tower, n)
-			if not spot:
-				none.append([tower, n])
-				continue
-			var apart: int = 2 * spot.wall - spot.here - spot.there
-			far[apart] = far.get(apart, 0) + 1
-			var deck: Rect2i = spot.deck
-			for k: int in [n, n + 1, n + 5]:
-				var map: Dictionary = Floors.generate(tower, k)
-				if Rect2i(deck.position, deck.size).grow(1).size != deck.size + Vector2i(2, 2) or range(deck.get_area()).any(func(i: int) -> bool: return map.get(deck.position + Vector2i(i % deck.size.x, i / deck.size.x), " ") != " "):
-					none.append([tower, n, k, "in the way"])
-	print("no room: %d of 240 %s, cells apart: %s" % [none.size(), none.slice(0, 8), far])
+	var n: int = Floors.LIFT
+	var wrong := []
+	for tower in range(1, 121):
+		if Floors.plan_of(tower, n) != "shaft" or range(1, 40).any(func(k: int) -> bool: return k != n and Floors.plan_of(tower, k) in ["shaft", "lift"]) or not Floors.one_way(n):
+			wrong.append([tower, "not that floor, or another floor too"])
+		for k: int in [n, n + 1]:
+			var map: Dictionary = Floors.generate(tower, k)
+			for gate: Array in Lift.gates(): # floor before the plate, and nothing behind
+				if map.get(gate[0], " ") != "." or map.get(gate[0] - gate[1], " ") not in ".S" or map.get(gate[0] + gate[1], " ") != " ":
+					wrong.append([tower, k, gate])
+			for at: Vector2i in map:
+				if map[at] != " " and Lift.DECK.grow(1).has_point(at):
+					wrong.append([tower, k, at, "under the deck"])
+	check(wrong.is_empty(), "in 120 towers floor %d has the broken stairs, and the lift has room beside the stairs on both floors %s" % [n, wrong.slice(0, 5)])
 
-# On the deck of the lift beside the floor of a dead boss.
+# Before the lift, with the floor cleared.
 func with_lift(tower := 1) -> Node3D:
 	var a: Node3D = await new_game()
 	a.tower_seed = tower
@@ -46,7 +44,7 @@ func lift() -> void:
 	for tower: int in [1, 5]:
 		var a: Node3D = await with_lift(tower)
 		var p = a.player
-		check(a.lift != null and a.lift.mood == "waits" and a.next != null, "tower %d: after the boss the lift waits beside floor %d" % [tower, a.wave])
+		check(a.lift != null and a.lift.mood == "waits" and a.next != null and a.wave == a.Floors.LIFT, "tower %d: beside the broken stairs of floor %d waits the lift" % [tower, a.wave])
 		if not a.lift:
 			a.queue_free()
 			await frames(3)
@@ -79,10 +77,10 @@ func lift() -> void:
 			i += 1
 			await frames(1)
 		print("  ", said.slice(0, 40))
-		check(l.mood == "top" and a.wave == n + 5 and a.lift == l, "tower %d: after %d seconds the lift is at floor %d" % [tower, i / 60, a.wave])
+		check(l.mood == "top" and a.wave == n + 1 and a.lift == l, "tower %d: after %d seconds the lift is at floor %d" % [tower, i / 60, a.wave])
 		check(early == "", "no next floor comes down and no coffin rises on the way up, also when nobody is left aboard (%s)" % early)
 		check(most > 1.5 and least < 1.0, "alone the lift goes fast (%.1f m/s), and slowly with a crowd (%.1f)" % [most, least])
-		check(l.on_deck(p.position) and a.city.outside.origin == Vector3.ZERO and a.floor_y(a.wave) - p.position.y < 0.2, "the player is on the deck, 30 metres higher")
+		check(l.on_deck(p.position) and a.city.outside.origin == Vector3.ZERO and a.floor_y(a.wave) - p.position.y < 0.2, "the player is on the deck, one floor higher")
 		p.rotation.y = atan2(l.out.x, l.out.z)
 		Input.action_press("forward")
 		await frames(200)
@@ -94,7 +92,41 @@ func lift() -> void:
 		check(a.Floors.picked.is_empty(), "no floor has changed for good")
 		a.queue_free()
 		await frames(3)
+	await fights()
 	await falls_off()
+
+# The whole floor as in a run: the lift hangs out of reach while the enemies come, no stairs grow, and the lift comes when the last enemy is dead.
+func fights() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	a.go_to_floor(a.Floors.LIFT)
+	await frames(200)
+	var l = a.lift
+	check(l != null and l.mood == "hangs" and l.site.solid and l.site.root.position.y > a.floor_y(a.wave) + 6, "the lift hangs over the player's head from the start")
+	check(a.to_spawn + a.alive > 10 and a.to_spawn + a.alive < a.usual(a.wave), "%d enemies, fewer than on other floors" % [a.to_spawn + a.alive])
+	check(a.level.has_node("broken_stairs") and a.level.has_node("bars"), "the broken stairs lie there, and bars close the way to the lift")
+	p.position = Vector3(l.MOUTH.x - 1.5, a.floor_y(a.wave) + 0.05, l.MOUTH.z)
+	p.rotation.y = -PI / 2
+	Input.action_press("forward")
+	await frames(90)
+	Input.action_release("forward")
+	check(a.is_roof(p.position), "nobody walks through the bars (%s)" % p.position)
+	check(a.path(a.by_stairs(0, 3) + Vector3.UP * a.floor_y(a.wave), a.stairs_foot()).size() > 1, "a way leads around the broken stairs")
+	for i in 60 * 120:
+		if a.next:
+			break
+		if i % 30 == 0:
+			a.timer = minf(a.timer, 0.1)
+			a.slay_all()
+		await frames(1)
+	check(a.next != null and l.mood in ["comes", "waits"] and a.steps.is_empty(), "with the floor cleared the lift comes, and no stairs grow (%s)" % l.mood)
+	await until_(func() -> bool: return l.mood == "waits", 300)
+	check(l.mood == "waits" and not a.level.has_node("bars") and absf(l.site.root.position.y - a.floor_y(a.wave)) < 0.01, "the plate lies on the floor and the bars are gone")
+	await until_(func() -> bool: return not a.yard.coffins.is_empty(), 200)
+	check(not a.yard.coffins.is_empty() and not a.reached_next(), "the coffins stand there as on every floor")
+	a.queue_free()
+	await frames(3)
 
 # Over the railing: the player hangs by one hand, falls, and comes to on the deck again, badly hurt. With too little health left the fall is the end.
 func falls_off() -> void:
@@ -128,13 +160,13 @@ func falls_off() -> void:
 			check(a.over, "with 30 health the fall is the end")
 		else:
 			check(not a.over and l.on_deck(p.position) and p.health < 100 and p.health > 0, "then the player falls, and comes to on the deck with %d health" % p.health)
-			check(a.wave == 5 and l.rides(), "and the lift goes on")
+			check(a.wave == a.Floors.LIFT and l.rides(), "and the lift goes on")
 	a.queue_free()
 	await frames(3)
 
 # A bot with a rifle rides up without help: how long, and how much health the ride takes.
 func robot() -> void:
-	for tower: int in [5, 2, 3, 861501]:
+	for tower: int in [5, 2, 3, 7]:
 		var a: Node3D = await with_lift(tower)
 		var p = a.player
 		var l = a.lift
@@ -168,32 +200,13 @@ func robot() -> void:
 
 # Whatever a player can do instead, or in the middle: nothing of the lift is left, the city stands where the city belongs, and the climb goes on.
 func lift2() -> void:
-	for what: String in ["stairs", "other way", "bell", "another floor", "the same floor", "back", "coffin", "dies"]:
+	for what: String in ["another floor", "the same floor", "back", "coffin", "dies", "falls back"]:
 		var a: Node3D = await with_lift(5)
 		var p = a.player
 		var l = a.lift
 		var n: int = a.wave
 		var aboard: Vector3 = l.at(l.middle + l.out) + Vector3.UP * 0.05
 		match what:
-			"stairs":
-				a.enter_next()
-				await frames(120)
-				check(a.wave == n + 1 and a.lift == null, "by the stairs instead: floor %d, and the lift is gone" % a.wave)
-			"other way":
-				a.choose_way(a.Floors.other_way(a.tower_seed, n + 1))
-				await frames(90)
-				check(a.lift == l and l.mood == "waits" and a.next != null, "the lift still waits when the player has chosen the other floor")
-				p.position = aboard
-				l.pulls()
-				await frames(90)
-				check(l.rides() and l.high > 0.5, "and goes up all the same")
-			"bell":
-				for k in 2:
-					a.toll.quiet_for = 9.0
-					a.toll.struck(Vector3.FORWARD)
-					await frames(60)
-				await frames(200)
-				check(a.collapse != null and not (a.lift and a.lift.rides()), "the tower comes down as always")
 			"another floor":
 				p.position = aboard
 				l.pulls()
@@ -206,16 +219,16 @@ func lift2() -> void:
 				l.pulls()
 				await frames(400)
 				a.hud.console.run("floor %d" % n if what == "the same floor" else "back %d" % n)
-				await until_(func() -> bool: return a.lift == null and a.level.visible and a.Floors.area(a.tower_seed, n).size.x > 8, 300)
+				await until_(func() -> bool: return a.lift != l and a.level.visible and a.Floors.area(a.tower_seed, n).size.x > 8, 300)
 				await frames(30)
-				check(a.wave == n and a.lift == null and a.area.size.x > 8 and a.is_roof(p.position), "%s: floor %d is the whole floor again and no deck (%s)" % [what, n, a.area])
+				check(a.wave == n and a.lift != null and a.lift.is_way() and a.area.size.x > 8 and a.is_roof(p.position), "%s: floor %d is the whole floor again, with the lift over the player's head (%s)" % [what, n, a.area])
 			"coffin":
 				a.hud.console.run("ride")
 				await until_(func() -> bool: return p.suit != null and p.suit.worn(), 900)
 				p.position = aboard
 				l.pulls()
 				await until_(func() -> bool: return l.mood == "top", 60 * 150)
-				check(a.wave == n + 5 and l.mood == "top", "the iron coffin rides up as well (%s, floor %d, coffin %s)" % [l.mood, a.wave, p.suit != null])
+				check(a.wave == n + 1 and l.mood == "top", "the iron coffin rides up as well (%s, floor %d, coffin %s)" % [l.mood, a.wave, p.suit != null])
 				await frames(60 * 14)
 				check(a.lift == null and a.is_roof(p.position), "and is off the lift before the lift falls")
 			"dies":
@@ -229,8 +242,35 @@ func lift2() -> void:
 				await until_(func() -> bool: return a.over, 900)
 				check(a.over, "with no health left on the way up the climb is over")
 				await frames(200)
-		if what in ["stairs", "another floor", "the same floor", "back"]:
-			check(a.city.outside == Transform3D() and a.bleeds.visible and a.Floors.plan_of(a.tower_seed, n) == "arena", "%s: the city and floor %d are as before" % [what, n])
+			"falls back": # from the floor at the top down to the floor with the lift, in the dark: the lift takes the player up again, and nobody jumps on
+				p.position = aboard
+				l.pulls()
+				await until_(func() -> bool:
+					a.slay_all()
+					return a.lift == null, 60 * 150)
+				check(a.wave == n + 1, "up on floor %d" % a.wave)
+				p.god = true
+				a.go_back(n)
+				await until_(func() -> bool: return a.wave == n and a.is_dark() and a.lift != null, 900)
+				check(a.is_dark() and a.lift != null and a.lift.mood == "hangs", "back on floor %d in the dark, and the lift hangs there again" % a.wave)
+				for i in 60 * 40:
+					if a.next:
+						break
+					a.slay_all()
+					await frames(1)
+				await until_(func() -> bool: return a.lift.mood == "waits", 300)
+				p.position = a.lift.at(a.lift.middle) + Vector3.UP * 0.05
+				await frames(5)
+				a.lift.pulls()
+				await frames(60)
+				check(a.lift.rides() and a.to_spawn == 0 and a.lift.due.is_empty(), "nobody waits in the windows now")
+				await until_(func() -> bool: return a.wave == n + 1, 60 * 60)
+				check(a.wave == n + 1 and a.is_roof(p.position) or a.lift != null and a.lift.on_deck(p.position), "and the player is up on floor %d again" % a.wave)
+				await until_(func() -> bool: return a.lift == null, 60 * 25)
+				var well: Rect2 = a.stairwell(n)
+				check(a.ray(Vector3(well.get_center().x, a.floor_y(a.wave) + 1, well.get_center().y), Vector3(well.get_center().x, a.floor_y(a.wave) - 1, well.get_center().y), 1).size() > 0, "the floor has no hole over the broken stairs")
+		if what in ["another floor", "the same floor", "back"]:
+			check(a.city.outside == Transform3D() and a.bleeds.visible and a.Floors.plan_of(a.tower_seed, n) == "shaft", "%s: the city and floor %d are as before" % [what, n])
 			a.timer = minf(a.timer, 1.0)
 			await frames(300)
 			check(a.is_dark() or a.alive > 0 or a.next != null or a.to_spawn > 0, "%s: and the fight goes on" % what)

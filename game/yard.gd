@@ -22,8 +22,6 @@ var coffins: Array[Shop] = []
 var market: Array[Array] = [] # stands that are still to come up by the stairs
 var picks := 0 # coffins you may still take
 var deals := 0 # how often this floor's were dealt
-var wants_lift := false # by the console
-var missed := 0 # coffins more for floors that the lift went past (lift.gd)
 
 func _init(from: Arena) -> void:
 	arena = from
@@ -33,9 +31,7 @@ func _init(from: Arena) -> void:
 # the sodas. The other stands are along the side of the stairs.
 # left: how many you hadn't taken yet when you fell from here.
 func open_market(left := -1) -> void:
-	picks = (2 if arena.wave % Arena.BOSS_EVERY == 0 else 1) + int(arena.twist() == "restless") + 2 * int(arena.twist() == "charity") + int(arena.rush.won) + arena.bets.settles() + int(arena.bowels != null and arena.bowels.dead >= 0) + missed if left < 0 else left
-	if left < 0:
-		missed = 0
+	picks = (2 if arena.wave % Arena.BOSS_EVERY == 0 else 1) + int(arena.twist() == "restless") + 2 * int(arena.twist() == "charity") + int(arena.rush.won) + arena.bets.settles() + int(arena.bowels != null and arena.bowels.dead >= 0) if left < 0 else left
 	deals = 0
 	coffins.clear()
 	if picks:
@@ -61,10 +57,6 @@ func open_market(left := -1) -> void:
 	market.append(["soda", ""] + beside_stairs(ALTAR.x + 6.8, ALTAR.y - 1.5, 0.6) + [1.65])
 	if arena.wave % Arena.BOSS_EVERY == 0:
 		Toll.hang(arena)
-		arena.Lift.comes(arena)
-		if arena.lift:
-			arena.lift.asked = wants_lift
-		wants_lift = false
 	var bench: Array = market.filter(func(m: Array) -> bool: return m[0] == "bench")[0]
 	Target.stands(arena, bench[2], bench[3])
 	while Gore.at_once and market:

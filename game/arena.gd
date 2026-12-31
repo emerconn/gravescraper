@@ -174,7 +174,7 @@ var hose := Hose.new() # on the walls of indoor floors
 var loose := Loose.new() # what lies about and can be thrown
 var carriers := Carrier.new() # which enemies bring an item, and which brought items lie about
 var crane: Crane # the crane that the floor hangs from, or null
-var lift: Lift # the lift beside the floor of a dead boss, or null
+var lift: Lift # the lift beside the broken stairs, or null
 var train: Train # the night train that goes through the floor, or null
 var slab: Slab # the next floor that hangs over this one as a weapon, or null
 var mast: Node3D # and the crane's mast, from the floor before to the floor after the crane floor, or null
@@ -564,8 +564,10 @@ static func stairs_of(floor_number: int) -> Dictionary:
 static func floor_y(floor_number: int) -> float:
 	return (floor_number - 1) * FLOOR_H
 
-# In front of the first step of the stairs up from this floor, at head height.
+# In front of the first step of the stairs up from this floor, or before the lift, at head height.
 func stairs_foot() -> Vector3:
+	if lift and lift.is_way():
+		return lift.at(lift.MOUTH + Vector3(-1, 1.6, 0))
 	var s := stairs_of(wave)
 	return cell_center(s.cells.position.x, s.cells.position.y if s.up > 0 else s.cells.end.y - 1) + Vector3(CELL / 2, floor_y(wave) + 1.6, 0)
 
@@ -996,6 +998,8 @@ func start_wave() -> void:
 	if wave >= Horde.FROM - 2:
 		Horde.prepare()
 	to_spawn = usual(wave) * {crowd = 3, march = 4}.get(twist(), 2) / 2
+	if lift and lift.is_way(): # the others wait beside the way up
+		to_spawn = to_spawn * 2 / 3
 	if coop:
 		to_spawn = coop.more(to_spawn)
 	to_spawn = player.last.still_owed(to_spawn)
@@ -1008,7 +1012,7 @@ func start_wave() -> void:
 		coop.net.tell("wave", [wave, to_spawn])
 	if goal:
 		player.last.goes_on()
-	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.theme(tower_seed, wave).name if bowels else "%s\n%s" % [Floors.NAMES.railway, Floors.TWISTS[twist()].name] if train and twist() else "THE NEXT FLOOR HANGS ON CHAINS" if slab else Floors.TWISTS[twist()].name if twist() else Floors.NAMES.railway if train else "THE BLACK FORGE IS OUT THERE" if Floors.has_press(wave) and wave <= Floors.PRESSES else Floors.theme(tower_seed, wave).name], true)
+	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.theme(tower_seed, wave).name if bowels else "%s\n%s" % [Floors.NAMES.railway, Floors.TWISTS[twist()].name] if train and twist() else "THE NEXT FLOOR HANGS ON CHAINS" if slab else "THE STAIRS ARE BROKEN" if lift and lift.is_way() else Floors.TWISTS[twist()].name if twist() else Floors.NAMES.railway if train else "THE BLACK FORGE IS OUT THERE" if Floors.has_press(wave) and wave <= Floors.PRESSES else Floors.theme(tower_seed, wave).name], true)
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 
@@ -1098,7 +1102,7 @@ func floor_cleared() -> void:
 		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
 	get_tree().create_timer(0.08, false).timeout.connect(yard.open_market) # the floor above was work enough for one frame
 	hud.waiting.clear() # whatever still waits to be read is about the fight
-	hud.announce(slab.tells() if fell else "%s\n%s" % ["FLOOR CLEARED" if not called else "THE BELL STILL SWINGS", ("Take a coffin" if not called else "Take one more coffin") + (", choose a floor, climb" if not Floors.one_way(wave + 1, tower_seed) else ", then climb")])
+	hud.announce(slab.tells() if fell else "%s\n%s" % ["FLOOR CLEARED" if not called else "THE BELL STILL SWINGS", ("Take a coffin" if not called else "Take one more coffin") + (", then take the lift" if lift and lift.is_way() else ", choose a floor, climb" if not Floors.one_way(wave + 1, tower_seed) else ", then climb")])
 	danger.clear(self)
 	play("rumble")
 	# The weight settles overhead after the last gunshot dies away.
@@ -1142,6 +1146,14 @@ func is_under_next(p: Vector3) -> bool:
 
 # The next floor comes down out of the sky.
 func lower_next() -> void:
+	if lift and lift.is_way(): # no floor comes down here, but the lift
+		lift.wakes()
+		next = Node3D.new() # so everybody knows that the floor is cleared
+		next.name = "no_floor"
+		next.position.y = floor_y(wave + 1) + 400
+		next.hide()
+		game.add_child(next)
+		return
 	if slab and slab.brings_next(): # the next floor has hung there all along
 		return
 	var site := mason.above(Floors.picked.get(wave + 1, {}))
@@ -1157,10 +1169,6 @@ func lower_next() -> void:
 		down.tween_callback(func() -> void: site.rests = true))
 
 # --- Between floors ---
-
-# Which storey the player is on right now, for the display: on the way up in the lift the number of the floor doesn't change.
-func storey() -> int:
-	return wave + int(lift.high / FLOOR_H) if lift and lift.rides() else wave
 
 func twist() -> String:
 	return Floors.twist_of(wave)
@@ -1339,6 +1347,7 @@ func settle_in(floor_number: int) -> void:
 	for wants: Goals in [goal, relic]:
 		if wants:
 			wants.block()
+	Lift.comes(self, floor_number)
 
 # An obstacle stands on this floor that isn't on the map, so everybody who walks has to go round the obstacle.
 func in_the_way(at: Vector3) -> void:

@@ -246,7 +246,7 @@ func run(delta: float) -> void:
 
 # The next floor hangs over the player, and all of that floor is there: the floor is built bit by bit (mason.gd).
 func hangs() -> bool:
-	if not arena.next:
+	if not arena.next or arena.lift and arena.lift.is_way():
 		return false
 	var site: Node = arena.Mason.site_of(arena.next)
 	return site == null or site.done

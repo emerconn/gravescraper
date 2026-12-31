@@ -58,7 +58,7 @@ func gates_of(root: Node3D, plan: Dictionary) -> Dictionary:
 	var all: Dictionary = Rig.of(arena.tower_seed, site.number).get("gates", {}).duplicate()
 	if not site.how.has("holes"): # and once the tower comes down no train does
 		all.merge(Arena.Train.gaps(plan))
-	all.merge(site.how.get("gates", {}))
+	all.merge(site.how.get("gates", {}) if Floors.plan_of(arena.tower_seed, site.number) != "shaft" else Arena.Lift.gates())
 	return all
 
 # A parapet around the floor, a railing the player can see down through at gaps in the parapet, and a lamp on every corner that sticks out.
@@ -510,6 +510,8 @@ func headstone(on: Node3D, rng: RandomNumberGenerator) -> void:
 			add.call(Vector3(0.22, 0.3, 0.03), Vector3(0.39, 0.1, 0.2), arena.slate).rotation.z = 0.15
 
 func build_stairs() -> void:
+	if arena.lift and arena.lift.is_way(): # the stairs are broken
+		return
 	var up: int = Arena.stairs_of(arena.wave).up
 	var area := Arena.stairwell(arena.wave)
 	var foot := area.position.y if up > 0 else area.end.y

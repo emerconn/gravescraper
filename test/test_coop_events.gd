@@ -897,7 +897,7 @@ func amid4() -> void:
 			a.bowels.tears_out(a.bowels.mouths.keys()[0])
 			a.bowels.tells("dies", Vector2i.MAX, 0)
 			await until(func() -> bool: return a.bowels.told, 9)],
-		["the lift on the way", with_lift(5), func() -> void:
+		["the lift on the way", load("res://game/floors.gd").LIFT, func() -> void:
 			a.boss_due = false
 			a.to_spawn = 0
 			a.slay_all()
@@ -916,18 +916,12 @@ func amid4() -> void:
 			await until(func() -> bool: return a.rift.mood == "sways", 14)],
 	])
 
-# The first boss's floor from there on beside which a lift has room.
-func with_lift(n: int) -> int:
-	while not load("res://game/lift.gd").place(1, n):
-		n += 5
-	return n
-
 # Both ride the same lift: the same height, the same enemies, the same floor at the top. TWO goes over the railing on the way and is back on the deck, and nobody is left behind.
 func aboard() -> void:
 	await in_order([0, 1])
 	await enter_room(false)
 	a.player.god = true
-	var n := with_lift(5)
+	var n: int = load("res://game/floors.gd").LIFT
 	await all_go_to(n)
 	await empty_floor()
 	a.boss_due = false
@@ -970,7 +964,7 @@ func aboard() -> void:
 	while l.mood == "rides" and is_instance_valid(l):
 		a.slay_all()
 		await wait(0.5)
-	check(l.mood == "top" and a.wave == n + 5, "%d metres up, on floor %d" % [l.high, a.wave])
+	check(l.mood == "top" and a.wave == n + 1, "%d metres up, on floor %d" % [l.high, a.wave])
 	check(await until(func() -> bool: return a.lift == null, 20) and a.is_roof(a.player.position), "both are off the lift, and the lift has fallen")
 	await all_at("the top")
 	await wait(1.0)
