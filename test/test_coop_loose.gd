@@ -41,7 +41,7 @@ func sleds() -> void:
 		var off := []
 		for i in 30:
 			await create_timer(0.0).timeout
-			if is_instance_valid(e) and e.parts and e.parts[0].linear_velocity.length() > 4:
+			if mate.sled and is_instance_valid(e) and e.parts and e.parts[0].linear_velocity.length() > 4: # after the ride the body goes on alone
 				off.append(((mate.global_position - e.parts[0].global_position) * Vector3(1, 0, 1)).length())
 		off.sort()
 		check(off.size() > 5 and off[off.size() / 2] < 1.6, "with the friend on top (%.2f m off, half of the time less)" % (off[off.size() / 2] if off else 99.0)) # a machine that stalls shows either too late for a moment
