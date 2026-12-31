@@ -448,6 +448,32 @@ func listen_room(delta: float, bridge: bool) -> void:
 		enclosed = arena.dry * 0.14
 	Sfx.move_room(target, enclosed, delta)
 
+# The mist already knows the nearest moving bodies. Only a physical crossing
+# parts the cloth audibly. Sight lines through the same opening stay silent.
+func brush(body: Node3D, at: Vector3) -> void:
+	var cell := arena.cell_of(at)
+	var shell := arena.shell
+	if cell not in shell.veils or shell.veils[cell].torn:
+		return
+	var here := shell.to_local(at + Vector3.UP * 0.7)
+	var was: Vector3 = body.get_meta("cloth_at", here)
+	body.set_meta("cloth_at", here)
+	if was == here or was.distance_squared_to(here) > 0.64:
+		return
+	var through: Variant = shell.parts(cell, was, here)
+	if through is Vector3 and Time.get_ticks_msec() - body.get_meta("cloth_when", -1000) > 360:
+		body.set_meta("cloth_when", Time.get_ticks_msec())
+		play("linen_brush" if shell.look.wall in ["arch", "crypt", "neon"] else "vinyl_brush", shell.to_global(through))
+
+# Use the same flight time as the falling links and strips. A peg alone
+# has no length of chain to rattle. The landing goes away with the floor.
+func unhooked(blocks: Array, at: Vector3, secs: float, heap: Node3D) -> void:
+	var chain := blocks.any(func(b: Array) -> bool: return is_equal_approx(b[1].a, Arena.Flutter.IRON) and b[2].g > 0.0)
+	play("links_part" if chain else "fabric_sails", at)
+	var landing := "links_heap" if chain else "fabric_lands"
+	at.y = heap.global_position.y + 0.08
+	heap.create_tween().tween_callback(play.bind(landing, at)).set_delay(secs)
+
 # Count blocks actually removed, once per shot. Loose pieces land later.
 func chips(at: Vector3, blocks: int, wood: bool) -> void:
 	play("wood_bite" if wood else "brick_bite", at, randf_range(0.83, 1.16), lerpf(-6, 3, smoothstep(1, 14, blocks)))

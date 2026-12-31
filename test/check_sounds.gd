@@ -43,8 +43,10 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 552994 if scenes[i] in ["fallout", "quench"] else 1
-		if scenes[i] in ["room_tile", "room_worm"]:
+		if scenes[i] in ["room_tile", "room_worm", "plastic"]:
 			a.tower_seed = 861501
+		if scenes[i] == "fixtures":
+			a.tower_seed = 126785
 		if scenes[i] == "room_club":
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
@@ -1620,6 +1622,63 @@ func encounter(a, which: String) -> bool:
 				a.holes.pit(at)
 				await frames(133)
 				assert("floor_void" in a.heard)
+		"hinges", "plastic", "fixtures":
+			a.go_to_floor(4 if which == "fixtures" else 2)
+			a.timer = INF
+			await frames(159)
+			var s = a.shell
+			assert(s)
+			if which == "fixtures":
+				var cell: Vector2i = s.saints.keys().front()
+				var middle: Vector3 = a.cell_center(cell.x, cell.y)
+				var out: Vector3 = s.saints[cell].out
+				stand_at(a, p, a.level.to_global(middle + out * 2.1))
+				p.rotation.y = atan2(out.x, out.z)
+				s.break_saint(cell, out)
+				await frames(119)
+				assert("saint_glass" in a.heard)
+				var hangs = a.Flutter.Hangs.new(1)
+				hangs.chain(middle + Vector3.UP * 3, out, 1.6)
+				a.flutter.falls(hangs.all)
+				await frames(103)
+				assert("links_part" in a.heard and "links_heap" in a.heard)
+				var lamp := OmniLight3D.new()
+				a.level.add_child(lamp)
+				lamp.position = middle + Vector3.UP * 2.5
+				var bulb = a.mesh_box(Vector3.ONE * 0.18, a.amber)
+				lamp.add_child(bulb)
+				a.clings.lamp_falls(lamp, [bulb], out)
+				await frames(116)
+				assert("lamp_bursts" in a.heard)
+			else:
+				var cell: Vector2i = s.veils.keys().front()
+				var middle: Vector3 = a.level.to_global(a.cell_center(cell.x, cell.y))
+				var out: Vector3 = s.veils[cell].out
+				stand_at(a, p, middle - out * 1.45)
+				p.rotation.y = atan2(-out.x, -out.z)
+				var cue := "linen_brush" if which == "hinges" else "vinyl_brush"
+				assert(s.hides(p.position, middle + out * 1.45) and cue not in a.heard)
+				Input.action_press("forward")
+				await frames(44)
+				Input.action_release("forward")
+				assert(cue in a.heard)
+				await frames(51)
+				s.tears_veil(cell, out)
+				await frames(135)
+				assert("fabric_lands" in a.heard)
+				if which == "hinges":
+					var door: Vector2i = s.doors.keys().filter(func(c: Vector2i) -> bool: return s.left_hanging(c) >= 0).front()
+					var d: Dictionary = s.doors[door]
+					stand_at(a, p, d.node.global_position - d.along * 2)
+					p.rotation.y = atan2(-d.along.x, -d.along.z)
+					s.sags(door, d.along)
+					await frames(72)
+					s.break_door(door, d.along)
+					await frames(258)
+					assert("hinge_strips" in a.heard and "hinge_twists" in a.heard)
+					s.tears_off(d, d.along)
+					await frames(86)
+					assert("hinge_snaps" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

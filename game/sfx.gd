@@ -20,6 +20,9 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	saint_glass = 13.0, lamp_yanked = 10.0, lamp_bursts = 12.0, links_part = 12.0, links_heap = 10.0,
+	fabric_sails = 8.0, fabric_lands = 7.0, linen_brush = 8.0, vinyl_brush = 9.0, hinge_strips = 10.0,
+	hinge_twists = 9.0, hinge_snaps = 12.0, frame_bang = 11.0,
 	brick_bite = 9.0, wood_bite = 9.0, blocks_drop = 11.0, wall_sinks = 16.0, crate_snaps = 12.0,
 	floor_void = 17.0, hole_knuckles = 8.0, hole_pull = 8.0, hole_rake = 7.0, hole_spill = 9.0,
 	wall_swarm = 14.0, swarm_comes = 27.0, swarm_hit = 12.0, swarm_break = 15.0,
@@ -216,6 +219,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	saint_glass = 5.0, lamp_yanked = 2.0, lamp_bursts = 4.0, links_part = 2.0, links_heap = 4.0,
+	fabric_sails = -4.0, fabric_lands = -4.0, linen_brush = -2.0, vinyl_brush = -1.0, hinge_strips = 4.0,
+	hinge_twists = 1.0, hinge_snaps = 4.0, frame_bang = 4.0,
 	brick_bite = 0.0, wood_bite = 0.0, blocks_drop = 1.0, wall_sinks = 6.0, crate_snaps = 3.0,
 	floor_void = 6.0, hole_knuckles = 2.0, hole_pull = 1.0, hole_rake = 1.0, hole_spill = 1.0,
 	wall_swarm = -1.0, wall_claws = -1.0, wall_howls = -1.0, swarm_comes = 6.0, swarm_hit = 4.0,
@@ -524,6 +530,9 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	saint_glass = 2, lamp_yanked = 2, lamp_bursts = 2, links_part = 2, links_heap = 2,
+	fabric_sails = 2, fabric_lands = 2, linen_brush = 2, vinyl_brush = 2, hinge_strips = 2,
+	hinge_twists = 2, hinge_snaps = 2, frame_bang = 2,
 	brick_bite = 3, wood_bite = 3, blocks_drop = 2, wall_sinks = 2, crate_snaps = 2,
 	floor_void = 2, hole_knuckles = 2, hole_pull = 2, hole_rake = 2, hole_spill = 2,
 	wall_swarm = 1, swarm_comes = 1, swarm_hit = 3, swarm_break = 1,
@@ -1154,6 +1163,7 @@ static func recipes() -> Dictionary:
 	Foley.cemetery(r)
 	Foley.on_the_wall(r)
 	Foley.broken_blocks(r)
+	Foley.fixtures(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

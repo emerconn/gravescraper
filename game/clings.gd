@@ -248,12 +248,13 @@ func lamp_falls(light: Light3D, parts: Array, way: Vector3) -> void:
 		m.queue_free()
 	if not light:
 		return
+	arena.play("lamp_yanked", light.global_position)
 	var secs := sqrt(maxf(light.position.y, 0.5) / 4.9)
 	var down := light.create_tween()
 	down.tween_property(light, "position:y", 0.4, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	down.tween_callback(func() -> void:
 		var at := light.global_position
-		arena.play("lamp_shards", at)
+		arena.play("lamp_bursts", at)
 		arena.only_here(func() -> void:
 			for k in 2:
 				var sparks: Variant = arena.burst(at, [Color("ffd890"), light.light_color][k], [46, 20][k], [0.035, 0.07][k])

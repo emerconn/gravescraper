@@ -52,3 +52,5 @@ There is one wind for rain, rags, chains and mist, and one fog for near and far 
 - **Fog knows nothing of a light's picture**, so a church window's light counts next to nothing in the fog (`light_volumetric_fog_energy`), or the fog would be white.
 - **The moon** counts six times in clear air, and less the thicker the haze is, or the haze is a white wall.
 - **Pictures of fog** need some 60 frames before each picture (`shot` in `film.mjs`), because the engine smooths fog over many frames. All fog together costs 0.1 to 0.2 ms.
+
+Only a nearby body crossing a veil makes a rustle. `parts` also tests sight lines, so keep playback in the loop over moving bodies. Falling links and cloth sound on the same timer as the visible landing.

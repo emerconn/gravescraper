@@ -210,6 +210,8 @@ func _physics_process(_delta: float) -> void:
 			continue
 		var at: Vector3 = who.global_position
 		if all.size() < BODIES:
+			if arena.shell and arena.shell.veils:
+				arena.sounds.brush(who, at)
 			all.append(Vector4(at.x, at.y + 1.0, at.z, 0.95))
 		if "rags" in who and is_instance_valid(who.rags):
 			who.rags.set_instance_shader_parameter("going", (at + Vector3.UP * 0.7 - arena.mist.wakes[who]) * 1.6)
@@ -478,6 +480,7 @@ func falls(blocks: Array) -> void:
 	m.add_to_group("heaps")
 	arena.level.add_child(m)
 	var secs := sqrt(maxf(high, 0.1) / 4.9) * (1.0 + 0.8 * minf(light, 1.0))
+	arena.sounds.unhooked(blocks, arena.level.to_global(box.get_center()), secs, m)
 	var down := m.create_tween().set_parallel()
 	down.tween_property(m, "position:y", -high, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	down.tween_method(func(far: float) -> void: m.set_instance_shader_parameter("going", Vector3(far, 0, 0)), 0.01, 1.0, secs)

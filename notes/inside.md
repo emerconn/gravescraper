@@ -69,3 +69,5 @@ paths:
 ## Sound
 
 - A glove on the door is `glove`, a shoulder is `barge` (borrowed). A shoulder hits the door latch first (`open_door`). Both leaves hit the stops at the limit of the swing (`work_door`), louder with speed. Listen with `--fight=door_walk,door_run,door_charge,axe_door`.
+
+`--fight=hinges,plastic,fixtures` checks the loose hinge, linen and plastic, stained glass, chains and a falling lamp. Swing amplitude drives both the length and volume of the groan.

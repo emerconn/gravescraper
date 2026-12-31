@@ -369,7 +369,7 @@ func shatters(cell: Vector2i, way: Vector3) -> void:
 		var size := Vector3(randf_range(0.08, 0.2), randf_range(0.1, 0.34), 0.03)
 		stays.append([Transform3D(Basis.looking_at(s.out).rotated(s.out, randf_range(-0.6, 0.6)), middle + side * at.x + Vector3.UP * at.y), size, Arena.matte(Color(colours.pick_random()).darkened(0.35))])
 	Arena.batch(get_parent(), stays)
-	arena.play("pane", to_global(middle), randf_range(0.9, 1.2))
+	arena.play("saint_glass", to_global(middle), randf_range(0.9, 1.2))
 	arena.player.rattle(clampf(0.5 - to_global(middle).distance_to(arena.player.position) / 20, 0, 0.35))
 
 # The hole a broken pane leaves, with the splinters that stay in the frame.
@@ -638,7 +638,7 @@ func sags(at: Vector2i, way: Vector3, told := true) -> void:
 
 func hinge_tears(d: Dictionary) -> void:
 	var at: Vector3 = d.node.to_global(Vector3((d.sag * 2 - 3) * DOOR.x / 2, DOOR.y - 0.35, 0))
-	arena.play("giving", at, 0.8, 1)
+	arena.play("hinge_strips", at)
 	arena.burst(at, Color("ffcf70"), 9, 0.03).life = 0.4
 	arena.burst(at, Color("6a5a44"), 16, 0.07)
 
@@ -679,12 +679,13 @@ func dangles(d: Dictionary, delta: float) -> void:
 	d.angle += d.turns * delta
 	d.tilt += d.leans * delta
 	if absf(d.angle) > 1.8: # against the frame
-		arena.play("door_stop", leaf.global_position + Vector3.UP, 0.8, lerpf(-16, 0, smoothstep(1.0, 8.0, absf(d.turns))))
+		arena.play("frame_bang", leaf.global_position + Vector3.UP, 0.92, lerpf(-16, 0, smoothstep(1.0, 8.0, absf(d.turns))))
 		d.angle = 1.8 * signf(d.angle)
 		d.leans += absf(d.turns) * 0.12
 		d.turns *= -0.4
 	elif before * d.turns < 0 and absf(d.angle - d.goal) > 0.12: # at each end of the swing the hinge groans
-		arena.play("door_hinge", leaf.global_position + Vector3.UP * 2, randf_range(0.6, 0.75), lerpf(-14, -2, clampf(absf(d.angle - d.goal), 0, 1)))
+		var effort := smoothstep(0.08, 0.95, absf(d.angle - d.goal))
+		arena.play("hinge_twists", leaf.global_position + Vector3.UP * 2, lerpf(1.46, 0.78, effort) * randf_range(0.91, 1.08), lerpf(-13, 2, effort))
 	if absf(d.turns) < 0.012 and absf(d.leans) < 0.012 and absf(d.angle - d.goal) < 0.01:
 		d.rests = true # and no lamp draws the shadow of the leaf again
 	leaf.transform = leaf_at(d.hangs, d.angle, d.tilt, DOOR.y - 0.35)
@@ -704,7 +705,7 @@ func hangs_on(d: Dictionary, way: float) -> void:
 func tears_off(d: Dictionary, way: Vector3) -> void:
 	var leaf: MeshInstance3D = d.leaves[d.hangs]
 	d.hangs = -1
-	arena.play("giving", leaf.global_position + Vector3.UP * 2, 1.1)
+	arena.play("hinge_snaps", leaf.global_position + Vector3.UP * 2)
 	var push := (way * Vector3(1, 0, 1)).normalized()
 	var planks := splinters(leaf, push, leaf.global_position + Vector3.UP * 1.3, range(5).filter(func(k: int) -> bool: return k not in LOWER))
 	leaf.hide()
