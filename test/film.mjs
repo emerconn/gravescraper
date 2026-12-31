@@ -464,7 +464,7 @@ async function play(engine, game) {
 	let last = '', seconds = 0;
 	const passes = new Map(); // what the engine says about the chip, once a second
 	await new Promise((done, fail) => {
-		let limit = setTimeout(() => fail(Error('took over 25 minutes to load')), 1500000).unref(); // the processor draws, and beside the user's game the processor has little time
+		let limit = setTimeout(() => fail(Error('took too long to load')), hidden ? 1500000 : 300000).unref(); // the processor draws, and beside the user's game the processor has little time
 		child.on('exit', (code, signal) => fail(Error(`the game crashed (${signal ?? code}). Run the scene in the debug engine to see why (AGENTS.md).\n${last.slice(-1500)}`)));
 		let rest = '';
 		const hears = data => {
@@ -497,7 +497,11 @@ async function play(engine, game) {
 			}
 		};
 		child.stdout.setEncoding('utf8').on('data', hears);
-		child.stderr.setEncoding('utf8').on('data', data => { last += data; for (const l of data.split('\n')) if (/ERROR/.test(l)) say(l); });
+		child.stderr.setEncoding('utf8').on('data', data => {
+			last += data;
+			for (const l of data.split('\n')) if (/ERROR/.test(l)) say(l);
+			if (/Parse Error|Compile Error/.test(data)) fail(Error('a mistake in the scene: the game never starts\n' + data.slice(0, 600))); // or everybody waits behind an app that does nothing
+		});
 	});
 	if (hidden) keeps(child.box);
 	child.kill('SIGKILL');
