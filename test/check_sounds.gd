@@ -1809,6 +1809,36 @@ func encounter(a, which: String) -> bool:
 				a.heard.erase("water_receiver")
 				await frames(160)
 				assert("water_receiver" not in a.heard and "runoff" in a.heard)
+		"freefall":
+			a.go_to_floor(13)
+			a.timer = INF
+			a.alive = 100
+			await frames(32)
+			p.god = true
+			for i in 10:
+				put.call("walker", (i % 5) * 1.2 - 2.4, 2 + floorf(i / 5.0) * 1.7)
+			var fall = a.freefall
+			assert(fall.goes())
+			await frames(120)
+			var crack = get_first_node_in_group("playing_split_run")
+			assert(crack and crack.global_position.distance_to(fall.struck) > 2)
+			await frames(110)
+			assert("slab_jolt" in a.heard and "gap_air" not in a.heard)
+			await frames(119)
+			assert(fall.how == "falls" and "gap_air" in a.heard and "floor_burst" in a.heard)
+			assert(get_first_node_in_group("playing_shaft_roar"))
+			var passes := 0
+			var stamp := -1
+			for frame in 60 * 21:
+				if fall.how != "falls":
+					break
+				await physics_frame
+				if a.heard.get("shaft_pass", -1) != stamp:
+					passes += 1
+					stamp = a.heard.shaft_pass
+			await frames(185)
+			assert(passes > 60 and "roof_rise" in a.heard and "roof_burst" in a.heard and "roof_settle" in a.heard)
+			assert(not get_first_node_in_group("playing_shaft_roar"))
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

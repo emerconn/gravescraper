@@ -149,8 +149,10 @@ func begin(number: int, leader_at: Vector3) -> void:
 	arena.game.add_child(gutted)
 	struck = me.position * FLAT + Vector3.UP * (Arena.floor_y(arena.wave) + 0.015)
 	cracks = crack(struck, dice, 11.0)
-	arena.play("strain")
-	arena.play("masonry", me.position + me.basis.x * 3, 0.7)
+	wind = arena.play("split_run", struck)
+	if wind:
+		wind.pitch_scale = 1
+		wind.create_tween().tween_property(wind, "global_position", struck + me.basis.x * 11, DROPS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 # For a friend who joins (coop.gd): the friend cracks along, or waits on the floor on which everybody lands, with the same wreckage.
 func about() -> Array:
@@ -238,7 +240,7 @@ func cracking(delta: float) -> void:
 		cracked = lerpf(0.55, 0.12, t / DROPS)
 		me.rattle(0.35 + 0.6 * t / DROPS)
 		var at := me.position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(1.5, 8)
-		arena.play(["spall", "masonry", "brace_fist"].pick_random(), at, randf_range(0.6, 0.95))
+		arena.play("split_chip", at, randf_range(0.74, 1.18), 4 * t / DROPS)
 		if arena.is_roof(at):
 			dust(at, 14, 2.2)
 	if t < 0.4 and t >= 0.4 - delta and is_instance_valid(site) and site.number == arena.wave:
@@ -254,6 +256,8 @@ func cracking(delta: float) -> void:
 		under_light.light_energy = 5.0 * spreads
 		if not adrift:
 			lays_out()
+	if t >= BREAKS - 0.7 and t - delta < BREAKS - 0.7:
+		wind = arena.play("gap_air")
 	if t >= BREAKS:
 		if not holds_up() and arena.coop: # the friends fall, so this player falls as well, whatever the player was doing
 			lets_go_of_all()
@@ -281,9 +285,9 @@ func lets_go_of_all() -> void:
 
 # Half a metre down, all at once.
 func drops() -> void:
-	arena.play("slab_warn")
-	arena.play("backfall", null, 0.55, 6)
-	arena.play("tower_chest", null, 0.7, 4)
+	arena.hush(wind)
+	wind = null
+	arena.play("slab_jolt")
 	embers = crack(struck + Vector3.UP * 0.008, dice, 11.0, Arena.glow(Color("ff5a14"), 2.8), 0.5)
 	under_light = Arena.lamp_of(Color("ff6a1c"), 11.0, 0.0)
 	under_light.add_to_group("bare")
@@ -335,9 +339,9 @@ func breaks() -> void:
 	if not adrift:
 		lays_out()
 	centre()
-	arena.play("shaft_draft")
-	arena.play("ceiling_in", null, 0.6, 6)
-	arena.play("stonefall", null, 0.7, 4)
+	arena.hush(wind)
+	wind = null
+	arena.play("floor_burst")
 	arena.Floors.picked[arena.wave] = way
 	if not is_instance_valid(site) or site.number != arena.wave:
 		site = arena.mason.ask(arena.wave, {way = way, ready = true, high = 60.0})
@@ -522,15 +526,19 @@ func falling(delta: float) -> void:
 	catches()
 	if t < 2.2 and Engine.get_physics_frames() % 6 == 0:
 		dust(me.position + Vector3(randf_range(-4, 4), -3, randf_range(-4, 4)), 20, 7.0)
-	if not is_instance_valid(wind) and t < FALLS - 0.5:
-		wind = arena.sounds.play_on("fall_wind")
+	if t < FALLS - 0.5 and delta > 0:
+		if not is_instance_valid(wind):
+			wind = arena.sounds.play_on("shaft_roar")
+		var floor_now := floori(fallen(t) / Gutted.PITCH)
+		if floor_now > floori(fallen(t - delta) / Gutted.PITCH):
+			arena.sounds.storey_pass(me, (fallen(t) - fallen(t - delta)) / delta, floor_now)
 	if is_instance_valid(wind):
 		wind.pitch_scale = 0.62 + 0.4 * smoothstep(0, 5, t)
-		wind.volume_db = Arena.Sfx.LEVELS.fall_wind - 11 * (1 - smoothstep(0, 4, t)) - 4
+		wind.volume_db = Arena.Sfx.LEVELS.shaft_roar - 11 * (1 - smoothstep(0, 4, t))
 	me.rattle(0.32 + 0.25 * smoothstep(FALLS - 4, FALLS, t))
 	if not roof_said and t > FALLS - 4.2:
 		roof_said = true
-		arena.play("horror_back", null, 0.8)
+		arena.play("roof_rise")
 	if t > FALLS - 1:
 		meets_roof(fallen(t) - fallen(FALLS))
 	if t >= FALLS:
@@ -876,10 +884,8 @@ func lands() -> void:
 	me.edge.yours()
 	me.edge.lands = false
 	me.shake = 2.0
-	arena.play("backfall")
-	arena.play("ceiling_in", null, 0.8, 4)
-	arena.play("tower_lid", null, 0.9)
-	arena.play("stonefall")
+	arena.play("roof_burst", null, 1.0, -2.0 if soft else 0.0)
+	arena.play("roof_settle", me.position + me.basis.x * randf_range(-4, 4))
 	arena.Sfx.stunned(arena.get_tree(), 0.6 if soft else 0.9)
 	if soft: # on one knee, on top of what broke the fall
 		me.fall.how = ""
@@ -1069,6 +1075,7 @@ func stops() -> void:
 	adrift = null
 	embers = null
 	arena.hush(wind)
+	wind = null
 	places.clear()
 	if fell:
 		arena.bits.tell("upwards", arena.city.sky.basis.y)

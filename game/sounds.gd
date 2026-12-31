@@ -290,6 +290,18 @@ class Flyby extends AudioStreamPlayer3D:
 # the window while the player's body stays up on the parapet.
 func room_pass(lit: bool, down: float) -> void:
 	var wind := play("room_past" if lit else "sill_past", null, 0.69 + 0.018 * down)
+	bend_pass(wind, down)
+
+# The shaft moves around the player. Use the height of each passing floor.
+func storey_pass(player: Node3D, down: float, number: int) -> void:
+	var side := Vector3.RIGHT.rotated(Vector3.UP, number * 2.4)
+	var at := player.position + side * randf_range(2.5, 5.0)
+	var wind := play("shaft_pass", at + Vector3.DOWN, randf_range(0.87, 1.18), randf_range(-4, 1))
+	if wind:
+		wind.create_tween().tween_property(wind, "global_position", at + Vector3.UP * 5, 0.2)
+	bend_pass(wind, down)
+
+func bend_pass(wind: Node, down: float) -> void:
 	if wind:
 		var base: float = wind.pitch_scale
 		wind.pitch_scale = base * Flyby.shift(down)
