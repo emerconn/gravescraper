@@ -579,5 +579,6 @@ class Tossed extends Node3D:
 		becomes(had)
 
 	func leaves() -> void:
-		live.tossed.erase(id)
+		if is_instance_valid(live): # the studio may be gone before the last bone comes down
+			live.tossed.erase(id)
 		queue_free()
