@@ -1,6 +1,7 @@
 ---
 paths:
   - "game/grave.gd"
+  - "game/gallows.gd"
   - "game/album.gd"
   - "game/console.gd"
   - "game/version.gd"
@@ -16,6 +17,7 @@ The menu, the pause and the player's death are one place: the player's open grav
 | File | What the file does |
 |---|---|
 | `game/grave.gd` | The menu, the pause and the player's death: what's scratched on the grave's walls, which zombies lean over the grave, climbing out and falling in. |
+| `game/gallows.gd` | The ropes of the title: how the ropes hang, sway, and come down. |
 | `game/album.gd` | Photographs of the best moments: which moments are worth a picture, taking a picture on the graphics chip, the prints on the wall of the grave, and keeping a print as a file. |
 | `game/console.gd` | Cheat console for testing: `` ` `` in the game, or `-- "--cmd=god;give grav 2"` on the command line. `help` lists the commands. |
 | `game/version.gd` | Which version of the game this is. |
@@ -35,6 +37,8 @@ The menu, the pause and the player's death are one place: the player's open grav
 - **A dead player gets the mouse as soon as the player has hit the bottom** (`is_ready`), and can use everything there (the user, 2026-12-27). A click during the fall still starts the next climb at once.
 - **The zombie who leans over the grave** never looks away from the player.
 - **What changes the picture up there must not be seen from down here** (`is_in`, which `city.gd` asks in `apply`): no dark, fire, lightning, blur or drained colours, and none of the tower's lamps (`LAMPS`), because only 32 lights are ever drawn and a cleared floor has more than that.
+- **No view ever shows where a rope of the title ends** (`gallows.gd`, issue 100; the user asked twice: ropes of 1.3 m ended before the lit windows). The menu's view reaches 98 degrees up at most (tall window, mouse at the top, shake), so the ropes are 23 m long and lean over the player to 99 degrees (`TOP`). The last 12 m get thinner and thinner (`lost` in `hemp.gd`), for a friend who stands and looks straight up. The suite `title` fails when a rope ends in the picture.
+- **All ropes are one MultiMesh** and cost nothing: 312 frames a second in the menu, 315 before.
 - **Red** (`RUST`, `WET`): the game's name and what's cut in red are the red of blood, dark and with next to no yellow, or the lamp above turns the letters orange.
 
 ## The mouse pointer (`pointer.gd`, issue 86)

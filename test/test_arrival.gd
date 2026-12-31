@@ -1,9 +1,11 @@
 extends "res://test/test_fps.gd"
 # How a run begins (arrival.gd): the helicopter, the rope, the pistol, the salute.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_arrival.gd -- arrives    With the name of a function after the suite, only that function.
+# The suite `title` is about the ropes of the title: no view of the menu ever shows where a rope ends, and all ropes come down before the helicopter comes.
 
 func _initialize() -> void:
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["whole", "rope", "menu", "lets_go", "lowest", "skips", "interrupted", "leaves_alone", "every_tower", "apart", "flies_well"]:
+	var args := OS.get_cmdline_user_args()
+	for part: String in args.slice(1) if args.size() > 1 else ["highest", "sways", "to_the_tree", "all_down"] if args and args[0] == "title" else ["whole", "rope", "menu", "lets_go", "lowest", "skips", "interrupted", "leaves_alone", "every_tower", "apart", "flies_well"]:
 		await call(part)
 	await finish()
 
@@ -392,4 +394,161 @@ func flies_well() -> void:
 	check(worst[1] < 45, "and no jerk (%.0f m/s3)" % worst[1])
 	check(worst[2] < 2.4, "the body turns slowly (%.1f radians a second)" % worst[2])
 	check(worst[3] > 0.35 and worst[3] < 1.05, "and leans hard into the turns (%.0f degrees)" % rad_to_deg(worst[3]))
+	a.free()
+
+# --- The ropes of the title (gallows.gd) ---
+
+const SHAPES: Array[Vector2i] = [Vector2i(3440, 1440), Vector2i(1728, 1080), Vector2i(1280, 800), Vector2i(1200, 1000), Vector2i(1000, 1400), Vector2i(600, 1300)] # of the window
+
+func lies_in_menu() -> Node3D:
+	var a: Node3D = await new_game()
+	a.hud.movement.set_value_no_signal(1.0)
+	a.hud.lie_down()
+	a.need_mouse = true
+	a.playing = false
+	await frames(5)
+	return a
+
+# Whether that point is in the picture, and how high the picture and the point are, in degrees over the horizon behind the headstone. More than 90 is behind the player's head.
+func in_picture(eye: Camera3D, at: Vector3) -> bool:
+	var size := eye.get_viewport().get_visible_rect().size
+	var seen := eye.transform.affine_inverse() * at
+	var high := tan(deg_to_rad(eye.fov) / 2)
+	return seen.z < 0 and absf(seen.y) < -seen.z * high and absf(seen.x) < -seen.z * high * size.x / size.y
+
+func reaches_up_to(eye: Camera3D) -> float:
+	var size := eye.get_viewport().get_visible_rect().size
+	var high := tan(deg_to_rad(eye.fov) / 2)
+	var most := 0.0
+	for side: float in [-1.0, 0.0, 1.0]:
+		var way := eye.basis * Vector3(side * high * size.x / size.y, high, -1)
+		most = maxf(most, rad_to_deg(atan2(way.y, -way.z)))
+	return most
+
+# The user, 2026-12-31, for the second time: the player sees where the ropes end. Every place of the mouse, every shape of the window, the breath, and the shake after the hardest blow.
+func highest() -> void:
+	var a: Node3D = await lies_in_menu()
+	var g = a.hud.grave
+	var ropes: Array = g.gallows.lines
+	var was: Vector2i = a.get_window().size
+	check(ropes.size() == 20 and ropes.all(func(l) -> bool: return l.at.size() > 8 and l.at[0].distance_to(g.to_local(l.letter.to_global(l.hook))) < 0.03), "every letter hangs on one rope or two (%d)" % ropes.size())
+	var most := 0.0
+	var least := 999.0
+	var ends := {}
+	for shape in SHAPES:
+		a.get_window().size = shape
+		var here := 0.0
+		for across in 5:
+			for down in 5:
+				for k in 24:
+					g.pointer = a.get_window().get_visible_rect().size * Vector2(across, down) / 4
+					g.clock = k * 0.41 + across * 0.013 + down * 0.017
+					g.shock = [0.0, 0.7, 1.4][k % 3]
+					g.face(1.0)
+					here = maxf(here, reaches_up_to(g.eye))
+					for l in ropes:
+						var top: Vector3 = l.at[-1]
+						least = minf(least, rad_to_deg(atan2(top.y - g.eye.position.y, g.eye.position.z - top.z)))
+						if in_picture(g.eye, top):
+							ends[shape] = ends.get(shape, 0) + 1
+		print("     %s: the view reaches %.1f degrees up" % [shape, here])
+		most = maxf(most, here)
+	a.get_window().size = was
+	check(ends.is_empty() and least > most, "no rope of the title ends in the picture: the menu's view reaches %.1f degrees up at most, and the lowest end is at %.1f %s" % [most, least, ends])
+	check(is_equal_approx(g.gallows.strand.surface_get_material(0).get_shader_parameter("lost"), g.to_global(ropes[0].top).y), "and up there the rope gets as thin as nothing, for a player who stands and looks straight up")
+	for how: String in ["pause", "death", "menu"]:
+		g.open(how)
+		check(g.gallows.is_visible_in_tree() == (how == "menu") and g.letters[0].node.is_visible_in_tree() == (how == "menu"), "%s: letters and ropes are there together or not at all" % how)
+	a.free()
+
+# A long rope sways in the wind like a rope and never like a stick.
+func sways() -> void:
+	var a: Node3D = await lies_in_menu()
+	var g = a.hud.grave
+	var bent := []
+	var moved := 0.0
+	var before: Vector3 = g.gallows.lines[6].at[5]
+	for i in 600:
+		await process_frame
+		var at: PackedVector3Array = g.gallows.lines[6].at
+		var most := 0.0
+		for p in at:
+			most = maxf(most, p.distance_to(Geometry3D.get_closest_point_to_segment_uncapped(p, at[0], at[-1])))
+		bent.append(most)
+		moved = maxf(moved, at[5].distance_to(before))
+	bent.sort()
+	check(bent[0] > 0.05 and bent[-1] < 0.5 and moved > 0.08, "the ropes sway and bend (%.2f to %.2f m out of the straight line, and %.2f m from side to side)" % [bent[0], bent[-1], moved])
+	a.free()
+
+# The player walks to the dead tree, and the title goes up into the dark.
+func to_the_tree() -> void:
+	var a: Node3D = await lies_in_menu()
+	var g = a.hud.grave
+	var was: Vector2i = a.get_window().size
+	var bad := {}
+	for shape in SHAPES:
+		a.get_window().size = shape
+		for wants: bool in [true, false]:
+			g.yew.call("opens" if wants else "closes")
+			for i in 400:
+				await process_frame
+				for l in g.gallows.lines:
+					if in_picture(g.eye, l.at[-1]):
+						bad[shape] = "%.2f of the way" % g.yew.up
+				if g.yew.up == float(wants):
+					break
+		if g.lifted > 0 or g.letters[0].node.get_parent().position.distance_to(g.letters[0].home) > 0.01:
+			bad[shape] = "the title stays up there"
+	a.get_window().size = was
+	check(bad.is_empty(), "and no rope ends in the picture on the way to the dead tree and back %s" % bad)
+	a.free()
+
+# From the click until the helicopter has pulled the player out of the grave.
+func all_down() -> void:
+	var a: Node3D = await lies_in_menu()
+	var g = a.hud.grave
+	a.Arrival.off = false
+	a.loaded = true
+	a.need_mouse = true
+	a.playing = true
+	await process_frame
+	await process_frame
+	var s = a.arrival
+	check(s != null and s.t < -3 and g.title.visible, "the player clicks, and the title is still there")
+	var ropes: Array = g.gallows.lines
+	var were: Array = ropes.map(func(l) -> Vector3: return l.at[-1])
+	var still := {} # rope: seconds that the upper end has hung in the picture and not moved
+	var hung := 0.0
+	var jumped := 0.0
+	var last := -99.0 # when the last rope was down
+	var fell_in := 0
+	var looked_in := false
+	while s.t < s.LIFTS + 1.0:
+		await process_frame
+		if s.t > 3 and not looked_in: # the player looks into the menu in the middle of the scene
+			looked_in = true
+			a.playing = false
+			await frames(20)
+			check(g.how == "menu" and g.letters.all(func(l: Dictionary) -> bool: return l.lies) and ropes.all(func(l) -> bool: return l.rests), "in the menu in the middle of the scene the title still lies behind the headstone")
+			a.playing = true
+			await frames(3)
+		var view := Transform3D(g.global_transform.affine_inverse() * a.player.camera.global_transform)
+		g.eye.transform = view
+		g.eye.fov = a.player.camera.fov
+		for i in ropes.size():
+			var end: Vector3 = ropes[i].at[-1]
+			var far: float = end.distance_to(were[i])
+			jumped = maxf(jumped, far)
+			still[i] = still.get(i, 0.0) + 1 / 60.0 if far < 0.015 and end.y > g.DEEP + 1 and in_picture(g.eye, end) else 0.0
+			hung = maxf(hung, still[i])
+			were[i] = end
+			for p: Vector3 in ropes[i].at.slice(1): # the lowest point is tied to the letter, and goes where the letter goes
+				if p.y > g.DEEP + 1:
+					last = s.t
+				elif p.z > -2.4 and p.y < g.DEEP + 1.5:
+					fell_in += 1
+	check(hung < 0.1, "no loose end of a rope hangs still in the picture (%.2f s at most)" % hung)
+	check(jumped < 0.7, "and no end appears out of nowhere (%.2f m in one frame at most)" % jumped)
+	check(last < -0.1, "all ropes lie on the grass before the player may look around (at %.2f s)" % last)
+	check(fell_in == 0 and ropes.all(func(l) -> bool: return Array(l.at).slice(1).all(func(p: Vector3) -> bool: return p.z < -2.4 and p.y < g.DEEP + 0.6)), "behind the headstone, and not in the grave (%d)" % fell_in)
 	a.free()

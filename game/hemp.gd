@@ -16,6 +16,7 @@ shader_type spatial;
 #include "res://game/light.gdshaderinc"
 #include "res://game/around.gdshaderinc"
 render_mode skip_vertex_transform, diffuse_burley, specular_disabled;
+uniform float lost = 1e5; // so high up the dark has the rope (gallows.gd)
 void vertex() {
 	vec3 goes = MODEL_MATRIX[0].xyz, begins = MODEL_MATRIX[1].xyz, ends = MODEL_MATRIX[2].xyz, from = MODEL_MATRIX[3].xyz;
 	float u = VERTEX.y, uu = u * u, uuu = uu * u;
@@ -27,7 +28,7 @@ void vertex() {
 	vec3 side = vec3(-way.y, 0.0, 0.0) + cross(axis, vec3(1.0, 0.0, 0.0)) + axis * axis.x * much;
 	vec3 deep = vec3(0.0, 0.0, way.y) + cross(axis, vec3(0.0, 0.0, -1.0)) - axis * axis.z * much;
 	float hair = step(COLOR.a, 0.5) * smoothstep(1.2, 3.0, distance(here, INV_VIEW_MATRIX[3].xyz)); // far away the hairs lie in the rope, or the hairs would flicker
-	here += (side * VERTEX.x + deep * VERTEX.z) * (1.0 - 0.6 * hair);
+	here += (side * VERTEX.x + deep * VERTEX.z) * (1.0 - 0.6 * hair) * (1.0 - smoothstep(lost - 12.0, lost, here.y));
 	NORMAL = mat3(VIEW_MATRIX) * (side * NORMAL.x + way * NORMAL.y + deep * NORMAL.z);
 	VERTEX = (VIEW_MATRIX * vec4(here, 1.0)).xyz;
 }
@@ -56,17 +57,17 @@ func _init(most: float) -> void:
 	custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-# The rope runs through all the points.
-func lies(points: PackedVector3Array) -> void:
+# The rope runs through all the points. first: how many pieces lie in ropes before this rope (gallows.gd).
+func lies(points: PackedVector3Array, first := 0) -> void:
 	at = points
-	var many := mini(points.size() - 1, multimesh.instance_count)
-	multimesh.visible_instance_count = many
+	var many := mini(points.size() - 1, multimesh.instance_count - first)
+	multimesh.visible_instance_count = first + many
 	var way := points[0].direction_to(points[1])
 	for k in many:
 		var goes := points[k + 1] - points[k]
 		var next := points[k].direction_to(points[k + 2]) if k + 2 < points.size() else points[k].direction_to(points[k + 1])
 		var far := goes.length()
-		multimesh.set_instance_transform(k, Transform3D(goes, way * far, next * far, points[k]))
+		multimesh.set_instance_transform(first + k, Transform3D(goes, way * far, next * far, points[k]))
 		way = next
 
 # Where the pieces of a rope of that length begin and end, in metres from the upper end. The pieces are counted from the lower end, so the strands stay

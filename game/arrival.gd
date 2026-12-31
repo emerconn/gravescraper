@@ -15,8 +15,8 @@ const Guns := preload("res://game/guns.gd")
 const Clinger := preload("res://game/clinger.gd")
 const Hemp := preload("res://game/hemp.gd")
 
-# Seconds of the scene. Below 0 the letters of the title fall, before the helicopter comes
-const LETTERS := 2.6
+# Seconds of the scene. Below 0 the letters of the title and the long ropes fall, before the helicopter comes
+const LETTERS := 3.2
 const OVER := 7.0 # the helicopter is nearly over the grave
 const STOPS := 8.3 # and stands there
 const DROPS := 8.3 # the rope comes down

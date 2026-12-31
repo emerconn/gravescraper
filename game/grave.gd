@@ -12,6 +12,7 @@ const Report := preload("res://game/report.gd")
 const Pages := preload("res://game/pages.gd")
 const Lobby := preload("res://game/lobby.gd")
 const Yew := preload("res://game/yew.gd")
+const Gallows := preload("res://game/gallows.gd")
 const DEEP := 1.5 # from the bottom to the edge
 const OUTLINE := [Vector2(-1.32, -1.9), Vector2(1.32, -1.9), Vector2(2.05, -0.3), Vector2(1.4, 1.3), Vector2(-1.4, 1.3), Vector2(-2.05, -0.3)] # like a coffin, seen from above. Your feet are at -z
 const EYE := Vector3(0, 0.42, 0.55)
@@ -52,7 +53,10 @@ var report_state := "" # and what became of the report: writes, saved or failed
 var look := Vector2.ZERO # where the mouse is, -1 to 1
 var pointer := Vector2.INF # and on the screen
 var shock := 0.0
-var letters: Array[Dictionary] = [] # of the title, each letter on a rope
+var title := Node3D.new()
+var letters: Array[Dictionary] = [] # of the title, each letter on a rope or two
+var gallows := Gallows.new(DEEP) # and the ropes
+var lifted := 0.0 # how far the title has gone up into the dark (yew.gd)
 var leaners: Array[Dictionary] = [] # who lean over the edge
 var stone := Node3D.new()
 var engraved: Array[Node3D] = []
@@ -249,13 +253,13 @@ func limb(d: RefCounted, rng: RandomNumberGenerator, at: Vector3, way: Vector3, 
 
 # The name of the game: twelve letters, hanged.
 func hang_title() -> void:
-	var rope: Material = Arena.matte(Color("8a7550"))
+	add_child(title)
 	for i in TITLE.length():
 		var on := Node3D.new()
 		var x := (i - (TITLE.length() - 1) / 2.0)
 		on.position = Vector3(x * 0.69, 6.35 + sin(i * 2.3) * 0.09, -2.3 + absf(x) * 0.07)
 		on.rotation.x = 0.5 # the letters lean out over the player
-		add_child(on)
+		title.add_child(on)
 		var tilt := Node3D.new()
 		on.add_child(tilt)
 		var one := Letters.solid(TITLE[i] if i % 2 else TITLE[i].to_lower(), 1.0, 0.21, 0.95, 0.16)
@@ -266,17 +270,9 @@ func hang_title() -> void:
 		tilt.add_child(one)
 		var ropes := []
 		for side: float in [-1.0, 1.0] if TITLE[i] not in "AVP" else [0.0]:
-			ropes.append([])
-			var from: Node3D = tilt
-			for k in 4: # one above the other, so that the rope folds when nothing holds the rope any more
-				var bit := Arena.mesh_box(Vector3(0.022, 0.34, 0.022), rope, Vector3(0, 0.162, 0))
-				var joint := Node3D.new()
-				joint.position = Vector3(side * wide * 0.3, -0.83, 0.03) if k == 0 else Vector3(0, 0.325, 0)
-				joint.add_child(bit)
-				from.add_child(joint)
-				from = joint
-				ropes[-1].append(joint)
+			ropes.append(gallows.ties(tilt, Vector3(side * wide * 0.3, -0.83, 0.03), x * 0.69 + side * wide * 0.3, x * 0.8 + side * 0.4))
 		letters.append({home = on.position, ropes = ropes, hangs = side_of(i), snaps = INF, node = tilt, swing = randf_range(-0.05, 0.05), speed = 0.0, turn = 0.0, spin = 0.0, phase = randf() * TAU, x = x * 0.69, front = one.get_meta("front"), bad = i == 7})
+	title.add_child(gallows)
 
 # Rounded at the top, block by block, with room for five lines.
 func build_stone() -> void:
@@ -741,8 +737,7 @@ func waits_for_you() -> void:
 	show()
 	strewn.open("out")
 	stone.transform = Transform3D(Basis(), Vector3(0, DEEP, -2.35))
-	for l in letters:
-		l.node.get_parent().hide()
+	title.hide()
 	for w in leaners:
 		w.zombie.hide()
 	lamp.position = Vector3(0, 0.9, -0.2)
@@ -803,15 +798,13 @@ func open(state: String) -> void:
 	shows_code = false
 	lies_over = 0.0
 	stone.transform = Transform3D(Basis(), Vector3(0, DEEP, -2.35))
-	for l in letters:
-		l.node.get_parent().visible = state == "menu"
-		l.node.get_parent().position = l.home
-		l.node.get_parent().rotation = Vector3(0.5, 0, 0)
-		l.node.position = Vector3.ZERO
-		l.snaps = INF
-		for rope: Array in l.ropes:
-			for joint: Node3D in rope:
-				joint.rotation = Vector3.ZERO
+	title.visible = state == "menu"
+	if not arena.arrival: # or the title has come down already, and stays there when the player looks into the menu in the middle of the scene
+		gallows.hangs_again()
+		for l in letters:
+			l.node.get_parent().rotation = Vector3(0.5, 0, 0)
+			l.node.position = Vector3.ZERO
+			l.snaps = INF
 	for w in leaners:
 		w.near = 0.0
 	if state != "death":
@@ -892,8 +885,8 @@ func sets_stage() -> void:
 	var late := range(letters.size()) # the letters come down behind the headstone, out of the sky the helicopter comes from, each at a different moment (the user)
 	late.shuffle()
 	for i in letters.size():
-		if letters[i].node.is_visible_in_tree():
-			letters[i].snaps = 0.3 + late[i] * 0.09 + randf() * 0.06 # all of the letters lie before the helicopter comes (LETTERS)
+		if title.is_visible_in_tree() and letters[i].snaps == INF:
+			letters[i].snaps = 0.3 + late[i] * 0.07 + randf() * 0.06 # all of the letters and ropes lie before the helicopter comes (LETTERS)
 	eye.cull_mask = 0xFFFFF
 
 func plays(delta: float) -> void:
@@ -904,7 +897,6 @@ func plays(delta: float) -> void:
 	for l in letters:
 		l.speed += (sin(clock * 9 + l.phase) + sin(clock * 5.3 + l.phase * 2)) * 11 * wash * delta
 		l.spin += sin(clock * 7 + l.phase * 3) * 14 * wash * delta
-		comes_down(l, delta)
 	swing(delta)
 	parted = move_toward(parted, 1, delta / 1.4)
 	arena.air.ambient_light_energy = lerpf(GLOOM, arena.air.ambient_light_energy, parted)
@@ -1135,11 +1127,8 @@ func drop() -> void:
 static func side_of(i: int) -> float:
 	return -1.0 if i * 5 % 3 else 1.0
 
-# One rope snaps, the letter swings on the other rope for a moment, and then falls behind the headstone, ropes and all, and stays there: nothing of the title may be in the sky
-# when the player is pulled up (the user saw the upper ends of the ropes).
+# One rope snaps far up, the letter swings on the other rope for a moment, and then falls behind the headstone and stays there, and both ropes come down after the letter (gallows.gd).
 func comes_down(l: Dictionary, delta: float) -> void:
-	if l.snaps == INF:
-		return
 	var before: float = l.snaps
 	l.snaps -= delta
 	var on: Node3D = l.node.get_parent()
@@ -1153,9 +1142,8 @@ func comes_down(l: Dictionary, delta: float) -> void:
 		return
 	var loose: float = 0.0 if l.ropes.size() < 2 else 0.32 # seconds on one rope
 	for k in l.ropes.size():
-		var free := smoothstep(0.0, 0.5, since - (loose if k == int(l.hangs > 0) else 0.0))
-		for j in 4: # the upper ends trail behind, and fold
-			l.ropes[k][j].rotation = Vector3(sin(clock * 11 + j + k * 2) * 0.35, 0, (0.5 + 0.3 * j) * (1 if k else -1)) * free
+		if not l.ropes[k].fast and since >= (loose if k == int(l.hangs > 0) else 0.0):
+			gallows.snaps(l.ropes[k])
 	if since < loose:
 		l.node.rotation.z = lerpf(l.node.rotation.z, -l.hangs * 0.75, 1 - exp(-delta * 9))
 		l.node.position = Vector3(0, -0.12 * since / loose, 0)
@@ -1170,15 +1158,14 @@ func comes_down(l: Dictionary, delta: float) -> void:
 		l.node.rotation = Vector3(0, 0, randf_range(-0.8, 0.8))
 		l.node.position = Vector3(0, 1.2, 0)
 		l.front.emission = RUST * 0.1
-		for rope: Array in l.ropes:
-			for j in 4:
-				rope[j].rotation = Vector3(-0.35 * float(j == 0), 0, randf_range(-1.4, 1.4))
 		noise("sign_iron", randf_range(0.67, 1.25))
 
 func swing(delta: float) -> void:
-	if not letters[0].node.is_visible_in_tree():
+	if not title.is_visible_in_tree():
 		return
 	for l in letters:
+		if l.snaps < INF:
+			comes_down(l, delta)
 		if l.snaps < 0: # nothing holds the letter any more
 			continue
 		var wind := sin(clock * 0.9 + l.phase) * 0.35 + sin(clock * 0.43 + l.x * 0.5) * 0.5
@@ -1189,9 +1176,11 @@ func swing(delta: float) -> void:
 		l.spin += (sin(clock * 0.6 + l.phase * 3) * 0.3 - l.turn * 5 - l.spin * 0.8 + near * 0.6) * delta
 		l.swing += l.speed * delta
 		l.turn += l.spin * delta
+		l.node.get_parent().position = l.home + Vector3.UP * lifted
 		l.node.rotation = Vector3(sin(clock * 0.7 + l.phase) * 0.03, l.turn, l.swing)
 		var dark: bool = l.bad and sin(clock * 13) + sin(clock * 5.1) > 0.75
 		l.front.emission = RUST * (0.12 if dark else 0.62 + near * 0.6 + sin(clock * 2.1 + l.x) * 0.05)
+	gallows.step(delta, lifted)
 
 # A zombie on both knees at the edge, bent over the player.
 func lean(w: Dictionary, quick: float) -> void:

@@ -201,7 +201,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 
 **Display and friends**
 - **display**: `hud` `signs` `eyes` `sight` `chest` `letters`
-- **grave**: menu, photos. `grave` `album` `console` `version` `pointer`
+- **grave**: menu, photos. `grave` `gallows` `album` `console` `version` `pointer`
 - **settings**: menu pages. `settings` `pages` `keys` `mixer` `glare`
 - **arrival**: start, the helicopter. `arrival` `copter` `pilot` `beam` `hemp`
 - **trials**: things to try. `trials` `trial_page`

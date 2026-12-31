@@ -12,7 +12,7 @@ Your hands and the box: freefall:freefall5 hand:hand ride:ride loose:sled box:bo
 New things in your hands: hand:hand3 soul:soul doll:doll loose:throws rodeo:rodeo rot:rot loose:hose wings:glides
 Hanging, flying and dying: afterlife:collector flight:flight lost:lost freefall:freefall3 rig:railings last:dying edge:ledge slab:slab4 hook:hook slab:slab5 lessons:lessons
 Crawlers, climbers and falls: worm2:mistakes start:starts crowds:crowds goals:goals heap:hunts2 slab:slab7 debt:debt heap:heap heap:rest waydown:down1 lessons:lessons3
-Crows and bosses: kaboom:kaboom rush:bell fliers:drones fliers:fliers bosses:wheel trials:trials bosses:climber arrival:arrives bosses:ram bosses:hurler tailor:tailor check:routers relay:relay colossus:giant colossus:palm
+Crows and bosses: kaboom:kaboom rush:bell fliers:drones fliers:fliers bosses:wheel trials:trials bosses:climber arrival:arrives arrival:title bosses:ram bosses:hurler tailor:tailor check:routers relay:relay colossus:giant colossus:palm
 Chaos, threads and the phone: tower:tower edge:ledge2 chaos:chaos crossing:crossing goals:wages mech:mech overboard:overboard worm:worm chaos:seams snarl:snarl threads:threads
 The way down: last:dying2 waydown:real worm2:robot signs:signs waydown:down3 slab:slab6 waydown:down2 waydown:again report:report
 Friends in tides and bells: coop:storm coop:plunge coop:plunge2 coop:bells coop:hoisted coop:called coop:crushed coop:crushed2 coop:tides coop:bang

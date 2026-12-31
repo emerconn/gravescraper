@@ -343,6 +343,7 @@ func step(delta: float) -> void:
 	clock += delta
 	var was := up
 	up = float(wants) if grave.still() else move_toward(up, float(wants), delta / WALKS)
+	grave.lifted = 16 * smoothstep(0.0, 0.45, up) # the name of the game goes up into the dark on the ropes, or the letters would hang in the crown
 	if up <= 0:
 		over = ""
 		arena.city.goes_down(0.0)
@@ -355,8 +356,6 @@ func step(delta: float) -> void:
 		grave.noise("damp_boot", randf_range(0.96, 1.13), -4)
 	looks()
 	arena.city.goes_down(up)
-	for l: Dictionary in grave.letters: # the name of the game goes up into the dark on the ropes, or the letters would hang in the crown
-		l.node.get_parent().position = l.home + Vector3.UP * 16 * smoothstep(0.0, 0.45, up)
 	points()
 	hammer(delta)
 	for id: String in things:
