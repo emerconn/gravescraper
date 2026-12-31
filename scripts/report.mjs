@@ -16,9 +16,10 @@ if (token) process.env.GH_TOKEN = token;
 
 const gh = (...words) => new Promise((done, no) => execFile('gh', words, {maxBuffer: 1e9}, (e, out) => e ? no(e) : done(out)));
 const api = async (path, left = 3) => { // GitHub doesn't know a new run for some seconds, and an error here would take away the branch of try.sh in the middle of the run
-	try { return JSON.parse(await gh('api', 'repos/{owner}/{repo}/actions/' + path)); } catch (e) { if (!left) throw e; }
-	await new Promise(r => setTimeout(r, 3000));
-	return api(path, left - 1);
+	let full = false; // GitHub answers 5,000 questions an hour, for all agents together: twelve agents used that up at one o'clock at night (2026-12-31)
+	try { return JSON.parse(await gh('api', 'repos/{owner}/{repo}/actions/' + path)); } catch (e) { full = /rate limit/.test(e.message + e.stderr); if (!left) throw e; }
+	await new Promise(r => setTimeout(r, full ? 60000 : 3000));
+	return api(path, left - (full ? 0.05 : 1) > 0 ? left - (full ? 0.05 : 1) : 0);
 };
 const [which = 'main', word] = process.argv.slice(2), wait = word === 'wait', flaky = which === 'flaky';
 const id = flaky ? 'many' : which.match(/runs\/(\d+)|^(\d{6,})$/)?.slice(1).find(Boolean) ?? (await api(`workflows/check.yml/runs?per_page=1&branch=${encodeURIComponent(which)}`)).workflow_runs[0]?.id;
@@ -118,7 +119,7 @@ if (flaky) {
 let now = await look(id);
 for (const told = new Set(); now.late || wait && !now.over; now = await look(id)) {
 	for (const b of now.broken) if (!told.has(b.what)) { told.add(b.what); console.log('BROKEN ' + list(b).slice(2)); }
-	await new Promise(r => setTimeout(r, now.late ? 2000 : 10000));
+	await new Promise(r => setTimeout(r, process.env.GITHUB_ACTIONS ? now.late ? 2000 : 10000 : 20000));
 }
 if (word && !wait) {
 	const all = now.suites.filter(s => s.name === word), bad = all.filter(s => !s.well || s.lines.some(l => l.startsWith('ONCE')));
