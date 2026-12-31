@@ -11,9 +11,9 @@ paths:
   - "test/duels.gd"
 ---
 
-# The four bosses
+# The five bosses
 
-Every fifth floor (`BOSS_EVERY`) has a boss with three phases: the ram, the hurler, the Climber or the wheel. The most important thing to keep: every attack has a warning the player can see, and an answer (a step aside, a jump, a wall, a dodge). Issue #4 has the user's ideas and what every boss needs. The Climber has [a separate note](climber.md).
+Every fifth floor (`BOSS_EVERY`) has a boss with three phases: the ram, the hurler, the Climber, the wheel or [THE TAILOR](tailor.md). The most important thing to keep: every attack has a warning the player can see, and an answer (a step aside, a jump, a wall, a dodge). Issue #4 has the user's ideas and what every boss needs. The Climber has [a separate note](climber.md).
 
 ## Files
 

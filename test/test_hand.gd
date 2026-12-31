@@ -253,6 +253,7 @@ func pairs(a, p) -> void:
 		sawing = func() -> void: p.holds.take("sawing", Holder.new()),
 		handless = func() -> void: p.holds.take("handless", Holder.new()),
 		strap = func() -> void: p.holds.take("strap", Holder.new()),
+		small = func() -> void: p.holds.take("small", Holder.new()), # as small as a rat (tiny.gd)
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of the holds is tried")
@@ -303,7 +304,7 @@ func pairs(a, p) -> void:
 				p.stab.finish()
 			clear(a)
 			p.flight.ends()
-			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "wrist", "slope", "ankle", "claw", "bad", "sawing", "handless", "strap", "gullet", "bench", "airborne", "sled", "lug", "load", "rodeo", "hose"] + arm:
+			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "wrist", "slope", "ankle", "claw", "bad", "sawing", "handless", "strap", "small", "gullet", "bench", "airborne", "sled", "lug", "load", "rodeo", "hose"] + arm:
 				p.holds.drop(id)
 			if p.axe: # the axe would come back out of the player's belt
 				p.holds.drop("axe")

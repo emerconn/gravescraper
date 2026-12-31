@@ -4,7 +4,7 @@ extends RefCounted
 
 const DEATHS := ["", "EATEN BY THE SLOWEST ONE", "NOT FAST ENOUGH", "SWALLOWED ACID", "HUGGED A HOST", "FOLLOWED A PRIEST", "MET THE FLOCK OF FOUR", "ARGUED WITH A BRUTE", "KISSED A PARASITE", "HIT BY A STATUE",
 	"WENT TO A FUNERAL", "THE TOWER FELL ON TOP", "NOBODY WAS NEAR", "STOOD UNDER A BALLOON", "KILLED BY A BIRD", "FORGOT THE EDGE", "STOOD UNDER THE NEXT FLOOR", "FED THE WORM", "RODE THE BOMB HOME"] # the further down, the more stupid: of several falls in one climb the most stupid counts
-const BY := {walker = 1, runner = 2, spitter = 3, host = 4, summoner = 5, necromancer = 5, wheel = 6, brute = 7, leech = 8, gargoyle = 9, boss = 10, hurler = 10, climber = 10, heap = 10, floater = 13, crow = 14}
+const BY := {walker = 1, runner = 2, spitter = 3, host = 4, summoner = 5, necromancer = 5, wheel = 6, brute = 7, leech = 8, gargoyle = 9, boss = 10, hurler = 10, tailor = 10, climber = 10, heap = 10, floater = 13, crow = 14}
 const BURIED := 11
 const ALONE := 12
 const EDGE := 15

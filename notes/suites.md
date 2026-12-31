@@ -23,6 +23,7 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `fliers`, `drones`, `mech` | `test_fliers.gd`, `test_mech.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
 | `kaboom`, `topple` | `test_kaboom.gd` | KABOOM, topple |
 | `giant`, `palm` | `test_colossus.gd` | The giant's visits, and the hand |
+| `tailor` | `test_tailor.gd` | THE TAILOR, and a tiny player |
 | `freefall` to `freefall5` | `test_freefall.gd` | Free fall |
 | `worm`, `throat`, `burst`, `meal`, `mistakes`, `robot` | `test_worm*.gd` | Worm |
 | `bowels`, `mouths` | `test_bowels.gd`, `coop` | The floor made of flesh: mouths, wounds that close, the heart, alone and with a friend |
@@ -55,7 +56,7 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `report`, `settings` | `test_report.gd`, `test_settings.gd` | The report a friend saves. Settings and menu pages |
 | `chaos`, `seams`, `snarl` | `test_chaos.gd` | A bot and the console do everything. `snarl`: ropes |
 | `climb`, `fight`, `join`, `down`, `stalls` | `coop` | Two climb together. Three fight. A friend joins. A friend goes down |
-| `kinds`, `wings`, `faces`, `chiefs` | `coop` | Special enemies, fliers, parasites and bosses, the same for both |
+| `kinds`, `wings`, `faces`, `chiefs`, `tinies` | `coop` | Special enemies, fliers, parasites and bosses, the same for both |
 | `shows`, `walls`, `bang` | `coop` | What one player does or breaks, the friend sees |
 | `storm`, `amid3`, `amid4` | `coop` | Three break everything. A friend joins amid lightning or worm |
 | `hoisted`, `plunge`, `plunge2`, `crushed` to `crushed5`, `tides`, `called`, `bridges`, `giants`, `studio` | `coop` | Crane, falling floor, slab, tides, bell, bridge and giant, the same for all |

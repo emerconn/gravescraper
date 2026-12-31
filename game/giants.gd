@@ -10,6 +10,8 @@ const BUILDS := {
 		thigh = [Vector3(0.36, 0.42, 0.4), Vector3i(6, 7, 6)], shin = [Vector3(0.32, 0.38, 0.48), Vector3i(5, 7, 8)], arm = [Vector3(0.4, 0.46, 0.42), Vector3i(6, 7, 6)], hand = [Vector3(0.38, 0.62, 0.4), Vector3i(6, 10, 6)]},
 	hurler = {chest = [Vector3(1.12, 0.84, 0.86), Vector3i(16, 12, 12)], head = [Vector3(0.4, 0.44, 0.42), Vector3i(15, 16, 15)], hips = [Vector3(0.74, 0.32, 0.58), Vector3i(10, 5, 8)],
 		thigh = [Vector3(0.36, 0.42, 0.4), Vector3i(6, 7, 6)], shin = [Vector3(0.3, 0.38, 0.46), Vector3i(5, 7, 8)], arm = [Vector3(0.36, 0.48, 0.38), Vector3i(6, 8, 6)], hand = [Vector3(0.34, 0.6, 0.36), Vector3i(6, 10, 6)]},
+	tailor = {chest = [Vector3(0.66, 0.84, 0.44), Vector3i(14, 18, 10)], head = [Vector3(0.34, 0.46, 0.38), Vector3i(15, 20, 16)], hips = [Vector3(0.5, 0.32, 0.4), Vector3i(10, 6, 8)],
+		thigh = [Vector3(0.2, 0.42, 0.23), Vector3i(4, 8, 5)], shin = [Vector3(0.18, 0.38, 0.42), Vector3i(4, 8, 9)], arm = [Vector3(0.18, 0.46, 0.2), Vector3i(4, 9, 4)], hand = [Vector3(0.19, 0.64, 0.2), Vector3i(4, 13, 4)]},
 }
 const BONE := Color("cdbf9c")
 const RAW := Color("571110")
@@ -23,6 +25,7 @@ static func color(kind: String, part: String, c: Vector3i, d: Vector3i, s: Dicti
 	match kind:
 		"boss": return keeper(part, p, s, rng)
 		"hurler": return butcher(part, p, s, rng)
+		"tailor": return tailor(part, p, s, rng)
 	return null
 
 # Smooth lumps that are the same everywhere, for bruises and veins.
@@ -223,6 +226,130 @@ static func butcher(part: String, p: Vector3, s: Dictionary, rng: RandomNumberGe
 			return flesh(p, s, rng, 0.05)
 	return null
 
+# --- The tailor of the dead: thin, polite, in a coat sewn from the skins of many people, with a doll's face of porcelain ---
+
+const HIDES := ["7d5f4b", "5f5046", "8b7257", "54403f", "94806c", "4c4a44", "6f4f3c"]
+const CHINA := Color("c9c2b2")
+
+# One patch of the coat, with a seam all around. across: which way around the body, high: how high.
+static func patch(across: float, high: float) -> Color:
+	var at := Vector2(across * 1.9 + floorf(high * 2.3) * 0.37, high * 2.3)
+	var cell := at.floor()
+	var off := at - cell
+	if minf(off.x, off.y) < 0.13:
+		return Color("120b09") if int((across + high) * 23) % 2 else Color("3a1512") # thread, and what the thread pulls together
+	return Color(HIDES[posmod(int(cell.x) * 3 + int(cell.y) * 5, HIDES.size())]) * 0.62
+
+static func tailor(part: String, p: Vector3, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
+	var x := absf(p.x)
+	match part:
+		"chest":
+			var wide := lerpf(0.68, 1.0, smoothstep(-0.7, 0.7, p.y)) # a waist, and padded shoulders
+			if pow(x / wide, 3.4) + pow(absf(p.z) / lerpf(0.75, 1.0, smoothstep(-0.6, 0.6, p.y)), 3) > 1.05:
+				return null
+			if p.z < -0.45 and x < 0.3 - 0.12 * p.y: # a waistcoat, with buttons of bone
+				if x < 0.09 and int((p.y + 1) * 9) % 3 == 1:
+					return Color("b9ad8c")
+				return Color("4a1014") if int((p.x + 1) * 13) % 2 else Color("38090d")
+			return patch(p.x + p.z, p.y)
+		"head":
+			if pow(x, 2.6) + pow(absf(p.z), 2.8) + pow(absf(p.y), 3.4) > 1.2 or p.y < -0.6 and p.z > 0.2:
+				return null
+			if p.z > -0.35: # hair, combed flat with a parting
+				return Color("0c0908") if absf(p.x + 0.35) < 0.07 and p.y > 0.6 else Color("17110e") * rng.randf_range(0.8, 1.3)
+			if p.y > 0.72:
+				return Color("17110e")
+			if Vector2((x - 0.42) * 1.0, (p.y - 0.12) * 1.3).length() < 0.3: # buttons for eyes, with four holes
+				var hole := Vector2(absf(x - 0.42) - 0.09, absf(p.y - 0.12) - 0.08).length() < 0.07
+				return Color("050303") if hole else Color("1b1512")
+			if p.z < -0.6 and absf(p.y + 0.5 - 0.2 * x * x) < 0.05 and x < 0.62: # a smile, sewn shut
+				return Color("5a0f10")
+			if p.z < -0.6 and absf(p.y + 0.5 - 0.2 * x * x) < 0.13 and x < 0.6 and int((p.x + 1) * 9) % 2:
+				return Color("140c0a")
+			if x > 0.5 and x < 0.85 and absf(p.y + 0.18) < 0.16: # painted cheeks
+				return CHINA.lerp(Color("8c2f33"), 0.55)
+			if absf(sin(p.x * 5 + sin(p.y * 4) * 2)) < 0.05: # cracks
+				return CHINA * 0.45
+			return CHINA * (0.94 + 0.06 * p.y)
+		"hips":
+			return null if x > 0.85 and absf(p.z) > 0.75 else patch(p.x + p.z, p.y * 0.4 - 1.5)
+		"thigh", "shin":
+			if part == "shin" and p.z < -0.2 and p.y > -0.55 or x > 0.7 and absf(p.z) > 0.8:
+				return null
+			if part == "shin" and p.y < -0.55: # polished shoes, long and pointed
+				return null if p.z < -0.75 and x > 0.55 else Color("0d0b0c") if p.y > -0.85 else Color("2a1c12")
+			return Color("26262b") if int((p.x + 1) * 4.1 + (p.z + 1) * 3.1) % 2 else Color("15151a") # pinstripes
+		"arm":
+			return null if x > 0.7 and absf(p.z) > 0.7 else patch(p.x + p.z * 0.7 + 3.0, p.y * 0.8)
+		"hand":
+			if p.y > 0.15:
+				return null if x > 0.75 and absf(p.z) > 0.75 else patch(p.x + p.z + 5.0, p.y * 0.7)
+			if p.y > 0.0:
+				return Color("a9a28f") # a cuff, once white
+			if p.y < -0.75: # thimbles
+				return null if x > 0.5 and absf(p.z) > 0.5 else Color("7d8288")
+			return null if (x > 0.62 or absf(p.z) > 0.62) and p.y > -0.35 else flesh(p, s, rng, 0.0).lerp(Color("a99f92"), 0.6)
+	return null
+
+# The tails of the coat, down to the calves, with a pocket from which a doll looks out.
+static func tails() -> Array:
+	var all := []
+	for k in 9:
+		var a := lerpf(-2.35, 2.35, k / 8.0)
+		for row in 3:
+			var out := 0.25 + 0.05 * row
+			all.append([patch(k * 0.31, row * 0.5 + 2.0), Vector3(0.17, 0.26, 0.03), Vector3(sin(a) * out, -0.2 - row * 0.24, cos(a) * out * 0.85), Vector3(-0.14 * cos(a), a, 0)])
+	for side: float in [-1, 1]:
+		all.append(["2c2019", Vector3(0.18, 0.16, 0.04), Vector3(side * 0.31, -0.24, -0.05), Vector3(0, side * 1.4, 0)])
+		all.append([["a08a6e", "82837c"][int(side > 0)], Vector3(0.07, 0.08, 0.07), Vector3(side * 0.335, -0.13, -0.05)])
+		all.append([["6e2626", "3f4a68"][int(side > 0)], Vector3(0.04, 0.13, 0.04), Vector3(side * 0.36, -0.17, -0.12), Vector3(0.5, 0, side * 0.6)])
+	return all
+
+# What a tailor needs: the tape around the neck, spools across the back, a cushion full of pins on the arm.
+static func kit() -> Array:
+	var all := []
+	for side: float in [-1, 1]:
+		for k in 8:
+			all.append([["b8a23c", "a8902f"][k % 2], Vector3(0.055, 0.085, 0.014), Vector3(side * (0.13 + 0.012 * k), 0.4 - k * 0.083, -0.24 - 0.012 * sin(k * 0.8)), Vector3(0.05, 0, side * 0.12)])
+			all.append(["1a1610", Vector3(0.03, 0.01, 0.018), Vector3(side * (0.13 + 0.012 * k), 0.42 - k * 0.083, -0.241 - 0.012 * sin(k * 0.8)), Vector3(0.05, 0, side * 0.12)])
+	all.append(["b8a23c", Vector3(0.34, 0.05, 0.05), Vector3(0, 0.44, -0.05)])
+	all.append(["3b2a1a", Vector3(0.62, 0.045, 0.06), Vector3(0, 0.12, 0.25), Vector3(0, 0, 0.32)])
+	for k in 5:
+		var at := Vector3(-0.24 + k * 0.12, 0.05 + k * 0.04 + 0.1, 0.27)
+		all.append([["c8b98a", "1d1a18", "27402f", "2b3358", "8a8f96"][k], Vector3(0.085, 0.14, 0.085), at, Vector3(0, 0.4, 0.32)])
+		for end: float in [-1, 1]:
+			all.append(["4c3a26", Vector3(0.11, 0.025, 0.11), at + Vector3(-0.026 * end, 0.078 * end, 0), Vector3(0, 0.4, 0.32)])
+	return all
+
+static func cushion() -> Array:
+	var all := [["6e1216", Vector3(0.13, 0.1, 0.13), Vector3.ZERO], ["8a1a1e", Vector3(0.09, 0.13, 0.09), Vector3.ZERO]]
+	for k in 9:
+		var a := k * 2.4
+		var out := Vector3(sin(a) * 0.05, 0.08, cos(a) * 0.05)
+		all.append(["aab2b8", Vector3(0.007, 0.09, 0.007), out, Vector3(cos(a) * 0.4, 0, -sin(a) * 0.4)])
+		all.append([["d8d0c0", "b8a23c", "2b3358"][k % 3], Vector3.ONE * 0.018, out * 1.6, Vector3.ZERO])
+	return all
+
+# As long as a lance, with an eye that a rope goes through.
+static func needle() -> Array:
+	var all := []
+	for k in 7:
+		var thick := lerpf(0.045, 0.012, k / 6.0)
+		all.append([Arena.Paint.thing("steel", Color(["5d666d", "6b757d"][k % 2]), 0.8, 0.35), Vector3(thick, 0.21, thick), Vector3(0, -0.3 - k * 0.2, 0)])
+	var steel := Arena.Paint.thing("steel", Color("6b757d"), 0.8, 0.35)
+	all.append_array([[steel, Vector3(0.02, 0.16, 0.05), Vector3(-0.022, -0.1, 0)], [steel, Vector3(0.02, 0.16, 0.05), Vector3(0.022, -0.1, 0)], [steel, Vector3(0.06, 0.03, 0.05), Vector3(0, -0.02, 0)]])
+	return all
+
+static func shears() -> Array:
+	var all := []
+	for side: float in [-1, 1]:
+		all.append(["8a9298", Vector3(0.045, 0.62, 0.02), Vector3(side * 0.09, -0.5, 0.012 * side), Vector3(0, 0, side * 0.2)])
+		all.append(["c2cad0", Vector3(0.012, 0.6, 0.012), Vector3(side * 0.065, -0.5, 0.012 * side), Vector3(0, 0, side * 0.2)])
+		all.append(["2c2420", Vector3(0.12, 0.04, 0.04), Vector3(side * 0.07, -0.02, 0)])
+		all.append(["2c2420", Vector3(0.04, 0.14, 0.04), Vector3(side * 0.12, -0.08, 0)])
+	all.append(["565b60", Vector3(0.05, 0.05, 0.06), Vector3(0, -0.2, 0)])
+	return all
+
 # --- What the bosses wear. Boxes: [colour, size, middle, turn] ---
 
 # Over the hurler's head, and hollow: shoot a hole in the sack and the player sees the head inside. The sack bulges, and is tied at the neck.
@@ -281,7 +408,7 @@ static func hook() -> Array:
 
 # Everything the bosses wear, so nothing has to be put together in the middle of a fight.
 static func wear() -> Dictionary:
-	return {bell = bell(), bell0 = bell(0), bell1 = bell(1), crosses = crosses(), shackles = shackles(), apron = apron(), hooks = hooks(), hook = hook(), girders = girders(), heart = heart(), nerve = nerve()}
+	return {bell = bell(), bell0 = bell(0), bell1 = bell(1), crosses = crosses(), shackles = shackles(), apron = apron(), hooks = hooks(), hook = hook(), girders = girders(), heart = heart(), nerve = nerve(), tails = tails(), kit = kit(), cushion = cushion(), needle = needle(), shears = shears()}
 
 # What a ram's eye hangs on, down from the socket.
 static func nerve() -> Array:

@@ -57,6 +57,7 @@ const ALL := {
 	sled = {rank = 3, needs = LEGS, leaves = LOOK | SHOOT | USE | HURT, pace = 0.0}, # the player slides over the floor on a dead enemy (sled.gd)
 	sleeve = {rank = 3, needs = LEGS | LEFT, leaves = DODGE | LOOK | SHOOT | HURT}, # a zombie the player pushed over the edge, and the zombie hangs on the player's sleeve (brink.gd)
 	slope = {rank = 4, needs = LEGS, leaves = LOOK | SHOOT | USE | HURT}, # you slide down a slab, or the front of the tower (collapse.gd)
+	small = {rank = 1, needs = 0, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # as small as a rat, the player can't use anything made for people (tiny.gd)
 	wrist = {rank = 3, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # of a friend who hangs there (wrist.gd)
 	pocket = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true}, # something on 3 or 4 (kit.gd)
 	bench = {rank = 2, needs = LEGS | LEFT | RIGHT, leaves = LOOK | HURT, pace = 0.0, away = true}, # the player's gun lies on the workbench (bench.gd)

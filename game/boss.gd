@@ -9,8 +9,8 @@ extends RefCounted
 
 const Arena := preload("res://game/arena.gd")
 const Wreck := preload("res://game/wreck.gd")
-const KINDS := ["boss", "hurler", "climber", "wheel"]
-const NAMES := {boss = "THE GRAVEKEEPER", hurler = "THE BUTCHER", climber = "THE CLIMBER", wheel = "THE CHOIR"}
+const KINDS := ["boss", "hurler", "climber", "wheel", "tailor"]
+const NAMES := {boss = "THE GRAVEKEEPER", hurler = "THE BUTCHER", climber = "THE CLIMBER", wheel = "THE CHOIR", tailor = "THE TAILOR"}
 const STRONG := [3800, 12500, 18500, 18000, 13000] # health on floors 5, 10, 15, 20 and from 25 on
 const EASY := {hurler = 1.3} # always in the open and always near, so nearly every shot hits: without more health the fight would be over in two thirds of the time
 const THICK := [0.05, 0.02] # share of the boss's health, on floor 5 and from floor 10 on

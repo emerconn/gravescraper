@@ -32,7 +32,7 @@ static func prepare(piece: Dictionary) -> void:
 	piece.paint = piece.paint.duplicate()
 
 # For which patterns a face gives way evenly, and not one half first. Worked out by trying a hundred for each face.
-const SALTS := {"boss head": 80, "hurler head": 17, "climber head": 80, "wheel eye": 17}
+const SALTS := {"boss head": 80, "hurler head": 17, "climber head": 80, "wheel eye": 17, "tailor head": 17}
 
 # How much a block stands, 0 to 1. mid: where the block is, -0.5 to 0.5.
 static func grain(mid: Vector3, i: int, salt: float) -> float:
@@ -155,6 +155,8 @@ static func is_face(kind: String, part: String, p: Vector3) -> bool:
 			return p.z < -0.5 and p.y > -0.75 and p.y < -0.25 or p.z < -0.78 and p.y > 0.0 and p.y < 0.42 and x > 0.16 and x < 0.7
 		"hurler head":
 			return p.z < -0.5 and p.y < 0.62 and x < 0.42 + 0.16 * sin((p.y + 1) * 1.9) or p.z < -0.75 and x > 0.55 and x < 0.92 and p.y > 0.1 and p.y < 0.45
+		"tailor head":
+			return p.z < -0.35 and Vector2((x - 0.42), (p.y - 0.12) * 1.3).length() < 0.3 or p.z < -0.6 and x < 0.62 and absf(p.y + 0.5) < 0.16
 		"climber head":
 			return p.y < -0.42 and p.z < 0.25 or p.z < -0.35 and Vector2(x - 0.4, (p.y - 0.14) * 1.12).length() < 0.38
 		"climber jaw":
@@ -263,6 +265,18 @@ static func by_hand(whose: String, phase: int, p: Vector3, i: int) -> int:
 				return GONE
 			elif p.y > 0.2 and p.z > -0.7:
 				return UNDER + 2 if x < 0.62 and p.z < 0.7 else UNDER + 1
+		"tailor head": # the porcelain breaks: first half of the face, then all of the porcelain, and then the head
+			var edge := p.x * 0.9 + 0.18 * sin(p.y * 6) + 0.1 * (chips - 2)
+			if phase < 3 and p.z < -0.5 and (edge > 0.1 or phase == 2):
+				if p.z < -0.86:
+					return GONE
+				if p.y < -0.28 and p.y > -0.72: # teeth, too many, where the smile was
+					return UNDER + 4 if int((p.x + 1) * 8) % 2 else UNDER + 3
+				if Vector2((x - 0.42), (p.y - 0.12) * 1.3).length() < 0.3:
+					return UNDER + 3
+				return RAW if chips < 3 else BARE
+			if phase == 3 and p.y > -0.1 + 0.12 * (chips - 2):
+				return GONE if p.y > 0.3 else UNDER + 2
 		"hurler head": # split from the brow to the chin already
 			if phase == 1: # the scalp stuck to the sack, and an ear
 				var scalp := lump(p, Vector3(-0.45, 1.05, -0.45), Vector3(0.75, 0.42, 0.75), i)

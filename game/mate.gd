@@ -70,6 +70,8 @@ var sled := 0 # the dead enemy the friend slides on (sled.gd)
 var rode_at := Vector3.ZERO # and where the friend was a step ago
 var mount: Node3D # the brute the friend sits on (ride.gd)
 var hanging := false # from the edge, by one hand (edge.gd)
+var shrunk := false # as small as a rat (tiny.gd),
+var big := 1.0 # and how big the friend is right now
 var aloft := 0 # off the ground (flight.gd): 1 a gravity gun has the friend, 2 through the air
 var sign := Label3D.new()
 var staff_lit := Vector3.INF # where the light of the friend's staff was last
@@ -148,12 +150,12 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 	out[3] = int(p.gun.visible and p.stowed < 0.5) | int(p.limbs.arms[0][0].visible) << 1 | int(p.limbs.arms[1][0].visible) << 2 | int(p.down) << 3 | int(is_away) << 4 | int(is_up) << 5 | int(p.suit != null and not p.limbs.hips.visible) << 6 | int(p.reach.in_there()) << 7
 	out[4] = floor_now & 255
 	out[12] = parts_as(g.id, g.get("extras", {}))
-	out[5] = int(p.edge.how in ["over", "hangs", "up"]) | (1 if p.flight.how == "lifted" else 2 if p.flight.how or p.edge.how == "falls" or p.arena.freefall.how == "falls" or p.last.sinks_at > 0 or p.holds.has("rodeo") else 0) << 1 | int(p.last.lead() != null) << 3 | p.rot.stage() << 4
+	out[5] = int(p.edge.how in ["over", "hangs", "up"]) | (1 if p.flight.how == "lifted" else 2 if p.flight.how or p.edge.how == "falls" or p.arena.freefall.how == "falls" or p.last.sinks_at > 0 or p.holds.has("rodeo") else 0) << 1 | int(p.last.lead() != null) << 3 | p.rot.stage() << 4 | int(p.tiny.on()) << 7
 	var feet := stands_at(p)
 	put_place(out, 6, feet - Vector3.UP * Arena.floor_y(floor_now))
 	var i := START
 	for n: Node3D in nodes_of(p.limbs) + [p.hands[0], p.hands[-1]]:
-		var t := n.global_transform
+		var t: Transform3D = p.tiny.usual(n.global_transform)
 		put_small(out, i, t.origin - feet)
 		put_turn(out, i + 6, t.basis.get_rotation_quaternion())
 		i += 12
@@ -233,7 +235,7 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 		out.resize(at + 14)
 		out[at] = maxi(held_prop[0], 0)
 		out[at + 1] = held_prop[1]
-		put_small(out, at + 2, held_prop[2].global_position - stands_at(p))
+		put_small(out, at + 2, p.tiny.usual(held_prop[2].global_transform).origin - stands_at(p))
 		put_turn(out, at + 8, held_prop[2].global_basis.orthonormalized().get_rotation_quaternion())
 	return out
 
@@ -322,6 +324,7 @@ func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArr
 	aloft = b[5] >> 1 & 3
 	hauled = b[5] & 8
 	Rot.dress(body, b[5] >> 4 & 7)
+	shrunk = b[5] & 128
 	var where: Array[Transform3D] = []
 	for i in PARTS + 2:
 		where.append(Transform3D(Basis(turn_of(b, START + i * 12 + 6)), small(b, START + i * 12)))
@@ -390,6 +393,11 @@ func run(delta: float) -> void:
 		for which: int in [0, 2]:
 			if loose.has(which):
 				loose[which].hide()
+	big = move_toward(big, Arena.Player.Tiny.SMALL if shrunk else 1.0, delta / Arena.Player.Tiny.TAKES)
+	if big < 1.0: # all of the friend, smaller around the friend's feet
+		var by := Transform3D(Basis.from_scale(Vector3.ONE * big), global_position * (1 - big))
+		for n: Node3D in parts + guns + loose.values().filter(is_instance_valid):
+			n.global_transform = by * n.global_transform
 	fly(delta)
 	sign.position = parts[-1].global_position - global_position + Vector3.UP * 0.42
 	var near: float = parts[-1].global_position.distance_to(arena.player.camera.global_position)

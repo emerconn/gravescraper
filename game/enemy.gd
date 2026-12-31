@@ -45,6 +45,7 @@ const KINDS := {
 	gargoyle = {health = 150, speed = 2.2, points = 500}, # gargoyle.gd
 	boss = {health = 0, speed = 1.7, points = 1500}, # Boss.health says how strong bosses are
 	hurler = {health = 0, speed = 1.7, points = 2500},
+	tailor = {health = 0, speed = 1.9, points = 2500}, # tailor.gd
 }
 const COMMON := ["walker", "runner", "spitter", "host"] # who comes in crowds
 const ROBED := ["summoner", "necromancer"]
@@ -311,7 +312,7 @@ func glides(on := true) -> void:
 func _ready() -> void:
 	add_to_group("enemies")
 	var stats: Dictionary = KINDS[kind]
-	throat = {"walker": 0.88, "runner": 1.08, "spitter": 1.2, "host": 0.76, "brute": 0.6, "summoner": 0.8, "necromancer": 0.7, "floater": 0.62, "gargoyle": 0.55, "boss": 0.64, "hurler": 0.55}[kind] * randf_range(0.94, 1.06)
+	throat = {"walker": 0.88, "runner": 1.08, "spitter": 1.2, "host": 0.76, "brute": 0.6, "summoner": 0.8, "necromancer": 0.7, "floater": 0.62, "gargoyle": 0.55, "boss": 0.64, "hurler": 0.55, "tailor": 0.95}[kind] * randf_range(0.94, 1.06)
 	max_health = int(stats.health * toughness(arena.wave))
 	boss = kind in BOSSES
 	if boss:
@@ -321,7 +322,7 @@ func _ready() -> void:
 			max_health = arena.coop.more(max_health)
 	health = max_health
 	points = stats.points
-	slams = kind in ["brute", "hurler", "boss"]
+	slams = kind in ["brute", "hurler", "boss", "tailor"]
 	damage = mini(12 + arena.wave / 2, 25)
 	if kind == "hurler":
 		damage = 38

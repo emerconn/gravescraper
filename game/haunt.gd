@@ -62,6 +62,7 @@ const BOTH := 3 # of the HURTS at once
 const SHOW := 44 # zombies in one picture
 const PUPPETS := Arena.Enemy.PEOPLE + ["brute"] # who can hang on strings
 const KINDS := ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer", "floater", "gargoyle", "boss", "hurler", "climber", "wheel", "crow", "leech", "heap"] # the same list as in tower.html, and full: a kind has four bits
+const AS := {tailor = "boss"} # the kinds that the page draws as another kind, because the list is full
 # What has happened since the last picture: [which, where, how much]
 const HURT := 1
 const DIED := 2
@@ -2345,7 +2346,7 @@ func picture() -> PackedByteArray:
 	for e: Node3D in near_enemies:
 		var held := touches.any(func(t: Dictionary) -> bool: return t.what == "hold" and t.get("who") == e and t.step == 1)
 		out.append(handle_of(e))
-		out.append(maxi(KINDS.find(e.kind), 0) | int(e.crawling) << 4 | int(e.rising > 0) << 5 | int(held) << 6 | int(e.frenzy > 0) << 7)
+		out.append(maxi(KINDS.find(AS.get(e.kind, e.kind)), 0) | int(e.crawling) << 4 | int(e.rising > 0) << 5 | int(held) << 6 | int(e.frenzy > 0) << 7)
 		place.call(e.position)
 		turned.call(e.rotation.y)
 	var off := 0 # and which lamps the tower is holding

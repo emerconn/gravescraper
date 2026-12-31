@@ -35,6 +35,7 @@ const MEETS := Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT # what sto
 const Graft := preload("res://game/graft.gd")
 const Rot := preload("res://game/rot.gd")
 const Wings := preload("res://game/wings.gd")
+const Tiny := preload("res://game/tiny.gd")
 const Loadout := preload("res://game/loadout.gd")
 const Shots := preload("res://game/shots.gd")
 const Glutton := preload("res://game/glutton.gd")
@@ -198,6 +199,7 @@ var axe: RefCounted # that the player pulled out of an enemy (axe.gd), in the ha
 var graft := Graft.new(self) # a dead enemy's arm, on the player's arm
 var wings := Wings.new(self) # a dead gargoyle's, on the player's back
 var rot := Rot.new(self) # what a bite has done to the player's left hand
+var tiny := Tiny.new(self) # as small as a rat (THE TAILOR)
 
 # A weight on a spring: the weight lags, overshoots a little and settles.
 class Spring:
@@ -303,6 +305,7 @@ func _physics_process(delta: float) -> void:
 		arena.arrival.drive(delta)
 		return
 	holds.step()
+	tiny.step(delta)
 	if suit: # the iron coffin moves the player
 		suit.drive(delta)
 		graft.hides()
@@ -347,7 +350,7 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("jump") and is_on_floor():
 			holds.drop("throat") # you don't jump with 70 kilos on your arm
 		if Input.is_action_pressed("jump") and is_on_floor() and holds.can_you(Holds.JUMP) and not hurdle.vault() and not edge.vault():
-			velocity.y = JUMP
+			velocity.y = JUMP * tiny.hop()
 			edge.jumped = true
 			arena.hud.did("jump")
 			stamina -= 0.06 * float(sprinting)
@@ -363,14 +366,14 @@ func _physics_process(delta: float) -> void:
 		smith.step(delta)
 		if held_for > 0:
 			speed *= weapon().stats.get("walk", 1.0)
-		speed *= (1 - aim * 0.4) * (0.85 if climb > 0.5 else 1.0)
+		speed *= (1 - aim * 0.4) * (0.85 if climb > 0.5 else 1.0) * tiny.hurry()
 		if move and Engine.get_physics_frames() % 4 == 0:
 			edge.sways(basis * Vector3(move.x, 0, move.y))
 			arena.hud.did("walk")
 	var flies := velocity
 	var flat := walk(basis * Vector3(move.x, 0, move.y) * speed, delta)
 	if dodging > 0:
-		flat = lunge(delta)
+		flat = lunge(delta) * tiny.hurry()
 	if fall.helpless():
 		flat = fall.push()
 	flat = arena.lean.takes(flat, delta)
@@ -389,7 +392,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		if arena.coop:
 			velocity = arena.coop.elbow(velocity)
-		if not edge.how and not smith.haul and not dragged and not fall.helpless() and not down and not arena.over:
+		if not edge.how and not smith.haul and not dragged and not fall.helpless() and not down and not arena.over and not tiny.is_small(): # a tiny player runs between the legs
 			velocity = sled.aims(bulk.on_foot(velocity, move != Vector2.ZERO, delta))
 	var falling := velocity.y
 	if edge.how:
@@ -425,7 +428,7 @@ func _physics_process(delta: float) -> void:
 	lean_out(delta)
 	ledge.step(delta)
 	peer.step(delta)
-	move_head(delta, flat.length() / SPEED * (0.5 if dodging > 0 else 1.0)) # one long stride
+	move_head(delta, flat.length() / SPEED / tiny.fast() * (0.5 if dodging > 0 else 1.0)) # one long stride
 	reach.pose()
 	move_weapon(delta)
 	move_grip(delta)
@@ -441,7 +444,7 @@ func _physics_process(delta: float) -> void:
 	limbs.clears(delta)
 	shown_was = shown
 	shown = [position, head.position, head.rotation - carry.at * arena.hud.movement.value, gun.transform]
-	limbs.step(delta)
+	tiny.shows(limbs.step.bind(delta), position)
 	near.step(delta)
 	flash_mesh.position.z = weapon().stats.muzzle + hands[hand].position.z
 	flash_mesh.visible = flash_time > 0
@@ -488,7 +491,7 @@ func _process(delta: float) -> void:
 	rot.poses()
 	reach.shown_at(position + behind, t)
 	graft.flow(delta)
-	limbs.show_at(position + behind, t)
+	tiny.shows(limbs.show_at.bind(position + behind, t), position + behind)
 	rot.draws()
 	wings.show_at(position + behind, delta)
 	reach.show_held()
@@ -520,7 +523,7 @@ func walk(want: Vector3, delta: float) -> Vector3:
 
 # What speeds you up or stops you leaves your head and your gun behind for a moment.
 func jolt() -> void:
-	var by := (basis.inverse() * (velocity - velocity_was) * Vector3(1, 0, 1)).limit_length(2)
+	var by := (basis.inverse() * (velocity - velocity_was) * Vector3(1, 0, 1) * tiny.k).limit_length(2)
 	velocity_was = velocity
 	body.speed -= by * 0.3
 	neck.speed += Vector3(-by.z * 0.13, 0, by.x * 0.06)
@@ -766,7 +769,7 @@ func move_head(delta: float, run: float) -> void:
 	else:
 		bob += delta * 2.2 # legs keep moving a little
 		in_air += delta
-	var here := basis.inverse() * velocity
+	var here := basis.inverse() * velocity * tiny.k
 	var spin := turned / delta # radians a second
 	# How you come up over the foot you stand on, and sink onto the next. On stairs all the climbing is in the push.
 	var over := absf(sin(bob))
@@ -824,7 +827,7 @@ func move_weapon(delta: float) -> void:
 	var raised := smoothstep(0, 1, aim)
 	# Held in one hand the gun hangs over a little. Against a wall the gun goes up and back, instead of into the wall.
 	var held_by_one := smoothstep(0, 1, limbs.out) * (1 - one.much) # with nothing else for the other hand to do, or onehand.gd moves the gun
-	var long: float = 0.65 - weapon().stats.muzzle * 0.65
+	var long: float = (0.65 - weapon().stats.muzzle * 0.65) * tiny.k
 	var wall: Dictionary = arena.ray(camera.global_position, camera.global_position - camera.global_basis.z * long, Arena.WORLD)
 	close = lerpf(close, (1 - camera.global_position.distance_to(wall.position) / long) if wall and not edge.how else 0.0, 1 - exp(-delta * 12)) # while the player hangs from the edge, edge.gd moves the gun
 	drift_was = drift

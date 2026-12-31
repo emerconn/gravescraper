@@ -118,6 +118,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **axe**: the axe, the weapon in a boss. `axe` `prize`
 - **bosses**: `boss` `ram` `hurler` `wheel` `giants` `scars` `wreck` `redrain`
 - **climber**: `climber` `antenna`
+- **tailor**: a tiny player. `tailor` `tiny`
 
 **Fights**
 - **fights**: tides, the last enemy, how hard. `rush` `stage` `danger` `astray`

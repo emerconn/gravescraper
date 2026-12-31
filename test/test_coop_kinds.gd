@@ -224,6 +224,50 @@ func chiefs() -> void:
 			e.queue_free()
 		await wait(0.5)
 
+# THE TAILOR sews a loop around TWO: both see the loop, TWO is tiny, ONE sees a tiny friend, and the thread tears for TWO alone (tailor.gd, tiny.gd).
+func tinies() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	await empty_floor()
+	var p = a.player
+	p.god = true
+	p.position = Vector3(12 + who * 10, 0, 20)
+	p.velocity = Vector3.ZERO
+	await all_at("begin")
+	if who == 0:
+		var made = put("tailor", Vector3(20, 0, 10), 1)
+		made.charge = 9e9
+	check(await until(func() -> bool: return of_kind("tailor").size() == 1, 5), "THE TAILOR comes")
+	var b = of_kind("tailor")[0]
+	b.charge = 9e9
+	b.attack = 9e9
+	b.curse_in = 9e9
+	b.speed = 0.0
+	check(await until(func() -> bool: return b.shop != null and b.tables.size() > 0, 5), "the shop lies on both floors")
+	FileAccess.open(notes + "/%d.shop" % who, FileAccess.WRITE).store_string(str(b.tables.map(func(t: Dictionary) -> Vector3: return t.at.snapped(Vector3.ONE * 0.1))))
+	await all_at("the shop")
+	check(FileAccess.get_file_as_string(notes + "/0.shop") == FileAccess.get_file_as_string(notes + "/1.shop"), "and is the same shop")
+	if b.lives_here():
+		b.begin("curse")
+	check(await until(func() -> bool: return get_node_count_in_group("loops") > 0, 5), "both see the loop")
+	if who == 1:
+		check(await until(func() -> bool: return p.tiny.on(), 5), "and TWO stands in the loop")
+	else:
+		var friend: Node3D = a.coop.mates.values()[0]
+		check(await until(func() -> bool: return friend.big < 0.11, 8), "ONE sees a tiny friend")
+		var head: Vector3 = friend.parts[-1].global_position - friend.global_position
+		check(head.y < 0.3 and not p.tiny.on(), "with the head %.2f m over the floor" % head.y)
+	await all_at("tiny")
+	if who == 1:
+		for i in 14:
+			b.shot(b.spool_body, b.spool.global_position, 9.0, Vector3.FORWARD)
+			await physics_frame
+		check(await until(func() -> bool: return p.tiny.k == 1.0, 4), "the thread tears, and TWO grows")
+	else:
+		var friend: Node3D = a.coop.mates.values()[0]
+		check(await until(func() -> bool: return friend.big == 1.0, 8), "and ONE sees that")
+	await all_at("big again")
+
 # ONE shoots at the antenna of TWO's Climber, and both see the marks of the lightning.
 func antennas(b) -> void:
 	await until(func() -> bool: return b.act == "hangs" or not b.lives_here(), 8)

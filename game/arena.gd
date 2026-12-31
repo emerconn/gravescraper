@@ -29,6 +29,7 @@ const Ram := preload("res://game/ram.gd")
 const Climber := preload("res://game/climber.gd")
 const Wheel := preload("res://game/wheel.gd")
 const Hurler := preload("res://game/hurler.gd")
+const Tailor := preload("res://game/tailor.gd")
 const Leech := preload("res://game/leech.gd")
 const Crow := preload("res://game/crow.gd")
 const Glide := preload("res://game/glide.gd")
@@ -1511,7 +1512,7 @@ func slay(e: Enemy) -> void:
 func together(kind: String) -> int:
 	return Crow.many(wave) if kind == "crow" else 2 if kind == "floater" else 1
 
-const MAKES := {leech = Leech, crow = Crow, floater = Floater, gargoyle = Gargoyle, summoner = Rites, necromancer = Rites, climber = Climber, wheel = Wheel, heap = Heap, hurler = Hurler, boss = Ram, brute = Brute} # everybody else is a plain Enemy
+const MAKES := {leech = Leech, crow = Crow, floater = Floater, gargoyle = Gargoyle, summoner = Rites, necromancer = Rites, climber = Climber, wheel = Wheel, heap = Heap, hurler = Hurler, tailor = Tailor, boss = Ram, brute = Brute} # everybody else is a plain Enemy
 func make_enemy(kind: String) -> Enemy:
 	var e: Enemy = MAKES.get(kind, Enemy).new()
 	e.arena = self

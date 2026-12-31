@@ -337,7 +337,7 @@ func a_real_phone() -> void:
 			there.sort()
 			here.sort()
 		check(there == here, "%s is the same list in the game and on the page" % list)
-	var strangers: Array = (a.Enemy.KINDS.keys() + a.Enemy.GIANTS.keys() + a.MAKES.keys()).filter(func(kind: String) -> bool: return kind not in Haunt.KINDS)
+	var strangers: Array = (a.Enemy.KINDS.keys() + a.Enemy.GIANTS.keys() + a.MAKES.keys()).filter(func(kind: String) -> bool: return Haunt.AS.get(kind, kind) not in Haunt.KINDS)
 	check(not strangers and Haunt.KINDS.size() <= 16, "the phone knows every enemy, or an enemy is drawn as a walker (%s)" % [strangers])
 	check(FileAccess.get_file_as_string("res://export_presets.cfg").count('include_filter="game/tower.html"') == 3, "and the page goes into all three apps")
 	check(code_now not in text and "https:" not in text and "http:" not in text.get_slice("<html", 1), "and the page says neither the code nor any address on the internet")

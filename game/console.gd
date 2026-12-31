@@ -68,6 +68,7 @@ ride                the iron coffin comes down, and the player climbs in. ride e
 hose                puts you in front of the fire hose, on this floor or the next indoor floor. F takes, a click opens the valve
 things [what]       something of every kind lies around the player, to throw: things sink, things brain. F takes, V throws
 sled                a dead enemy lies ahead, with blood behind. Run with SHIFT, jump onto the body, and ride
+tiny                THE TAILOR comes, or if THE TAILOR is there: the curse, and the player is as small as a rat for a while
 saddle              a brute kneels in front of the player, the back to the player. F climbs up
 rodeo               the warhead lies at the nearest edge, right before the player. F rides the warhead down to the street
 sound <name>        plays a sound
@@ -85,7 +86,7 @@ haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a fri
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const HARMLESS := ["help", "tree", "lobby", "arrive", "sound", "fps", "dots", "vsync", "pause", "report", "crash", "try", "wait", "address", "haunt", "see", "boxes"] # a climb with one of the other commands brings no coffin nails (nails.gd)
-const COMMANDS := ["god", "lift", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "show", "show", "show", "things", "rodeo", "colossus", "hand", "hose", "bowels", "starve", "wings"]
+const COMMANDS := ["god", "lift", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "show", "show", "show", "things", "rodeo", "colossus", "hand", "hose", "bowels", "starve", "wings", "tiny"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
 const SPOTS := ["door", "tracks", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit", "stage"] # and everything else that `go` finds
@@ -298,6 +299,7 @@ func run(line: String) -> String:
 		"rope": return do_rope(arg)
 		"sky": return do_sky(arg)
 		"ride": return do_ride(arg)
+		"tiny": return do_tiny()
 		"saddle": return "A brute with the back to you. F climbs up" if arena.player.grabs.Ride.brings(arena.player) else "Not now"
 		"sled": return arena.player.sled.brings()
 		"hose": return arena.hose.brings()
@@ -522,6 +524,17 @@ func do_spawn(arg: String, number: int) -> String:
 			if e not in before:
 				Enemy.Wounds.start_legless(e)
 	return "%d %s" % [count, id]
+
+func do_tiny() -> String:
+	if not is_instance_valid(arena.boss) or arena.boss.kind != "tailor" or arena.boss.health <= 0:
+		if arena.next:
+			return "Not while the stairs are open"
+		arena.spawn_enemy("tailor")
+		return "THE TAILOR comes up. Type tiny again for the curse"
+	if arena.boss.rising > 0:
+		return "THE TAILOR isn't up yet"
+	arena.player.tiny.begins(arena.boss, arena.boss.CURSE.lasts)
+	return "As small as a rat"
 
 func do_raise() -> String:
 	var p = arena.player

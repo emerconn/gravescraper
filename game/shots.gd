@@ -42,6 +42,8 @@ func update_gun(delta: float) -> void:
 	var s: Dictionary = g.stats
 	if g.has("away"):
 		return
+	if me.tiny.is_small(): # a gun as big as a match
+		s = s.merged({damage = me.tiny.shot(s.damage)}, true)
 	if me.reloading > 0:
 		me.reloading -= delta
 		me.held_for = 0

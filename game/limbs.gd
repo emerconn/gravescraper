@@ -466,7 +466,7 @@ func clenched(at: Vector3, into: Vector3) -> Transform3D:
 # When the player leans out over the edge, a two-handed gun hangs from the other hand until the player uses the gun.
 func hand_free() -> bool:
 	return me.hands.size() == 1 and (me.weapon().id in LIGHT or me.ledge.over > 0.2 and quiet > 0.8) and me.gun.visible and me.reloading <= 0 and me.blow > me.blows.BLOW_TIME and me.aim <= 0 and me.dash < 0.2 \
-		and not me.hands_full() and not me.smith.busy() and not me.fall.hand and me.drawn > me.DRAW and not me.arena.over and me.in_air < 0.3 and me.head.position.y > 1.2
+		and not me.hands_full() and not me.smith.busy() and not me.fall.hand and me.drawn > me.DRAW and not me.arena.over and me.in_air < 0.3 and me.head.position.y > 1.2 and not me.tiny.is_small()
 
 # Where the hand is already, if the hand is on something the player can hold on to when the floor leans (lean.gd).
 func at_hand() -> Variant:

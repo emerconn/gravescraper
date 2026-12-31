@@ -7,12 +7,13 @@ const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
 const LONG := 1.55 # metres, as big as the shops show guns, or the player would never see the gun on a boss so big
 const FLIES := 1.25 # seconds
-const SUITS := {boss = "scythe", hurler = "tesla", climber = "gravity", wheel = "freeze"} # what looks best in each
+const SUITS := {boss = "scythe", hurler = "tesla", climber = "gravity", wheel = "freeze", tailor = "scythe"} # what looks best in each
 # Where the gun sticks: in which of the boss's parts, where on the part, which way the gun goes in, as that part sees the way, and how much bigger the gun looks there,
 # or the player would never make the gun out. big: the gun gets back to normal size on the way down.
 const IN := {
 	boss = {part = 0, at = Vector3(-0.4, 0.28, 0.14), into = Vector3(0.74, -0.66, -0.12), big = 1.5},
 	hurler = {part = 0, at = Vector3(0.34, 0.3, 0.05), into = Vector3(-0.45, -0.85, 0.1), big = 1.45},
+	tailor = {part = 0, at = Vector3(-0.2, 0.34, 0.12), into = Vector3(0.5, -0.8, -0.1), big = 1.4},
 	climber = {part = 1, at = Vector3(0.24, 0.36, -0.14), into = Vector3(-0.84, -0.54, 0.12), big = 4.0}, # the climber's skull, over the eye, which looks at the player the whole fight
 	wheel = {part = 1, at = Vector3(0.36, -0.26, -0.34), into = Vector3(-0.8, 0.42, 0.42), big = 5.5}, # the wheel's eye, for the same reason, beside the slit
 }
@@ -74,12 +75,12 @@ func stick_in(boss: Node3D) -> void:
 
 func hang() -> void:
 	var where: Dictionary = IN[on.kind]
-	var part: Node3D = on.pieces[home].node if on.kind != "hurler" and on.kind != "boss" else on.pieces[home].mesh
+	var part: Node3D = on.pieces[home].node if on.kind not in ["hurler", "boss", "tailor"] else on.pieces[home].mesh
 	if get_parent():
 		get_parent().remove_child(self)
 	part.add_child(self)
 	var into: Vector3 = where.into.normalized()
-	var b := Basis.looking_at(into, Vector3.BACK if absf(into.y) > 0.9 or on.kind in ["boss", "hurler"] else Vector3.UP) # so the player sees the gun from the side
+	var b := Basis.looking_at(into, Vector3.BACK if absf(into.y) > 0.9 or on.kind in ["boss", "hurler", "tailor"] else Vector3.UP) # so the player sees the gun from the side
 	transform = Transform3D(b.scaled(Vector3.ONE * where.big / maxf(part.global_basis.get_scale().x, 0.01)), where.at)
 
 func _physics_process(delta: float) -> void:
