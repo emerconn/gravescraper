@@ -12,10 +12,8 @@ const Torch := preload("res://game/torch.gd")
 static var ALL: Dictionary = Sets.ALL
 
 var me: CharacterBody3D
-var lamp: Light3D
-var beam: MeshInstance3D
-var dot: MeshInstance3D
-var laser: Node3D
+var lamps: Array[Light3D] = [] # one for each gun in the player's hands: a pair of pistols has two (the user),
+var rays: Array[Dictionary] = [] # and two lasers. from: where on the gun, beam, dot
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -119,39 +117,44 @@ static func lit(parts: Dictionary, kind: String) -> String:
 
 # The gun in the player's hands is a new model. Puts the parts on, and lights the lamp.
 func wear() -> void:
-	for old: Node in [lamp, beam, dot]:
+	for old: Light3D in lamps:
 		Arena.rid(old)
-	lamp = null
-	beam = null
-	dot = null
-	laser = null
+	for r in rays:
+		Arena.rid(r.beam)
+		Arena.rid(r.dot)
+	lamps.clear()
+	rays.clear()
 	var g: Dictionary = me.weapon()
 	var parts: Dictionary = g.get("extras", {})
 	if not parts:
 		return
+	var torch := lit(parts, "torch")
+	var red_dot := lit(parts, "laser")
 	for gun: Node3D in me.hands:
 		put_on(gun, g.id, parts)
-	var torch := lit(parts, "torch")
-	if torch:
-		lamp = Torch.light(torch, g.id, g.get("fit", ""), parts)
-		me.hands[0].get_node(torch).get_meta("shines").add_child(lamp)
-	var red_dot := lit(parts, "laser")
-	if red_dot:
-		laser = me.hands[0].get_node(red_dot).get_meta("shines")
-		var red := Arena.glow(Color("ff2010"), 4)
-		beam = Arena.mesh_box(Vector3(0.0035, 0.0035, 1), red)
-		dot = Arena.mesh_box(Vector3(0.03, 0.03, 0.03), red)
-		for part: MeshInstance3D in [beam, dot]:
-			part.top_level = true
-			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			me.add_child(part)
+		if torch:
+			lamps.append(Torch.light(torch, g.id, g.get("fit", ""), parts))
+			gun.get_node(torch).get_meta("shines").add_child(lamps[-1])
+		if red_dot:
+			var red := Arena.glow(Color("ff2010"), 4)
+			var r := {from = gun.get_node(red_dot).get_meta("shines"), beam = Arena.mesh_box(Vector3(0.0035, 0.0035, 1), red), dot = Arena.mesh_box(Vector3(0.03, 0.03, 0.03), red)}
+			for part: MeshInstance3D in [r.beam, r.dot]:
+				part.top_level = true
+				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				me.add_child(part)
+			rays.append(r)
 
 # Every frame: the beam goes where the barrel points, also while the player sprints, reloads or is kicked (the user). While the gun is ready that is where the
 # next shot goes, and then the dot lies right there and not a hand's width beside, although the laser sits on the side of the gun.
 func show() -> void:
-	if not is_instance_valid(laser) or not is_instance_valid(beam):
-		return
-	var on: bool = me.gun.is_visible_in_tree() and laser.is_visible_in_tree() and me.stowed < 0.5
+	for i in lamps.size():
+		lamps[i].visible = i == 0 or me.one.pair() # not out of the holster
+	for i in rays.size():
+		if is_instance_valid(rays[i].from) and is_instance_valid(rays[i].beam):
+			shine(rays[i].from, rays[i].beam, rays[i].dot, i == 0 or me.one.pair())
+
+func shine(laser: Node3D, beam: MeshInstance3D, dot: MeshInstance3D, drawn: bool) -> void:
+	var on: bool = drawn and me.gun.is_visible_in_tree() and laser.is_visible_in_tree() and me.stowed < 0.5
 	beam.visible = on
 	dot.visible = on
 	if not on:

@@ -17,6 +17,7 @@ const DARKEST := 0.06 # what the wall throws back
 const NEAR := -0.004
 
 static var pictures := {} # gun, special attachment and parts: the picture, or null while the other thread still draws
+static var waiting := {} # the same: all lamps that wait for the picture. A pair of pistols has two
 
 # A lantern shines all around.
 static func light(torch: String, id: String, fit: String, parts: Dictionary, whose := MINE) -> Light3D:
@@ -38,12 +39,16 @@ static func light(torch: String, id: String, fit: String, parts: Dictionary, who
 		var key := [id, fit, parts.values()]
 		if key not in pictures:
 			pictures[key] = null
-			var waits: WeakRef = weakref(lamp) # the player may have another gun by then
+			waiting[key] = []
 			Gore.later(shadow.bind(boxes(torch, id, fit, parts)), func(dots: PackedByteArray) -> void:
 				pictures[key] = ImageTexture.create_from_image(Image.create_from_data(DOTS, DOTS, false, Image.FORMAT_RGBA8, dots))
-				if waits.get_ref():
-					waits.get_ref().light_projector = pictures[key])
+				for waits: WeakRef in waiting[key]:
+					if waits.get_ref():
+						waits.get_ref().light_projector = pictures[key]
+				waiting.erase(key))
 		lamp.light_projector = pictures[key]
+		if not pictures[key]:
+			waiting[key].append(weakref(lamp)) # the player may have another gun by then
 	lamp.light_specular = 0.4
 	lamp.shadow_caster_mask = 0xFFFFFFFF & ~whose
 	return lamp

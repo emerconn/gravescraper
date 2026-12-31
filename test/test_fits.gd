@@ -526,7 +526,7 @@ func extras(a, p) -> void:
 			for gun: Node3D in p.hands:
 				if worn.values().any(func(part: String) -> bool: return not gun.has_node(part)):
 					lost.append([id, level])
-			if not is_instance_valid(p.extras.lamp) or not p.extras.lamp.is_visible_in_tree():
+			if p.extras.lamps.size() != p.hands.size() or not p.extras.lamps.all(func(l: Light3D) -> bool: return l.is_visible_in_tree()):
 				lost.append([id, level, "no light"])
 	check(lost.is_empty(), "every part is on every weapon, and the flashlight is lit %s" % [lost])
 	# Two barrels, so two long barrels and two choke tubes
@@ -645,13 +645,13 @@ func extras(a, p) -> void:
 	aim(p, Vector3(18, 1.5, 4.4))
 	await frames(20)
 	var way: Vector3 = p.aim_way()
-	check(p.extras.dot.visible and (p.extras.dot.global_position - p.camera.global_position).normalized().angle_to(way) < 0.02, "the laser's dot lies where the next shot goes %s" % [[p.extras.dot.visible, p.extras.dot.global_position, p.camera.global_position, way, p.reloading, p.stowed, p.gun.visible]])
+	check(p.extras.rays[0].dot.visible and (p.extras.rays[0].dot.global_position - p.camera.global_position).normalized().angle_to(way) < 0.02, "the laser's dot lies where the next shot goes %s" % [[p.extras.rays[0].dot.visible, p.extras.rays[0].dot.global_position, p.camera.global_position, way, p.reloading, p.stowed, p.gun.visible]])
 	Input.action_press("forward")
 	Input.action_press("sprint")
 	p.rotation.y += PI
 	await frames(40)
-	var barrel: Vector3 = -p.extras.laser.global_basis.z.normalized()
-	var beam: Vector3 = -p.extras.beam.global_basis.z.normalized()
+	var barrel: Vector3 = -p.extras.rays[0].from.global_basis.z.normalized()
+	var beam: Vector3 = -p.extras.rays[0].beam.global_basis.z.normalized()
 	check(barrel.angle_to(p.aim_way()) > 0.2 and beam.angle_to(barrel) < 0.03, "and while the player sprints, the laser goes where the barrel points (%.2f off the crosshair, %.3f off the barrel)" % [barrel.angle_to(p.aim_way()), beam.angle_to(barrel)])
 	Input.action_release("forward")
 	Input.action_release("sprint")
@@ -660,11 +660,11 @@ func extras(a, p) -> void:
 	check(p.weapon().stats.mag > a.Guns.make("rifle", 1).stats.mag, "the parts stay on through Black Forge")
 	p.loadout.add_extra("rifle_torch")
 	await frames(2)
-	check(is_instance_valid(p.extras.lamp) and not is_instance_valid(p.extras.dot), "a flashlight takes the place of the laser")
+	check(p.extras.lamps.size() == 1 and p.extras.rays.is_empty(), "a flashlight takes the place of the laser")
 	p.guns.assign([a.Guns.make("pistol")])
 	p.loadout.equip(0)
 	await frames(2)
-	check(not is_instance_valid(p.extras.lamp), "and another gun has no light")
+	check(p.extras.lamps.is_empty(), "and another gun has no light")
 	# What the player has paid for in this run costs nothing for the next gun of that kind, however the player lost the first gun
 	p.loadout.take("smg")
 	p.loadout.take("rifle")
@@ -691,6 +691,25 @@ func extras(a, p) -> void:
 	p.loadout.equip(0)
 	await frames(60)
 	check(p.weapon().extras == {mag = "pistol_mag"} and bench.racks.size() == 9 and not bench.racks.any(func(rack): return rack.id == "pistol_foregrip"), "nobody sells a foregrip for a pistol in each hand")
+	# Each pistol of a pair has a laser and a flashlight (the user), and nothing shines out of the holster
+	p.guns.assign([a.Guns.make("pistol", 1, "", {rail = "pistol_laser"})])
+	p.loadout.equip(0)
+	await frames(60)
+	var E2 = p.extras
+	var apart: Vector3 = E2.rays[0].from.global_position - E2.rays[-1].from.global_position
+	check(E2.rays.size() == 2 and E2.rays.all(func(r: Dictionary) -> bool: return r.beam.visible) and apart.length() > 0.2, "each pistol of a pair has a laser (%.2f m apart)" % apart.length())
+	check(E2.rays[0].dot.global_position.distance_to(E2.rays[1].dot.global_position) < 0.05, "and both lasers meet where the next shot goes")
+	p.one.away = 1.0
+	E2.show()
+	check(E2.rays[0].beam.visible and not E2.rays[1].beam.visible and not E2.rays[1].dot.visible, "a pistol in the holster has no laser")
+	p.guns.assign([a.Guns.make("pistol", 1, "", {rail = "pistol_torch"})])
+	p.loadout.equip(0)
+	await frames(60)
+	check(E2.lamps.size() == 2 and E2.lamps.all(func(l: Light3D) -> bool: return l.is_visible_in_tree() and l.light_projector != null), "each pistol of a pair has a flashlight, and each barrel throws a shadow in the light")
+	p.one.away = 1.0
+	E2.show()
+	check(E2.lamps[0].visible and not E2.lamps[1].visible, "and the pistol in the holster is dark")
+	p.one.away = 0.0
 	# Every attachment alone on the wall, with the back on the boards, in the attachment's own place, and as big as the place allows
 	var hung := []
 	for id: String in a.Guns.ALL:
@@ -783,7 +802,7 @@ func extras(a, p) -> void:
 	p.loadout.equip(0)
 	p.camera.rotation.x = 0.0
 	await frames(50)
-	var off_by: float = rad_to_deg((p.extras.dot.global_position - p.camera.global_position).angle_to(p.aim_way()))
+	var off_by: float = rad_to_deg((p.extras.rays[0].dot.global_position - p.camera.global_position).angle_to(p.aim_way()))
 	Input.action_press("shoot")
 	Input.action_press("aim")
 	await frames(110)

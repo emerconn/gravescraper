@@ -836,7 +836,7 @@ func hold(what: String) -> void:
 				one.get_node("right").scale.x = -1
 		Guns.Extras.put_on(one, id, parts) # the same parts in the same order, because `snap_hands` counts the parts of the gun
 		var torch: String = Guns.Extras.lit(parts, "torch")
-		if torch and i == 0:
+		if torch:
 			one.get_node(torch).get_meta("shines").add_child(Guns.Extras.Torch.light(torch, id, fit, parts, Guns.Extras.Torch.FRIENDS))
 		if stats.get("mode") == "swing": # before the gun, which is always the last
 			guns[i].add_child(Trail.of_blade(guns[i], Trail.SCYTHE, self, Callable(), {paint = stats.glow}))

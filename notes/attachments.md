@@ -39,6 +39,7 @@ In the console, `give laser` puts the part on the gun in the player's hands, and
 - **A special attachment changes what the player does and visibly moves**, and is not only a number (the user: creative, unique, immersive).
 - **A bigger magazine follows the gun's own magazine** (`more_mag` in `sets.gd`; the user): the same slant and the same thickness, right where that magazine ends.
 - **The laser goes where the barrel points** (`show` in `extras.gd`; the user), also while the player sprints or reloads. Only while the gun is ready the dot lies exactly where the next shot goes.
+- **Each pistol of a pair has a laser and a flashlight** (`rays` and `lamps` in `extras.gd`; the user, 2026-12-31), but not in the holster.
 - **With a foregrip on, the player's left hand holds the foregrip** (`foregrip` in `pose` in `armory.gd`; the user), and a reload still starts from where the hand usually is.
 
 ## Add a part

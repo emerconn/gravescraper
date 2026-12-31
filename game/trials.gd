@@ -6,6 +6,8 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[0, "TODAY", "A laser on both pistols", "god;ammo;give pistol 1;give laser;floor 2;spawn walker 6", 0, "Both pistols of the pair have a laser now, and both beams meet at the crosshair. The pistol in the holster has none. Too much red, or right?"],
+	[0, "TODAY", "A flashlight on both pistols", "god;ammo;give pistol 1;give torch;floor 2;spawn walker 6", 0, "Both pistols of the pair have a flashlight now. Look at a near wall and down a dark room. Too bright, or right?"],
 	[0, "TODAY", "The surprise in the Choir", "god;ammo;give rifle 2;give minigun 2;floor 15", 7, "Nothing sticks in the eye any more. At one third of the health a special gun bursts out of the eye and lands near you. A good surprise?"],
 	[0, "TODAY", "A normal gun in a boss", "god;ammo;give rifle 2;floor 5", 0, "The special gun in the head of the boss has the normal size now. Beat the boss and take the gun with F. Easy enough to see during the fight?"],
 	[100, "TODAY", "The ropes of the title", "", 0, "Look up in the menu as far as the mouse goes: no rope ends any more. Then click CLIMB OUT and watch the ropes come down after the letters. Real? Too wild for a moment?"],
