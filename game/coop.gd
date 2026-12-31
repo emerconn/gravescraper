@@ -254,6 +254,8 @@ func run(delta: float, in_menu: bool) -> void:
 		if finished:
 			return # the rest is for the next one
 	if net.refused:
+		if net.refused == "gone":
+			arena.play("host_gone")
 		arena.hud.tells(ALONE[net.refused] if net.refused != "old" else "THE HOST HAS %s, YOU HAVE %s\nEverybody needs the same version" % [net.host_has, Net.Host.Version.text()])
 		end()
 		return

@@ -1117,7 +1117,10 @@ func lets_go() -> void:
 	me.hook.spare = 0.0
 	me.hook.begins()
 	crumbs(top(s), 30, off, 2.5)
-	arena.play("glove_off", null, 1.15)
+	if me.last.doomed and why == "heaved":
+		arena.play("coat_release")
+	else:
+		arena.play("glove_off", null, 1.15)
 	arena.play_for_all("air_lost", eyes)
 	if last:
 		return

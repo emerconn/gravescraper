@@ -56,3 +56,5 @@ The user, 2026-12-29: "brutes should be able to drag me, too", and "much faster 
 - **The boot** (`loses_boot`, `PRINTS`): a zombie that the player gets off the leg keeps the boot, and the player leaves blood behind until a boss is dead (`pays_off`).
 
 `--fight=brute_drag,dragged,boot` compares the fist and the long skids with a walker dragging the player. Only a brute spins the player in the air. The nose cracks without a chunk coming off.
+
+A doomed solo throw lets go of a coat. Only a hand on the stone slips off the edge. Listen for `coat_release` in `--fight=dragged`.

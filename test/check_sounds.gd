@@ -900,6 +900,8 @@ func encounter(a, which: String) -> bool:
 					break
 			await create_timer(0.7).timeout
 			assert("ankle_lock" in a.heard and "body_drag" in a.heard, str(a.heard.keys()))
+			if which == "dragged":
+				assert("coat_release" in a.heard and "glove_off" not in a.heard and "air_lost" in a.heard)
 			if which == "pull_free":
 				assert(not p.down and "air_back" in a.heard and "rush_out" in a.heard, str(a.heard.keys()))
 		"roof", "roof_pillow", "ammo_roof":
@@ -2144,6 +2146,16 @@ func encounter(a, which: String) -> bool:
 			keys.change("use", previous)
 			keys.bind_all()
 			await frames(56)
+		"host_gone":
+			var remote = a.Coop.new(a, a.Net.new())
+			a.coop = remote
+			remote.net.refused = "gone"
+			remote.run(0.016, false)
+			assert(not a.coop and "host_gone" in a.heard and "lost_line" not in a.heard)
+			await frames(127)
+			remote.note(["lost"])
+			assert("lost_line" in a.heard)
+			await frames(124)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9
