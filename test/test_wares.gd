@@ -740,13 +740,17 @@ func wares() -> void:
 	await frames(30)
 	check(pin.thrown, "Dominoes: thrown zombies knock other zombies over")
 	fresh.call(["boots"])
-	var booted = dummy(a, Vector3(18, 0, 4.2))
+	var booted = dummy(a, p.position + Vector3(0, 0, 1.7))
 	p.rotation.y = PI
 	p.dash = 1.0
 	p.velocity = Vector3.BACK * 7
 	p.move_and_slide()
 	p.wade()
-	check(booted.thrown, "Steel Toes: running into a zombie sends the zombie flying")
+	check(not booted.thrown, "Steel Toes: a zombie further than an arm away stays (the user)")
+	booted.position = p.position + Vector3(0, 0, 0.9)
+	p.velocity = Vector3.BACK * 7
+	p.wade()
+	check(booted.thrown and p.velocity.length() < 5, "and running into the zombie sends the zombie flying")
 	fresh.call(["evict"])
 	p.health = 50
 	a.cash = 0

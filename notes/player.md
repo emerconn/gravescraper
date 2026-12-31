@@ -35,6 +35,7 @@ Movement and view run on springs, so everything has weight. Most important: move
 - **Weight** (`weight` in `guns.gd`, in kilos; `heft`): decides how long the player takes to get going and stop (`walk`), how far the gun trails a turn, swings and overshoots, and how late the gun settles. `jolt` leaves the player's head and gun behind when the player speeds up or stops.
 - **Steps** (`bob`, `plant`, `gait`): a foot lands at every multiple of PI, which is where `plant` plays the foot's sound and lets the player's weight down, a little different each time. Between two steps the player rises over the hip. The player never stops with a foot in the air, and when the player turns on the spot the feet follow.
 - **What the player has been through shows** (`lame`, `heave`, `hurt`): badly hurt the player limps on the left leg and sways, out of breath the player's shoulders heave with each `pant`, and `hurt` throws the player the way the blow went.
+- **STEEL TOES needs contact** (`wade`, `SHOULDER`; the user, 2026-12-31): an enemy flies only when the player's shoulder hits the enemy, and the hit jolts the player's view and costs speed. Before, enemies flew off two metres ahead.
 - **Tense, not run and gun** (the user): dodging, hitting and sprinting all cost stamina.
 
 ## Getting out of trouble

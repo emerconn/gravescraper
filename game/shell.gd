@@ -12,6 +12,8 @@ const HEAD := 3.5 # the top of the windows. Windows and doors end at whole block
 const BAY := 4.0 # about how wide each is
 const DOOR := Vector3(1.9, 3.0, 0.12) # high enough for the iron coffin
 const SOLID_ROUND := [[Vector3(0, 0.5, 0), Vector3(2, 1, 2)], [Vector3(0, 3.5, 0), Vector3(2, 1, 2)], [Vector3(-0.75, 2, 0), Vector3(0.5, 2, 2)], [Vector3(0.75, 2, 0), Vector3(0.5, 2, 2)]] # the wall around a window right through the wall
+const HALO := 0.42 # how bright the light of church glass is on the stone around the glass
+const RUNS := 0.8 # share of the full speed of a sprint from which on the player goes through church glass
 const VEILED := 2 # doorways of a floor with cloth instead of a door
 const LOWER := [0, 3] # which of the five pieces of a leaf are low down
 const HANGS := 0.21 # how far a leaf on one hinge leans, in radians
@@ -79,6 +81,7 @@ var saints := {} # cell of a church wall with a window right through the wall: {
 var veils := {} # cell of a doorway with strips of cloth instead of a door: {out: the way through, torn}. The player, bullets and enemies go through, but no enemy sees through
 var frames := {} # cell: the boxes of the door frame or the window frame there, because a frame breaks cell by cell (holes.gd)
 var lamps := [] # {light, on, off, cell, mood, t}
+var halo: OmniLight3D # the light of the glass that the player stands close to
 var disco: Disco # the mirror balls of a nightclub, or null
 var loose := Vector2i.MAX # the panel that a zombie is about to come through
 var loosens := 0.0 # and seconds until the panel is ready
@@ -191,6 +194,9 @@ func put_frames(root: Node3D, b: Arena.Mason.Site) -> void:
 	for cell: Vector2i in saints:
 		var turned: bool = saints[cell].out.x != 0 # the wall runs along z
 		bodies[cell] = Arena.hard(root, SOLID_ROUND.map(func(s: Array) -> Array: return [arena.cell_center(cell.x, cell.y) + (Vector3(0, s[0].y, s[0].x) if turned else s[0]), Vector3(s[1].z, s[1].y, s[1].x) if turned else s[1]]))
+		if not saints[cell].broken: # whole glass holds everybody who walks. Whatever flies goes through (pierce), and a player who runs (runs_through)
+			saints[cell].holds = Arena.hard(root, [[arena.cell_center(cell.x, cell.y) + Vector3.UP * 2.0, Vector3(0.08, 2, 1) if turned else Vector3(1, 2, 0.08)]])
+			saints[cell].holds.collision_layer = Arena.FENCE
 	root.set_meta("saints", saints)
 	root.set_meta("frames", frames)
 	root.set_meta("frame_bodies", bodies)
@@ -211,6 +217,12 @@ func loses(cell: Vector2i, way: Vector3) -> void:
 		tears_veil(cell, way)
 	elif cell in doors and way:
 		break_door(cell, way, false)
+	elif cell in doors: # the frame came down long ago, on a floor the player comes back to: half a leaf still hung in the air there, without a frame (the user, 2026-12-31)
+		var d: Dictionary = doors[cell]
+		d.merge({broken = true, shut = false, hangs = -1}, true)
+		d.shape.set_deferred("disabled", true)
+		for leaf: MeshInstance3D in d.leaves:
+			leaf.hide()
 	for p in panes:
 		var side: Vector3 = p.out.cross(Vector3.UP) * (p.wide / 2 + 0.1) # as far as the posts on both sides
 		if not [-1, 0, 1].any(func(k: int) -> bool: return cell_at(p.at + side * k) == cell):
@@ -343,6 +355,7 @@ func break_saint(cell: Vector2i, way: Vector3, told := true) -> void:
 	if s.broken:
 		return
 	s.broken = true
+	lets_through(s)
 	if arena.coop and told and not arena.quiet:
 		arena.coop.net.tell("shell", [number, "saint", cell, way])
 	if s.glass:
@@ -354,6 +367,69 @@ func break_saint(cell: Vector2i, way: Vector3, told := true) -> void:
 		arena.holes.looks_through(cell)
 	if way:
 		arena.only_here(shatters.bind(cell, way))
+
+func lets_through(s: Dictionary) -> void:
+	var holds: Variant = s.get("holds")
+	if is_instance_valid(holds):
+		holds.collision_layer = 0
+		holds.queue_free()
+
+# A blade or an axe goes round in front of the player, and the glass that the blade meets breaks. ahead: level, looks: the way the player looks. Returns whether there was any.
+func struck(from: Vector3, ahead: Vector3, looks: Vector3, reach: float) -> bool:
+	var met := false
+	for p: Dictionary in panes:
+		var off := to_global(p.at) - from
+		var far := off.dot(p.out) # panes are wide, so what counts is about where the player would hit a pane, not where the pane's middle is
+		if p.broken or far < 0 or far > reach or ahead.dot(p.out) < 0.5 or absf(off.y) > 1.8:
+			continue
+		var meets := ahead * far / ahead.dot(p.out)
+		if absf((meets - off).dot(p.out.cross(Vector3.UP))) < p.wide / 2 and arena.ray(from, from + meets * 0.93, Arena.WORLD).is_empty():
+			break_pane(p.i, ahead)
+			met = true
+	for cell: Vector2i in saints:
+		for way: Vector3 in [ahead, looks]:
+			var hit: Dictionary = arena.ray(from, from + way * reach, Arena.WORLD)
+			if crosses(cell, to_local(from), to_local(hit.position if hit else from + way * reach)):
+				break_saint(cell, ahead)
+				met = true
+	return met
+
+# The player runs at whole glass on the way through a wall (the user, 2026-12-31: only a player with some speed breaks the glass, never a player who walks, nor one who has only just begun to run).
+func runs_through(me: CharacterBody3D, delta: float) -> void:
+	var flat := me.velocity * Vector3(1, 0, 1)
+	var full: float = me.SPEED * me.SPRINT * me.weapon().stats.get("run", 1.0)
+	if saints.is_empty() or flat.length() < full * (RUNS if me.sprinting else 1.15): # faster than any run: a dodge, or the player is thrown
+		return
+	var from := to_local(me.position + Vector3.UP)
+	for cell: Vector2i in saints:
+		if crosses(cell, from, from + flat.normalized() * (0.55 + flat.length() * delta)):
+			break_saint(cell, flat.normalized())
+			me.velocity *= Vector3(0.7, 1, 0.7)
+			me.neck.speed += Vector3(-2.4, randf_range(-0.6, 0.6), randf_range(-1.2, 1.2))
+			me.arms.speed += Vector3(0, 0.6, 1.4)
+			me.rattle(0.8)
+
+# Glass that glows lights the stone around the glass. In the opening the player's own body stands before every lamp of the room, and all went black there (the user, 2026-12-31). One lamp is
+# enough, at the glass that the player is close to.
+func glows_near(eyes: Vector3) -> void:
+	var here := to_local(eyes)
+	var nearest := {}
+	var least := 2.6
+	for cell: Vector2i in saints:
+		var far: float = here.distance_to(arena.cell_center(cell.x, cell.y) + Vector3.UP * 2.0)
+		if far < least and not saints[cell].broken:
+			least = far
+			nearest = {at = arena.cell_center(cell.x, cell.y) + Vector3.UP * 2.0, out = saints[cell].out}
+	if not halo:
+		if not nearest:
+			return
+		halo = Arena.lamp_of(Color("ffd9ac"), 2.4, 0.0)
+		halo.light_specular = 0.0
+		add_child(halo)
+	halo.light_energy = move_toward(halo.light_energy, HALO * smoothstep(2.6, 1.3, least), 0.06)
+	halo.visible = halo.light_energy > 0.01
+	if nearest:
+		halo.position = nearest.at + nearest.out * 0.6 * signf((here - nearest.at).dot(nearest.out)) + Vector3.UP * 0.2
 
 # In the colours of the glass, and some pieces stay in the lead.
 func shatters(cell: Vector2i, way: Vector3) -> void:
@@ -1156,6 +1232,7 @@ func as_left(all: Array) -> void:
 	for c: Vector2i in all[6] if all.size() > 6 else []:
 		if c in saints:
 			saints[c].broken = true # before the glass is there (dress in builder.gd)
+			lets_through(saints[c])
 	for k in 3:
 		for c: Vector2i in all[2 + k]:
 			if c in veils: # before the cloth hangs there (dress in builder.gd)
@@ -1213,6 +1290,8 @@ func shock(at: Vector3, reach: float) -> void:
 				d.rests = false
 
 func _physics_process(delta: float) -> void:
+	if saints and arena.shell == self:
+		glows_near(arena.player.camera.global_position)
 	if arena.shell != self:
 		return
 	for d in arena.get_tree().get_nodes_in_group("drones"): # up through the ceiling, and down again

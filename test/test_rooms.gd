@@ -827,6 +827,38 @@ func vaults() -> void:
 	looks.find_way(p.position)
 	check(looks.sees, "now an enemy sees the player")
 	clear(a)
+	# Whole glass holds a player who walks, and one who has only just begun to run. A player at full speed goes through, and a blade breaks the glass (the user, 2026-12-31)
+	var whole: Array = all.keys().filter(func(c: Vector2i) -> bool: return not all[c].broken)
+	for how: String in ["walks", "starts", "runs", "scythe"]:
+		var other: Vector2i = whole.pop_back()
+		var it: Dictionary = all[other]
+		var glass: Vector3 = a.cell_center(other.x, other.y) + up + Vector3.UP * 2.0
+		p.velocity = it.out * (7.5 if how == "runs" else 0.0)
+		p.position = glass - it.out * (1.9 if how == "runs" else 2.2 if how == "scythe" else 0.5) + Vector3.DOWN * (0.8 if how == "runs" else 1.95 if how == "scythe" else 0.98)
+		p.rotation.y = atan2(-it.out.x, -it.out.z)
+		p.camera.rotation.x = 0.0
+		if how == "scythe":
+			p.guns.assign([a.Guns.make("scythe")])
+			p.loadout.equip(0)
+			await frames(50)
+			Input.action_press("shoot")
+		else:
+			Input.action_press("forward")
+			if how != "walks":
+				Input.action_press("sprint")
+		await frames(40)
+		for key: String in ["forward", "sprint", "shoot"]:
+			Input.action_release(key)
+		var side: float = (p.position - glass).dot(it.out)
+		if how == "scythe":
+			check(it.broken, "the scythe breaks church glass")
+		elif how == "runs":
+			check(it.broken and side > 0.4, "a player at full speed goes through the glass (%.2f)" % side)
+		else:
+			check(not it.broken and side < -0.35, "the glass holds a player who %s (%.2f)" % [how, side])
+	p.guns.assign([a.Guns.make("pistol")])
+	p.loadout.equip(0)
+	await frames(30)
 	# Space, in all the ways
 	var goes := func(run: bool, secs: float) -> Dictionary:
 		var said := {how = "", onto = false, first = 0.0, both = 9.0}

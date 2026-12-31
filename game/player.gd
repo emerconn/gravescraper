@@ -44,6 +44,7 @@ const Blows := preload("res://game/blows.gd")
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
 const PUMPS := Vector3(0.07, 0.1, -0.11) # how far the left fist goes from the middle of the stride to the front, as the eyes see the fist
+const SHOULDER := 1.05 # metres from middle to middle at which a sprint with STEEL TOES hits an enemy
 const SPRINT_TIME := 4.5 # seconds until you're out of breath
 const REST_TIME := 5.0 # seconds to get all the breath back
 const REST_DELAY := 0.8
@@ -402,6 +403,8 @@ func _physics_process(delta: float) -> void:
 	elif holds.mount(): # a brute moves the player, or the warhead
 		holds.mount().carries(delta)
 	else:
+		if arena.shell:
+			arena.shell.runs_through(self, delta)
 		move_and_slide()
 		arena.freefall.keeps_in()
 		flight.after(delta)
@@ -1121,12 +1124,17 @@ func wade() -> void:
 	if flat.length() < 2 or not is_on_floor():
 		return
 	if "boots" in perks and dash > 0.8:
-		for e in arena.near(position - basis.z * 0.7, 1.3):
-			if e.rising <= 0 and not e.thrown and not e.boss:
+		for e in arena.near(position, 1.6):
+			var off: Vector3 = (e.position - position) * Vector3(1, 0, 1)
+			if e.rising <= 0 and not e.thrown and not e.boss and off.length() < SHOULDER * e.size and off.dot(-basis.z) > 0: # only when the shoulder really hits (the user: enemies flew off two metres away)
 				e.hurt(40)
 				e.launch(-basis.z, 15)
 				stamina -= 0.08
-				rattle(0.6)
+				velocity *= 0.55 # and the player feels the weight
+				body.speed += Vector3(0, -0.5, 1.6)
+				neck.speed += Vector3(-2.2, 0, randf_range(-0.8, 0.8))
+				arms.speed += Vector3(0, -0.4, 1.2)
+				rattle(1.1)
 				shots.land("hit", 200)
 	arena.carriers.wade(flat)
 	var loose: Array = [] + get_tree().get_nodes_in_group("gibs")

@@ -1006,6 +1006,7 @@ func reel_in(delta: float) -> void:
 			return
 	var fast: float = THROW.back if away.back else THROW.out * lerpf(0.45, 1.0, clampf(away.left / 4, 0, 1)) # hangs in the air for a moment
 	var hit: Dictionary = arena.ray(away.at, away.at + way * (fast * delta + 0.5), Arena.WORLD) if not away.back else {}
+	arena.pierce(away.at, away.at + way * (fast * delta + 0.3)) # the thrown blade breaks glass, too
 	away.at += way * fast * delta
 	away.left -= fast * delta
 	var off: Vector3 = away.at - me.camera.global_position
