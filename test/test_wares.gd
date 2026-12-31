@@ -658,6 +658,14 @@ func wares() -> void:
 		if a.hud.plain.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > a.hud.BESIDE:
 			long.append(line)
 	check(long.is_empty(), "every line fits beside the menu %s" % [long])
+	var crossed := []
+	for size: Vector2 in [Vector2(1192, 770), Vector2(1280, 720), Vector2(1280, 800)]:
+		for many in range(1, a.Shop.PERKS.size() + 1):
+			var spots: Array = a.hud.tag_spots(many, size)
+			for k in spots.size():
+				if spots[k].position.x < size.x / 2 + 105 or spots[k].end.y > size.y * 0.55 or range(k).any(func(o: int) -> bool: return spots[o].grow(-0.5).intersects(spots[k])):
+					crossed.append([size, many, spots[k]])
+	check(crossed.is_empty(), "however many upgrades the player has, no tag hangs over another, the FPS counter or the writing on the wall %s" % [crossed.slice(0, 4)])
 
 	# What the upgrades do
 	clear(a)

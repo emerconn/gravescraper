@@ -19,6 +19,7 @@ const TrialPage := preload("res://game/trial_page.gd")
 const MovePage := preload("res://game/move_page.gd")
 const Lessons := preload("res://game/lessons.gd")
 const BESIDE := 240.0 # how wide the text beside the menu may be; the tests check that everything fits
+const FEW_TAGS := 5 # so many upgrades hang there with what each upgrade does. With more, only the names
 const Settings := preload("res://game/settings.gd")
 const Keys := preload("res://game/keys.gd")
 const BONE := Color("e9e0c9")
@@ -1435,21 +1436,34 @@ func paint_build() -> void:
 	var at := Vector2(20, 0)
 	for g: Dictionary in p.guns:
 		at.y = entry(at, g.stats.name, Guns.about(g.id, g.level, g.get("fit", "")), Color(g.stats.glow))
-	var read := []
-	var columns := ceili(p.perks.size() / 7.0)
-	var width := BESIDE + 26 if columns < 3 else 168.0 # with that many sodas, only the names
-	for k in p.perks.size():
-		var perk: Dictionary = Shop.PERKS[p.perks[k]]
-		var where := Vector2(ink.size.x - 20 - width - (k / 7) * (width + 8), 0) if columns < 3 else Vector2(ink.size.x - 20 - width - (k / 9) * (width + 8), 0)
-		var row: int = k % 7 if columns < 3 else k % 9
-		if row == 0:
-			at.y = 0
-		var seen := columns < 3
-		if not seen and Rect2(where.x, at.y + 12, width, 27).has_point(glass.get_local_mouse_position()): # look at a soda's name to read what the soda does
-			read = [Vector2(where.x - BESIDE - 40, at.y), perk]
-		at.y = entry(Vector2(where.x, at.y), perk.name, [perk.what] if seen else [], Color(perk.color), width)
-	if read:
-		entry(read[0], read[1].name, [read[1].what], Color(read[1].color))
+	var all: Array = p.perks.duplicate()
+	all.sort_custom(func(a: String, b: String) -> bool: return [Shop.PERKS[a].color, Shop.PERKS[a].name] < [Shop.PERKS[b].color, Shop.PERKS[b].name]) # each build together
+	var spots := tag_spots(all.size(), ink.size)
+	var told := all.size() <= FEW_TAGS
+	var read := -1
+	for k in all.size():
+		var perk: Dictionary = Shop.PERKS[all[k]]
+		entry(spots[k].position, perk.name, [perk.what] if told else [], Color(perk.color), spots[k].size.x)
+		if not told and spots[k].has_point(glass.get_local_mouse_position()):
+			read = k
+	if read >= 0:
+		var perk: Dictionary = Shop.PERKS[all[read]]
+		entry(Vector2(spots[-1].position.x - BESIDE - 40, spots[read].position.y), perk.name, [perk.what], Color(perk.color))
+	elif not told:
+		text(Vector2(ink.size.x - 22, spots.map(func(r: Rect2) -> float: return r.end.y).max() + 20), "Point at a name to read what the upgrade does", 14, Color(BONE, 0.7), 1, plain, 5)
+
+# Where the tags of so many upgrades hang: up to FEW_TAGS with what each does, more with the names alone, in rows from the right. Never before the FPS counter in the middle, and never
+# as far down as the writing on the grave's wall (the user: with many coffins the menu "looks like shit").
+static func tag_spots(many: int, size: Vector2) -> Array[Rect2]:
+	var spots: Array[Rect2] = []
+	var told := many <= FEW_TAGS
+	var step := 55.0 if told else 39.0
+	var rows := maxi(int((size.y * 0.5 - 20) / step), 1)
+	var columns := ceili(float(many) / rows)
+	var wide := minf(BESIDE + 26 if told else 168.0, (size.x / 2 - 130) / maxi(columns, 1) - 8)
+	for k in many:
+		spots.append(Rect2(size.x - 20 - wide - (k / rows) * (wide + 8), (k % rows) * step, wide, step))
+	return spots
 
 # A tag with a name and a few lines under the name, on a string from the tag above. Returns where the next tag goes.
 func entry(at: Vector2, name: String, lines: Array, color: Color, wide := BESIDE + 26) -> float:
@@ -1462,7 +1476,7 @@ func entry(at: Vector2, name: String, lines: Array, color: Color, wide := BESIDE
 	ink.draw_set_transform(at + Vector2(wide / 2, hang), turn)
 	paper(Rect2(-wide / 2, 0, wide, high), PAPER.lerp(color, 0.14), hash(name))
 	ink.draw_rect(Rect2(-wide / 2 + 5, 9, 4, high - 17), color.darkened(0.25))
-	text(Vector2(-wide / 2 + 15, 20), name, 17, WRITING, -1, plain, 0)
+	text(Vector2(-wide / 2 + 15, 20), name, fitting(name, wide - 24, [17, 15, 13, 11], plain), WRITING, -1, plain, 0)
 	for i in lines.size():
 		text(Vector2(-wide / 2 + 15, 36 + i * 16), lines[i], 14, Color(WRITING, 0.85), -1, plain, 0)
 	ink.draw_set_transform(Vector2.ZERO)

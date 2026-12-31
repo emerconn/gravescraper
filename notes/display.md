@@ -73,3 +73,4 @@ The display happens to the player and isn't an interface (the user: "way more fu
 `--fight=light_ring,hurt_reload` checks the low sound moving with the light at `Sight.FAST`. Only an audible heartbeat under 36 health starts a wave. The world filter follows `sunk` and clears on healing.
 
 `--fight=dust_pay` checks the dry crumble 0.12 seconds after the last unpaid kill. No crumble while a paid amount hides the dust.
+- **Upgrades in the pause** (`tag_spots` in `hud.gd`; the user, 2026-12-31): up to five upgrades hang there with what each does. More hang there as names in a grid, sorted by build, and the mouse on a name brings the text. Before, seven big cards in two columns covered the FPS counter and PLAY WITH FRIENDS.
