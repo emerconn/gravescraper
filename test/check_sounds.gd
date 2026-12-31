@@ -59,7 +59,7 @@ func _initialize() -> void:
 				if first.keys().filter(func(c: Vector2i) -> bool: return first[c] == "#" and first.get(c + Vector2i.LEFT) == "." and first.get(c + Vector2i.RIGHT) == ".").size() >= 8 and a.Floors.generate(tower_seed, 3).values().count("c") >= 4:
 					a.tower_seed = tower_seed
 					break
-		if scenes[i] == "brute_rush":
+		if scenes[i] in ["brute_rush", "rain_blast"]:
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
 		root.add_child(a)
 		a.timer = 1e9
@@ -1761,6 +1761,49 @@ func encounter(a, which: String) -> bool:
 			a.stains.blood_lands(p.position + Vector3.RIGHT * 2, Vector3.LEFT, 2.1)
 			await frames(133)
 			assert("clot_patter" in a.heard and "clot_drips" in a.heard)
+		"rain_blast", "rain_deck":
+			if which == "rain_deck":
+				a.go_to_floor(3)
+				a.timer = INF
+			else:
+				a.wave = 1
+			a.city.want = a.city.WEATHER.storm
+			a.city.now.rain = 1.0
+			await frames(115)
+			var s = a.sounds
+			if which == "rain_blast":
+				var at: Vector3 = a.cell_center(CRATE.x, CRATE.y)
+				stand_at(a, p, at - Vector3.RIGHT * 2)
+				p.god = true
+				assert("water_receiver" in a.heard)
+				s.rain_hit(CRATE, 1.0)
+				s.rain_hit(a.map.find_key("."), 1.0)
+				await frames(81)
+				assert("water_board" in a.heard and "water_stone" in a.heard)
+				var before: float = s.rain.volume_db
+				a.city.rain.blast(p.position, 4)
+				await frames(14)
+				assert(s.rain.volume_db < before - 19 and "rain_returns" not in a.heard)
+				await frames(26)
+				assert("rain_returns" in a.heard)
+				await frames(89)
+				a.heard.erase("rain_returns")
+				a.explode(p.position + Vector3.FORWARD * 3, 4)
+				await frames(133)
+				assert("rain_returns" in a.heard)
+			else:
+				var deck: Vector3i = a.rig.rig.decks.keys().filter(func(c: Vector3i) -> bool: return c.y == 1 and a.map.get(Vector2i(c.x, c.z)) == ".").front()
+				var base: Vector3 = a.cell_center(deck.x, deck.z) + a.level.position
+				stand_at(a, p, base + Vector3.UP * a.Rig.HIGH)
+				await frames(103)
+				s.rain_hit(Vector2i(deck.x, deck.z), 1.0)
+				assert("water_grate" in a.heard)
+				p.position = base
+				await frames(75)
+				assert(a.dry > 0.95)
+				a.heard.erase("water_receiver")
+				await frames(160)
+				assert("water_receiver" not in a.heard and "runoff" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

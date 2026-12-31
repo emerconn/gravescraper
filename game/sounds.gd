@@ -24,6 +24,11 @@ var city_power: AudioStreamPlayer
 var gust_due := 0.0
 var shadow := 0.0
 var lungs := 0.0
+var wet_metal := 0.0
+var wet_floor := 0.0
+var rain_gap := -1.0
+var rain_floor := 0
+var rain_at := Vector3.ZERO
 var next_splash := 0
 var drip_time := 1.2
 var far_time := 3.8 # until the next sound from the city
@@ -608,6 +613,69 @@ func in_shadow(delta: float) -> void:
 		lungs = randf_range(2.1, 2.9)
 		play("night_lungs", boss.global_position + Vector3.UP * 2, randf_range(0.76, 1.05))
 
+# A blast empties the air as the front reaches the player. Overlapping
+# fronts leave one gap, followed by one shower as the water comes down.
+func scatter_rain(at: Vector3, radius: float, speed: float) -> void:
+	if arena.wave < 1 or arena.city.pours < 0.12 or arena.over or arena.dry > 0.8 or not is_instance_valid(arena.player):
+		return
+	var far := at.distance_to(arena.player.position)
+	if far > radius:
+		return
+	if rain_gap <= 0 or rain_floor != arena.wave:
+		rain_gap = 0.49 + far / speed
+	else:
+		rain_gap = maxf(0.49, minf(rain_gap, 0.49 + far / speed))
+	rain_at = at
+	rain_floor = arena.wave
+
+# The renderer already ranks the edges by distance once a second.
+func runoff(edges: Array, eye: Vector3) -> void:
+	if not edges or (arena.next and arena.next.visible) or arena.over or arena.wave < 1 or arena.lights_out or arena.rush.hush > 0.2 or arena.gloom > 0.3 or arena.get_tree().paused or arena.city.pours < 0.13 or rain_gap > 0:
+		return
+	var edge: Vector4 = edges[randi() % mini(3, edges.size())]
+	var at := Vector3(edge.x, edge.y, edge.z)
+	if eye.distance_squared_to(at) < 49 and not arena.is_under_next(at):
+		play("runoff", at, randf_range(0.71, 1.35), linear_to_db(arena.city.pours) + randf_range(-4, 1))
+
+func showers(delta: float) -> void:
+	var amount: float = arena.city.pours
+	if amount < 0.08 or arena.wave <= 0 or arena.lights_out or arena.gloom > 0.3 or arena.rush.hush > 0.2 or arena.debt.still > 0 or (arena.next and arena.next.visible):
+		rain_gap = -1.0
+		return
+	var p := arena.player
+	if rain_floor == arena.wave and rain_gap > 0:
+		rain_gap -= delta
+		if rain_gap <= 0 and arena.dry < 0.8:
+			play("rain_returns", rain_at, randf_range(0.78, 1.11), linear_to_db(amount))
+		elif rain_gap < 0.49:
+			rain.volume_db -= 30 * smoothstep(0.0, 0.07, rain_gap)
+			return
+	else:
+		rain_gap = -1.0
+	wet_metal -= delta * amount
+	if wet_metal <= 0:
+		wet_metal = randf_range(0.31, 1.04)
+		if not p.suit and arena.dry < 0.5 and p.gun.is_visible_in_tree():
+			play("water_receiver", null, randf_range(0.81, 1.36), linear_to_db(amount) + randf_range(-3, 2))
+	wet_floor -= delta * amount
+	if wet_floor > 0:
+		return
+	wet_floor = randf_range(0.10, 0.23)
+	var start := Arena.cell_at(p.position)
+	rain_hit(start + Vector2i(randi_range(-2, 2), randi_range(-2, 2)), amount)
+
+func rain_hit(cell: Vector2i, amount: float) -> void:
+	var kind: String = arena.map.get(cell, " ")
+	var spot := arena.cell_center(cell.x, cell.y) + Vector3.UP * arena.level.global_position.y
+	if (arena.shell and arena.shell.is_covered(spot)) or arena.is_under_next(spot):
+		return
+	var deck: bool = arena.rig != null and Vector3i(cell.x, 1, cell.y) in arena.rig.rig.decks
+	if not deck and kind not in [".", "c"]:
+		return
+	var cue := "water_grate" if deck else "water_board" if kind == "c" else "water_stone"
+	spot.y += Arena.Rig.HIGH if deck else Arena.CRATE_H if kind == "c" else 0.04
+	play(cue, spot, randf_range(0.72, 1.29), linear_to_db(amount) + randf_range(-2, 3))
+
 # Only the larger drops that the floor actually receives. Skip distant
 # splashes and keep the patter sparse even under the heaviest rain.
 func downpour(at: Vector3, amount: float) -> void:
@@ -695,6 +763,7 @@ func listen(delta: float) -> void:
 		var level := minf(ambience.volume_db + 2, Sfx.LEVELS.window_hum) - 39 * dim
 		city_power.volume_db = move_toward(city_power.volume_db, level, delta * 85)
 	gust(delta)
+	showers(delta)
 	far_time -= delta
 	if far_time <= 0:
 		far_time = randf_range(8.5, 19)

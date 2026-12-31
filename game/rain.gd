@@ -327,6 +327,7 @@ func step(delta: float, now: Dictionary, wind: float, gust: Vector3, ash: float,
 # An explosion throws all drops outwards, and for a moment no rain falls there.
 func blast(at: Vector3, reach: float) -> void:
 	if visible:
+		arena.sounds.scatter_rain(at, reach * 3.0 + 3.0, FRONT)
 		blasts.push_front([Vector4(at.x, at.y, at.z, reach * 3.0 + 3.0), 0.0])
 		blasts.resize(mini(blasts.size(), BLASTS))
 
@@ -390,6 +391,7 @@ func drips(eye: Vector3) -> void:
 						all.append(Vector4(to.x, ground + high - 0.08, to.z, float(way.x != 0)))
 	var order := Array(all)
 	order.sort_custom(func(a: Vector4, b: Vector4) -> bool: return Vector2(a.x - eye.x, a.z - eye.z).length_squared() < Vector2(b.x - eye.x, b.z - eye.z).length_squared())
+	arena.sounds.runoff(order, eye)
 	all = PackedVector4Array(order.slice(0, EDGES))
 	falls.set_shader_parameter("dripping", all.size())
 	all.resize(EDGES)
