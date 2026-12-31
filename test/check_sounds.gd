@@ -2199,6 +2199,59 @@ func encounter(a, which: String) -> bool:
 			var last: int = a.heard.held_heel
 			await frames(69)
 			assert(a.heard.held_heel == last)
+		"wager":
+			a.tower_seed = no_derrick(a, 3)
+			a.Floors.picked.clear()
+			a.go_to_floor(3)
+			a.to_spawn = 0
+			a.timer = INF
+			over_at_once(a)
+			await frames(200)
+			var st = get_nodes_in_group("shops").filter(func(s): return s.kind == "bet" and s.get_parent() == a.level).front()
+			p.position = st.to_global(Vector3(0, 0.05, 1.5))
+			p.velocity = Vector3.ZERO
+			p.look_at(Vector3(st.global_position.x, p.position.y, st.global_position.z))
+			a.cash = 3000
+			await frames(7)
+			st.use()
+			var stamp := -1
+			var grips := 0
+			for i in 134:
+				await physics_frame
+				if stamp != a.heard.get("cold_grip", -1):
+					stamp = a.heard.cold_grip
+					grips += 1
+			assert(grips == 3 and a.heard.bet_hand < stamp and a.heard.stake_down > stamp)
+		"wager_clock":
+			a.wave = 1
+			stand_at(a, p, Vector3(18, 0, 12))
+			a.bets.begins("clock", a.wave)
+			a.bets.on.t = a.bets.BREATH
+			a.bets.on.done = 1
+			a.bets.on.left = 15.5
+			a.bets.hear(["won", Vector3(21, 0, 9), 0.0])
+			for i in 220:
+				await physics_frame
+				if "wad_catch" in a.heard:
+					break
+			assert(a.heard.bet_risk < a.heard.wad_catch)
+			assert(get_nodes_in_group("playing_wad_catch").any(func(n): return n is AudioStreamPlayer3D))
+			await frames(55)
+		"wager_loss", "wager_win":
+			a.wave = 1
+			stand_at(a, p, Vector3(18, 0, 12))
+			a.cash = 1000
+			a.bets.begins("still", a.wave)
+			a.bets.on.t = a.bets.BREATH
+			await frames(99)
+			assert("bet_risk" in a.heard)
+			if which == "wager_win":
+				a.bets.ends("won")
+				await frames(236)
+				assert(a.heard.wager_split < a.heard.bet_won and a.heard.bet_slabs < a.heard.wad_catch)
+			else:
+				await frames(280)
+				assert(a.heard.lost_hand < a.heard.mock_coins and a.heard.mock_coins < a.heard.bet_lost)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

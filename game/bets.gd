@@ -132,6 +132,7 @@ func breaks(delta: float) -> bool:
 		"feet": return p.dodging > 0 or p.edge.jumped and p.velocity.y > 5
 		"clock":
 			on.left -= delta * float(on.done > 0)
+			warn_crack(1 - on.left / 20.0)
 			on.risk = clampf(1 - on.left / 20.0, 0, 0.99)
 			return on.left <= 0
 		"walk": return slips(p.sprinting, delta / SLIP)
@@ -143,7 +144,13 @@ func breaks(delta: float) -> bool:
 func is_dry() -> bool:
 	return on.get("id", "") == "dry" and on.stage == "runs"
 
+func warn_crack(risk: float) -> void:
+	if risk > on.risk and risk < 1.0 and floori(risk * 4) > floori(on.risk * 4):
+		arena.play("bet_risk", null, 0.77 + 0.56 * on.risk, 7.0 * on.risk)
+
 func slips(bad: bool, much: float) -> bool:
+	if bad:
+		warn_crack(on.risk + much)
 	on.risk = on.risk + much if bad else maxf(on.risk - much * 2, 0)
 	return on.risk >= 1
 
@@ -182,7 +189,7 @@ func ends(how: String) -> void:
 	var at: Vector3 = arena.hud.console.before_you()
 	var ground: Dictionary = arena.ray(at + Vector3.UP * 1.2, at + Vector3.DOWN * 3, Arena.SOLID)
 	if not ground or p.suit or p.edge.how or at.distance_to(p.position) < 1.5: # no room for the stone before the player: the player only hears the stone
-		arena.play("grave_splits" if how == "won" else "grave_seal")
+		arena.play("bet_won" if how == "won" else "bet_lost")
 		return
 	var turn := atan2(p.position.x - at.x, p.position.z - at.z)
 	shows(how, ground.position, turn)
@@ -192,7 +199,7 @@ func ends(how: String) -> void:
 # What a friend's stone does.
 func hear(v: Array) -> void:
 	if arena.Coop.fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT]) and v[0] in ["won", "lost"]:
-		shows(v[0], v[1], v[2])
+		shows(v[0], v[1], v[2], true)
 
 # --- The handshake ---
 
@@ -213,7 +220,7 @@ func takes(stand: Shop) -> void:
 	shaking = {stand = stand, t = 0.0, given = false}
 	if p.threshold.hand_free():
 		p.limbs.hold_on(grip, "fist")
-	arena.play("dig_out", stand.global_position, 1.2)
+	arena.play("bet_hand", stand.global_position)
 
 # Where the two hands meet: before the player, at the player's chest, and up and down while the hands shake.
 func meets() -> Vector3:
@@ -236,13 +243,12 @@ func shakes_on(delta: float) -> void:
 	var near: bool = arm.global_position.distance_to(meets()) < Arm.LONG * 2.1
 	if near and shaking.t < SHAKES:
 		arm.to = meets()
-		if fmod(shaking.t, 0.42) < delta:
-			arena.play("palm_close", arm.to, randf_range(0.8, 1.0), -4)
+		if shaking.t >= 0.25 and fmod(shaking.t - 0.25, 0.42) < delta:
+			arena.play("cold_grip", arm.to, randf_range(0.89, 1.04) - shaking.t * 0.1)
 		return
 	shaking.given = true # also when the player walks off in the middle
 	arm.takes(false)
-	arena.play("coins", arm.global_position, 0.8)
-	arena.play("grave_seal", arm.global_position, 1.25, -5)
+	arena.play("stake_down", arm.global_position)
 	arena.only_here(arena.dig.bind(arm.global_position, 0.7))
 
 # A dead arm that comes out of the earth. The node stands where the shoulder is, under the earth, and `to` is where the hand is. No fingers: the hand is one block.
@@ -383,8 +389,9 @@ func reads() -> void:
 
 # --- Won or lost: the stone comes to the player ---
 
-func shows(how: String, at: Vector3, turn: float) -> void:
+func shows(how: String, at: Vector3, turn: float, distant_catch := false) -> void:
 	var s := Scene.new()
+	s.distant_catch = distant_catch
 	s.arena = arena
 	s.how = how
 	if how == "won":
@@ -395,6 +402,7 @@ func shows(how: String, at: Vector3, turn: float) -> void:
 
 class Scene extends Node3D:
 	var arena: Node3D
+	var distant_catch := false
 	var how := ""
 	var t := 0.0
 	var done := 0
@@ -429,7 +437,7 @@ class Scene extends Node3D:
 			for b: Node in arm.money.get_children():
 				money.add_child(b.duplicate())
 		arena.only_here(arena.dig.bind(global_position, 1.3))
-		arena.play("dig_out" if how == "won" else "first_fist", global_position, 0.9, 3)
+		arena.play("stone_up" if how == "won" else "lost_hand", global_position)
 
 	func _process(delta: float) -> void:
 		t += delta
@@ -448,10 +456,10 @@ class Scene extends Node3D:
 	# The hand shoots up with the money, shakes the money before the player's eyes, and pulls the money under.
 	func loses() -> void:
 		if at(0, 0.35):
-			arena.play("coins", global_position, 0.7, 2)
+			arena.play("mock_coins", global_position + Vector3.UP)
 		elif at(1, 1.32):
 			arena.only_here(arena.dig.bind(global_position, 1.0))
-			arena.play("grave_seal", global_position, 0.85, 4)
+			arena.play("bet_lost", global_position)
 			arena.only_here(arena.burst.bind(global_position + Vector3.UP * 0.3, Color("9ab97e"), 14, 0.06))
 			if arena.player.position.distance_to(global_position) < 9:
 				arena.player.rattle(0.35)
@@ -463,12 +471,13 @@ class Scene extends Node3D:
 		var up := clampf(t / 0.4, 0, 1)
 		stone.position = Vector3(0, -2.1 * pow(1 - up, 2), 0)
 		if t > 0.6 and done < 1:
+			if t - delta <= 0.6:
+				arena.play("wager_split", global_position + Vector3.UP)
 			for k in crack.size():
 				crack[k].visible = t > 0.6 + k * 0.07
 			stone.position.x = randf_range(-1, 1) * 0.02 * (t - 0.6)
 		if at(0, 1.2):
-			arena.play("grave_splits", global_position, 1.0, 5)
-			arena.play("blessing", global_position, 1.1)
+			arena.play("bet_won", global_position + Vector3.UP)
 			for line: Node3D in crack:
 				line.hide()
 			for big: bool in [false, true]:
@@ -482,8 +491,7 @@ class Scene extends Node3D:
 				parts[i].rotation.z = minf(2.1 * fell * fell + 0.35 * fell, PI / 2) * (1 if i == 0 else -1)
 				parts[i].position.y = 0.125 * smoothstep(0.2, 0.8, fell) - maxf(fell - 1.6, 0) * 0.35
 		if at(1, 1.95):
-			arena.play("stone_step", global_position, 0.7, 4)
-			arena.play("paving", global_position, 0.9)
+			arena.play("bet_slabs", global_position)
 			arm.to = global_position + global_basis * Vector3(0, 0.95, 0.6)
 			money.global_transform = arm.fist.global_transform
 			arm.money.hide()
@@ -495,7 +503,7 @@ class Scene extends Node3D:
 			money.rotate_object_local(Vector3.RIGHT, delta * 14)
 			if u >= 0.95:
 				money.hide()
-				arena.play("coins", null, 1.2)
+				arena.play("wad_catch", global_position + Vector3.UP if distant_catch else null)
 		if at(2, 2.5):
 			arm.takes(false)
 		elif t > 4.1:

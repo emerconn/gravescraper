@@ -29,3 +29,5 @@ Issue 84, idea 12, picked by the user on 2026-12-30: "no reloading, only the lef
 ## A new bet
 
 - A line in `ALL`, in `possible` and `needs`, and what breaks the bet in `breaks` or what counts in `died`, `did`. Then a line in the suite `bets`.
+
+`--fight=wager,wager_loss,wager_win,wager_clock` checks three shakes as the hands meet, the stone cracking on the display at each quarter of risk, and the loss and win. The sound of money landing in the hand belongs to the player. A friend hears the catch from the stone.
