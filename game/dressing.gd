@@ -649,7 +649,7 @@ func crate_pew(at: Vector3) -> void:
 	for z: float in [-0.6, 0.4]:
 		add(Vector3(2, 0.1, 0.55), at + Vector3(0, 0.5, z), paint("66492a"))
 		add(Vector3(2, 0.75, 0.1), at + Vector3(0, 0.82, z + 0.3), paint("735434"))
-		for x: float in [-0.95, 0.95]:
+		for x: float in [-0.947, 0.947]: # not exactly at the edge of the cell, where candles stand
 			add(Vector3(0.1, 1.15, 0.7), at + Vector3(x, 0.58, z + 0.05), paint("3c2412"))
 	for k in 3:
 		add(Vector3(0.2, 0.06, 0.28), at + Vector3(some(-0.7, 0.7), 0.58, [-0.6, 0.4][k % 2]), paint(["6a1a1a", "1a2a4a"][k % 2]), Vector3(0, some(-1, 1), 0))

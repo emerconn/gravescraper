@@ -24,11 +24,12 @@ var steps := 0 # of the player
 static var shapes := {}
 static var wet: StandardMaterial3D
 
-func setup(from: Node3D, on: Node3D, lives: Array) -> void:
+func setup(from: Node3D, on: Node3D, lives: Array, b: Arena.Mason.Site) -> void:
 	arena = from
 	flesh = on
 	name = "life"
 	for l: Array in lives:
+		if b.tired(): await b.go
 		grows(l[0], l[1], l[2], l[3], l[4])
 	for m: Dictionary in flesh.mouths.values(): # slime between the teeth
 		for k in 3:
@@ -93,7 +94,7 @@ func grows(kind: String, cell: Vector2i, at: Vector3, way: Vector3, big: float) 
 			one.merge({swell = 0.0, burst = -1.0})
 		"feelers":
 			one.stalks = []
-			for k in 11:
+			for k in 8:
 				var foot := Vector3(cos(k * 2.4), sin(k * 2.4), 0) * 0.07 * sqrt(float(k))
 				var joints := []
 				var on: Node3D = root

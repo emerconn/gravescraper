@@ -76,10 +76,10 @@ func setup(from: Node3D, floor_number: int, of: Dictionary, b: Arena.Mason.Site)
 	for l: Dictionary in shell.lamps:
 		l.mood = "beats" if l.mood != "dead" else "dead"
 
-func comes_alive(lives: Array) -> void:
+func comes_alive(lives: Array, b: Arena.Mason.Site) -> void:
 	life = Life.new()
 	add_child(life)
-	life.setup(arena, self, lives)
+	await life.setup(arena, self, lives, b)
 
 func mouth(at: Vector2i) -> Dictionary:
 	var along := Vector3.RIGHT if plan.get(at + Vector2i.UP, " ") == "#" else Vector3.BACK

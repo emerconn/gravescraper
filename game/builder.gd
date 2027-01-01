@@ -318,7 +318,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 	if glass:
 		Arena.batch(root, glass)
 	if d.lives and root.has_node("bowels"):
-		root.get_node("bowels").comes_alive(d.lives)
+		await root.get_node("bowels").comes_alive(d.lives, b)
 	if d.grates and not b.how.has("dark"):
 		var vents := Vents.new()
 		vents.name = "vents"

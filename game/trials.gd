@@ -6,6 +6,9 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[0, "TODAY", "The flesh floor is alive", "god;ammo;give smg 1;bowels;calm", 61901, "Walk up to an eye in the wall, and past a mouth. Do the eyes stare at you and blink like real eyes? Disgusting enough? Then follow the beat and kill the heart: no way up before that."],
+	[0, "TODAY", "A broken church window", "god;ammo;give revolver 1;floor 4;calm", 126785, "Shoot a window in a wall, look at the glass that stays in the stone, then run and press SPACE early. Also shoot the stone under a window first. Do you get through every time?"],
+	[0, "TODAY", "Ring the bell in your hand", "god;ammo;give smg 1;floor 2;things bell;spawn walker 6", 11, "F takes the bell, F again rings the bell, V throws the bell. Do the dead come to you? Does the hand hold the bell right?"],
 	[0, "TODAY", "Burn three roots in the gardens", "god;ammo;give smg 1;floor 13;calm;go job", 26, "Take a torch out of the drum with F, shoot the arms of a root short, and throw the torch with V. A wet root only hisses. Do the roots feel alive? Enough time before the arms grow back?"],
 	[0, "TODAY", "The plant that eats the dead", "god;ammo;give smg 1;floor 2;go job;spawn walker 6", 13, "Shoot the heads while the heads are open. Every meal heals the plant. Or throw a gas bottle from a heater into an open mouth. Scary enough? Do you see when a head is soft?"],
 	[0, "TODAY", "Cold drawers in the morgue", "god;ammo;give smg 1;floor 2;go job", 11, "Wait until a drawer opens, slam the drawer with F or V while the body climbs out, then keep F down to turn the handle. Enough time to get there? Does the drawer feel heavy?"],

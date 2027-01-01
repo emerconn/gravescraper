@@ -64,7 +64,7 @@ static func wall(d, at: Vector3, sides: Array) -> void:
 				for k in 4:
 					var next: float = y + d.some(-0.22, 0.22)
 					var slope := atan2(next - y, 0.5)
-					d.add(d.flat(0.58, 0.15, 0.17, turned), face + way * 0.03 + Vector3.UP * (y + next) / 2 + d.aside(-0.75 + k * 0.5, turned), meat("57465e"), Vector3(-slope, 0, 0) if turned else Vector3(0, 0, slope))
+					d.add(d.flat(0.58, 0.15, 0.17, turned), face + way * 0.049 + Vector3.UP * (y + next) / 2 + d.aside(-0.75 + k * 0.5, turned), meat("57465e"), Vector3(-slope, 0, 0) if turned else Vector3(0, 0, slope))
 					y = next
 	d.faces(at, sides, each)
 
