@@ -1045,13 +1045,14 @@ func get_or_add_panels(root: Node3D, at: Vector2i) -> Array:
 	return all[at]
 
 # All the lamps go out, until a player starts a generator (goals.gd).
-func cut_power(cut: bool) -> void:
+# left: how much light stays all the same.
+func cut_power(cut: bool, left := 0.0) -> void:
 	for l: Dictionary in lamps:
 		l.cut = cut
 		if l.mood != "dead":
 			l.on.visible = not cut
 			l.off.visible = cut
-			l.light.light_energy = 0.0 if cut else LIT
+			l.light.light_energy = LIT * left if cut else LIT
 
 # A generator runs, and the lamps nearest to the generator come back one by one.
 func restore(from: Vector3, all: Array, at_once := false) -> void:

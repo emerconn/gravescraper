@@ -34,7 +34,7 @@ func which() -> void:
 				none[what] = none.get(what, 0) + 1
 	check(bad.is_empty(), "no objective on floor 1, beside an old goal, or beside a boss %s" % [bad.slice(0, 4)])
 	none.erase("own")
-	check(none.is_empty(), "every other floor has an objective, and these have none yet: %s" % [none])
+	check(none.is_empty(), "every other floor has an objective, and only such types have none yet: %s" % [none])
 	a.free()
 	a = null
 
@@ -61,6 +61,9 @@ func whole(script: String) -> void:
 				a.slay_all()
 			if a.to_spawn <= 0 and a.alive <= 0:
 				break
+		if not is_instance_valid(job):
+			check(false, "the floor went away: floor %d, next %s, player at %s" % [a.wave, a.next, p.position])
+			break
 		var more := false
 		for k in 60 * 12:
 			await physics_frame
@@ -143,9 +146,11 @@ func plays_altars(a: Node3D, p: Node3D, job: Node3D) -> void:
 			var e = dummy(a, here + job.fronts[i] * 1.2)
 			await frames(60)
 			check(job.lit[0] < 0.95 and job.burning() == 0, "an enemy at the altar puts candles out (%.2f)" % job.lit[0])
-			e.queue_free()
+			if is_instance_valid(e):
+				e.queue_free()
 			Input.action_press("use")
-			await frames(90)
+			for k in 90:
+				await physics_frame
 			Input.action_release("use")
 			await frames(3)
 		check(job.burning() == i + 1 or job.done, "%d altars burn" % job.burning())

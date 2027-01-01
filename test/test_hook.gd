@@ -88,6 +88,9 @@ func bought_once(a, p) -> void:
 	var price: int = stand.price()
 	stand.use()
 	stand.use()
+	check(stand.blocked() == "You took the only one", "the stand has only one on each floor")
+	stand.taken.clear()
+	stand.use()
 	check(p.hook.has and a.cash == 9000 - price and stand.blocked() == "You have the hook" and p.kit.have == ["", ""], "the player buys one hook and no second ($%d left, %s)" % [a.cash, stand.blocked()])
 
 func back_up(a, p) -> void:

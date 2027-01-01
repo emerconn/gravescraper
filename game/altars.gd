@@ -9,12 +9,14 @@ const LIGHTS := 2.4 # seconds with F down until all candles of an altar burn
 const DIES := 0.2 # share of an altar's candles that one enemy puts out in a second
 const NEAR := 1.7 # metres from the altar to an enemy who does
 const FLAME := "ffb040"
+const DIM := 0.16 # share of the lamps' light that is left at first: dark, but the player finds the way
 
 var at: Array[Vector3] = [] # the middle of each altar, on the floor
 var fronts: Array[Vector3] = [] # which way each altar looks
 var lit: Array[float] = [0.0, 0.0, 0.0]
 var flames := [] # for each altar: the flames, one mesh for each candle
 var lamps: Array[OmniLight3D] = []
+var embers: Array[Node3D] = [] # the red glass that hangs over an altar until the candles burn
 var shone: Array[bool] = [false, false, false] # the lamps around are on
 
 func builds(plan: Dictionary, taken: Dictionary, b: Arena.Mason.Site) -> void:
@@ -53,6 +55,16 @@ func altar(here: Vector3, front: Vector3) -> void:
 	Arena.batch(root, d.boxes)
 	Arena.hard(root, [[Vector3(0, 0.08, 0.1), Vector3(1.9, 0.16, 1.2)], [Vector3(0, 0.6, -0.05), Vector3(1.6, 0.9, 0.66)]])
 	flames.append(mine)
+	var ember := Node3D.new()
+	ember.position = Vector3(0.95, 2.05, 0.25)
+	ember.add_child(Arena.mesh_box(Vector3(0.13, 0.2, 0.13), Arena.glow(Color("ff3a1c"), 2.2)))
+	for box: Array in [[Vector3(0.17, 0.03, 0.17), Vector3(0, 0.115, 0)], [Vector3(0.1, 0.04, 0.1), Vector3(0, -0.12, 0)], [Vector3(0.016, 1.9, 0.016), Vector3(0, 1.08, 0)]]:
+		ember.add_child(Arena.mesh_box(box[0], Arena.matte(Color("8a6a30")), box[1]))
+	var red := Arena.lamp_of(Color("ff4a28"), 4.4, 1.6, Vector3(0, 0, 0.25))
+	red.name = "light"
+	ember.add_child(red)
+	root.add_child(ember)
+	embers.append(ember)
 	var lamp := Arena.lamp_of(Color(FLAME), 7.0, 0.0, Vector3(0, 1.75, 0.5))
 	lamp.hide()
 	root.add_child(lamp)
@@ -60,7 +72,7 @@ func altar(here: Vector3, front: Vector3) -> void:
 
 func begins() -> void:
 	if arena.shell:
-		arena.shell.cut_power(true)
+		arena.shell.cut_power(true, DIM)
 
 func line() -> String:
 	return "LIGHT THE ALTARS  %d OF %d BURN" % [burning(), MANY]
@@ -124,6 +136,7 @@ func show_flames(delta: float) -> void:
 		lamps[i].light_energy = lerpf(lamps[i].light_energy, 3.2 * many / CANDLES * (0.93 + 0.07 * sin(clock * 11 + i)), 1 - exp(-delta * 9))
 		if (lit[i] >= 1) != shone[i]:
 			shone[i] = lit[i] >= 1
+			embers[i].get_node("light").visible = not shone[i]
 			if shone[i]:
 				arena.play("current", to_global(at[i]), 0.8, -4)
 				arena.player.rattle(0.3)
@@ -147,7 +160,7 @@ func ends() -> void:
 	arena.city.bolt.glow(0.9)
 	if arena.shell:
 		arena.shell.cut_power(false)
-	for i in at.size(): # a wave of light and heat goes out from each altar, and throws whoever stands there off the feet
+	for i in at.size(): # a wave of light and heat goes out from each altar, and throws every enemy there off the feet
 		var here := to_global(at[i]) + Vector3.UP
 		var ring = arena.burst(here, Color("ffd890"), 60, 0.09)
 		ring.fastest = 11
@@ -176,3 +189,6 @@ func is_over() -> void: # burnt down
 			flame.hide()
 	for lamp in lamps:
 		lamp.hide()
+	for ember in embers:
+		ember.get_node("light").hide()
+		(ember.get_child(0) as MeshInstance3D).material_override = arena.slate

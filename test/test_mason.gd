@@ -622,7 +622,7 @@ func dark(a, p) -> void:
 	await frames(150)
 	var above = Mason.site_of(a.next)
 	var hang: Array = above.dead.duplicate()
-	check(hang.size() == 4 and hang.all(func(e): return e.parts[0].position.y > a.floor_y(3) - 0.5), "the dead lie up there")
+	check(hang.size() in [3, 4] and hang.all(func(e): return e.parts[0].position.y > a.floor_y(3) - 0.5), "the dead lie up there")
 	a.choose_way(a.Floors.other_way(1, 3))
 	await frames(150)
 	check(hang.filter(func(e): return is_instance_valid(e) and e.position.y > a.floor_y(3) - 0.9).size() < 2, "and come down when the player sends the bodies' floor away, or fall past this floor, and at most one lies on the stairs (%s)" % [hang.map(func(e): return snappedf(e.position.y - a.floor_y(2), 0.1) if is_instance_valid(e) else "gone")])

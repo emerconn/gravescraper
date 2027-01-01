@@ -81,7 +81,12 @@ func drones() -> void:
 	var stand = get_nodes_in_group("shops").filter(func(s): return s.kind == "kit")[0]
 	for i in 3:
 		stand.use()
-	check(kit.have == ["drone", "drone"] and a.cash == 100000 - kit.ALL.drone.price and stand.blocked() != "", "you get one free and buy another, and no more $%d" % a.cash)
+	check(kit.have.count("drone") == 1 and a.cash == 100000 and stand.blocked() != "", "one free, and then the stand is empty for this floor (%s, $%d)" % [stand.blocked(), a.cash])
+	stand.taken.clear() # as on the next floor
+	stand.use()
+	stand.taken.clear()
+	stand.use()
+	check(kit.have == ["drone", "drone"] and a.cash == 100000 - kit.ALL.drone.price and stand.blocked() != "", "on another floor the player buys one more, and two are all that fit $%d" % a.cash)
 	check(stand.details().size() == 0 and stand.prompt().contains("3 or 4"), "and the stand says which keys (%s)" % stand.prompt())
 	clear(a)
 	# A parasite on the player's face while the drone comes out: the player still has the drone.

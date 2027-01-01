@@ -126,6 +126,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **horde**: `horde`
 - **collector**: `collector` `collector_body`
 - **goals**: jobs. `goals` `valves`
+- **jobs**: an objective on every floor. `jobs` `job` `altars`
 - **bridge**: the tower next door falls. `bridge` `bridge_look` `bridge_face` `throng`
 
 **The player**

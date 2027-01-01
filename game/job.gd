@@ -1,7 +1,7 @@
 extends Node3D
 # What every objective of a floor has in common. An objective is a node "job" on the floor, `arena.job` for the player's floor, or null. Which floor has which: jobs.gd.
 # Unlike the old goals (goals.gd) an objective doesn't change the fight: tides, bell, worm and enemies who climb back come as on any floor. Only the way up waits until
-# the enemies are dead and the objective is done. When all enemies are dead first, a few more come now and then, and those pay nothing.
+# the enemies are dead and the objective is done. When all enemies are dead first, a few more come now and then, and the late enemies pay nothing.
 # With friends the machine of the player who leads decides everything: what a player does goes there with `acts`, arrives in `does`, and `about` brings the outcome back to all (`catch_up`).
 
 const Arena := preload("res://game/arena.gd")
@@ -41,7 +41,7 @@ func enemy_died(_e: Node3D) -> void: pass
 func ends() -> void: pass # the moment the objective is done: the big show, on every machine
 func after(_delta: float) -> void: pass # every step from then on
 func shown() -> bool: return since > 1.5 # after the end: whether the player has seen what there is to see, and the next floor may come
-func about() -> Array: return [] # how far everything is, for friends and for a player who falls down and comes back: only numbers, texts, places and lists of those
+func about() -> Array: return [] # how far everything is, for friends and for a player who falls down and comes back: only numbers, texts, places and lists
 func catch_up(_v: Array) -> void: pass # the same list, on another machine or later. May come again and again. Check each value
 func is_over() -> void: pass # the player is back on a floor that was over long ago (old, done): show the objective the way the end left everything, without light and noise
 
