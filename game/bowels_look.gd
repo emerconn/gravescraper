@@ -9,14 +9,19 @@ const BONE := ["c2b492", "b3a583", "cfc3a2"]
 const FLESH := ["9c716b", "8f6564", "a57c72", "83595c"]
 const ORGANS := ["7a4c4c", "91686a", "a08480", "6a4549"]
 const GLOWS := "ffc486"
+const WET := 0.42 # how rough flesh is: slime lies over everything, so every lamp glints in the walls. Dry flesh (0.95) looked like cardboard
 
 static var made := {}
 
 # Smooth and wet, with veins that beat. what: "gut" or "sinew".
 static func meat(color: String, what := "gut") -> Paint:
 	if [color, what] not in made:
-		made[[color, what]] = Paint.thing(what, Color(color) * 1.12, 0.0, 0.95, {living = 1.0, edge = 0.0, stands = 0.0}) if what == "gut" else Paint.wall(what, Color(color) * 1.12, H, {living = 1.0})
+		made[[color, what]] = Paint.thing(what, Color(color) * 1.12, 0.0, WET, {living = 1.0, edge = 0.0, stands = 0.0}) if what == "gut" else slimy(Paint.wall(what, Color(color) * 1.12, H, {living = 1.0}))
 	return made[[color, what]]
+
+static func slimy(m: Paint) -> Paint:
+	m.roughness = WET
+	return m
 
 # d: the dressing that collects the boxes (dressing.gd).
 static func wall(d, at: Vector3, sides: Array) -> void:
@@ -28,7 +33,13 @@ static func wall(d, at: Vector3, sides: Array) -> void:
 	var each := func(way: Vector3, face: Vector3, turned: bool) -> void:
 		for k in 2:
 			swells(d, face + Vector3.UP * (1.1 + k * 1.55 + d.some(-0.3, 0.3)) + d.aside(d.some(-0.35, 0.35), turned), way, turned, tone, d.some(0.7, 1.15))
-		match d.rng.randi() % 9:
+		match d.rng.randi() % 11:
+			9: # a nest of eyes, each as big as a fist
+				for k in 3:
+					eye(d, face + Vector3.UP * (1.25 + k * 0.62) + d.aside(d.some(0.1, 0.5) * (k % 2 * 2 - 1), turned), way, turned)
+			10:
+				for k in 2:
+					d.lives.append(["feelers", Vector2i(d.on.x, d.on.z), face + Vector3.UP * d.some(0.9, 2.2) + d.aside(-0.45 + k * 0.9, turned), way, d.some(0.9, 1.35)])
 			0, 1, 2:
 				for k: float in [-0.62, 0.62]:
 					rib(d, face + d.aside(k, turned), way, turned)
@@ -43,8 +54,10 @@ static func wall(d, at: Vector3, sides: Array) -> void:
 				for k in 5:
 					d.add(d.flat(0.05 + 0.01 * k, H - 0.4, 0.07, turned), face + way * 0.02 + Vector3.UP * H / 2 + d.aside(-0.7 + k * 0.33, turned), d.paint(BONE[k % 3], 0.0, "worn"), way * d.some(-0.08, 0.08))
 			7: # boils
-				for k in 8:
-					var big: float = d.some(0.12, 0.3)
+				for k in 3:
+					d.lives.append(["boil", Vector2i(d.on.x, d.on.z), face + Vector3.UP * d.some(0.9, 2.4) + d.aside(-0.55 + k * 0.55, turned), way, d.some(0.75, 1.25)])
+				for k in 7:
+					var big: float = d.some(0.1, 0.24)
 					d.add(Vector3.ONE * big, face + Vector3.UP * d.some(0.7, 2.9) + d.aside(d.some(-0.7, 0.7), turned), meat(["a08a60", "8d7062"][k % 2]), Vector3(d.some(-1, 1), d.some(-1, 1), 0))
 			8: # a vein as thick as an arm, all along the wall
 				var y: float = d.some(1.2, 2.6)
@@ -55,13 +68,19 @@ static func wall(d, at: Vector3, sides: Array) -> void:
 					y = next
 	d.faces(at, sides, each)
 
-# A swelling under the skin: lumps that lie half over each other, thick in the middle.
+# A swelling under the skin: lumps that lie half over each other, thick in the middle. Each lump is two boxes across each other, so that no lump has four corners: big single boxes looked like
+# cardboard (the user, 2026-12-31: "should feel disgusting and real").
 static func swells(d, at: Vector3, way: Vector3, turned: bool, tone: String, big: float) -> void:
-	for k in 5:
-		var off := 0.0 if k == 0 else 0.34 * big
-		var turn: float = k * 1.7 + d.some(-0.4, 0.4)
-		var size: float = big * (0.72 if k == 0 else d.some(0.36, 0.56))
-		d.add(d.flat(size, size * d.some(0.7, 1.05), 0.31 if k == 0 else 0.15 + 0.032 * k + d.some(0.0, 0.028), turned), at - way * 0.05 + d.aside(cos(turn) * off, turned) + Vector3.UP * sin(turn) * off, meat(tone), way * d.some(-0.3, 0.3))
+	var tones := [tone, tone, FLESH[(FLESH.find(tone) + 1) % 4], "8a4a46"]
+	for k in 8:
+		var off := 0.0 if k == 0 else 0.2 * big + 0.05 * k
+		var turn: float = k * 2.4 + d.some(-0.4, 0.4)
+		var size: float = big * (0.6 if k == 0 else d.some(0.2, 0.44))
+		var spot: Vector3 = at - way * 0.05 + d.aside(cos(turn) * off, turned) + Vector3.UP * sin(turn) * off * 1.15
+		var lean: float = d.some(-0.3, 0.3)
+		var thick: float = (0.33 if k == 0 else 0.14 + 0.024 * k) + d.some(0.0, 0.02)
+		for half in 2:
+			d.add(d.flat(size * (1.0 - 0.14 * half), size * d.some(0.72, 0.95), thick - 0.011 * half, turned), spot, meat(tones[k % 4]), way * (lean + half * 0.79))
 
 # A rib comes out of the floor, bends out into the room and goes into the ceiling.
 static func rib(d, foot: Vector3, way: Vector3, turned: bool) -> void:
@@ -77,8 +96,10 @@ static func eye(d, at: Vector3, way: Vector3, turned: bool) -> void:
 	d.add(d.flat(1.0, 0.72, 0.134, turned), at, meat("8f6564")) # flatter than every swelling, or two sides lie in one place
 	d.add(d.flat(0.62, 0.34, 0.24, turned), at, d.paint("d8cfb6", 0.4, "worn"))
 	d.add(d.flat(0.4, 0.42, 0.25, turned), at, d.paint("cfc4a8", 0.4, "worn"))
-	d.add(d.flat(0.24, 0.27, 0.27, turned), there.call(0.05, -0.01, 0.0), d.lit("a87a1c", 0.35))
-	d.add(d.flat(0.08, 0.22, 0.285, turned), there.call(0.05, -0.01, 0.0), d.paint("060404", 0.4, "worn"))
+	for k in 5: # bloodshot. Iris, pupil and lids are alive (bowels_life.gd)
+		var turn: float = 0.5 + k * 1.3
+		d.add(d.flat(0.13, 0.012, 0.2505, turned), there.call(cos(turn) * 0.19, sin(turn) * 0.1, 0.0), d.paint("a03028", 0.4, "worn"), way * turn * (1.0 if way.x + way.z > 0 else -1.0))
+	d.lives.append(["eye", Vector2i(d.on.x, d.on.z), at, way, 1.0])
 	for up: float in [-1, 1]: # the lids, bent round the ball
 		for k: float in [-1, 0, 1]:
 			d.add(d.flat(0.36, 0.17 if k else 0.2, 0.36 - 0.05 * absf(k), turned), there.call(k * 0.27, up * (0.25 - 0.09 * absf(k)), 0.0), meat("a57c72"), way * (k * up * (0.45 if turned else -0.45) * (1.0 if way.x + way.z > 0 else -1.0)))
@@ -102,6 +123,7 @@ static func ceiling(d, at: Vector3, cell: Vector2i, open: bool) -> void:
 		d.add(Vector3(size, 0.12 + 0.055 * k + d.some(0.0, 0.045), size * d.some(0.7, 1.1)), under + Vector3(d.some(-0.45, 0.45), 0, d.some(-0.45, 0.45)), meat(tone), Vector3(0, d.some(-0.6, 0.6), 0))
 	if d.rng.randf() < 0.16: # what drips from there has thickened
 		for k in d.rng.randi_range(1, 3):
+			d.lives.append(["slime", cell, under + Vector3(d.some(-0.6, 0.6), -0.1, d.some(-0.6, 0.6)), Vector3.RIGHT, 1.0])
 			d.dangles(under + Vector3(d.some(-0.6, 0.6), 0, d.some(-0.6, 0.6)), 0.035 + 0.02 * k, d.some(0.3, 1.0), meat("9a8268"), 0.05)
 
 static func organ(d, at: Vector3) -> void:

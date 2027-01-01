@@ -170,7 +170,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **inside**: ceilings, windows, doors. `shell` `threshold`
 - **rig**: walkways. `rig` `vents` `derrick`
 - **holes**: walls that break. `holes` `breaks` `clings` `burrow`
-- **studio**: `studio` `live`
+- **studio**: `studio` `live` `applause`
 - **blaze**: `blaze`
 - **memory**: floors that come back. `memory` `vigil`
 - **lean**: `lean`
@@ -178,8 +178,8 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **train**: `train` `train_look`
 - **lift**: `lift` `lift_look`
 - **worm**: the worm, tunnels. `worm` `worm_look` `tunnel` `gullet`
-- **bowels**: made of flesh. `bowels` `bowels_look`
-- **rift**: splits in two. `rift` `rift_look`
+- **bowels**: of flesh. `bowels` `bowels_look` `bowels_life` `beats`
+- **rift**: splits in two. `rift` `rift_look` `chasm`
 - **slab**: the next floor on chains. `slab` `slab_look`
 - **waydown**: the tower falls. `toll` `collapse` `havoc` `ruins` `wayout`
 

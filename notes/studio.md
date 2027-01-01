@@ -2,6 +2,7 @@
 paths:
   - "game/studio.gd"
   - "game/live.gd"
+  - "game/applause.gd"
   - "test/test_show.gd"
 ---
 
@@ -15,6 +16,7 @@ Issue 84, idea 26, picked by the user on 2026-12-30, who wants a separate level 
 |---|---|
 | `game/studio.gd` | `arena.studio`: builds stage, seats, rope, screens, signs, cameras and light, and moves cameras, light and the dead. |
 | `game/live.gd` | `arena.studio.live`: the show. How much the audience likes each kill, when the audience claps, boos and throws, what flies (`Tossed`), and what friends are told. |
+| `game/applause.gd` | GIVE THE DEAD A SHOW, the objective: no way up before the audience has seen `WANTS` style (`pot` in `live.gd`). |
 
 ## The floor
 

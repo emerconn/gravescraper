@@ -2,6 +2,8 @@
 paths:
   - "game/bowels.gd"
   - "game/bowels_look.gd"
+  - "game/bowels_life.gd"
+  - "game/beats.gd"
   - "test/test_bowels.gd"
 ---
 
@@ -14,13 +16,24 @@ Idea 39 of issue 84. The user (2026-12-30) wants one unique floor and no whole t
 | File | What the file does |
 |---|---|
 | `game/bowels.gd` | The heart, the beat, the mouths, wounds that close, and what happens when the heart dies. |
+| `game/bowels_life.gd` | What lives in the walls: eyes, boils, feelers, slime. |
+| `game/beats.gd` | KILL THE HEART, the objective of the floor. |
 | `game/bowels_look.gd` | Walls, ribs, eyes, organs, sores, the ceiling, the jaws and the heart, all as boxes. |
 
 ## The rules here
 
-- **No floor waits for the heart, and nobody is ever shut in.** The floor is cleared like any other floor. A shut mouth opens for every enemy, for a shot, for a player who runs into the mouth, and alone after `TIRES` seconds.
+- **The next floor waits for the end of the heart** (`beats.gd`; the user, 2026-12-31: an objective you must do, on every floor). An arrow shows the way after `FINDS` seconds. **Nobody is ever shut in**: a shut mouth opens for every enemy, for a shot, for a player who runs into the mouth, and alone after `TIRES` seconds.
 - **Blood stays the strongest red** (the user): flesh is pale and mauve, light under the skin is orange like a lamp behind a hand, veins are violet.
 - **A mouth does the opposite of what the mouth did when shot** (`struck`, `pierced`): a shut mouth opens, and an open mouth snaps shut on enemies and players between the jaws. So the player can use a mouth as a trap.
+
+## What lives in the walls (`bowels_life.gd`)
+
+- **The user, 2026-12-31**: "should feel disgusting and real", and about the eyes: "should stare at you and follow you, and blink".
+- **Where**: `bowels_look.gd` notes eyes, boils, feelers and slime in `lives` of `dressing.gd` while the walls are made, and `builder.gd` hands the list over (`comes_alive`).
+- **An eye jumps and holds still** (`hops`), as real eyes do. An eye that glides looks like a machine. The eye blinks, opens wide near the player, and shuts at a shot or at the flash of the gun.
+- **Only what is near moves** (`close`), nothing throws a shadow, and everything goes with the piece of wall under the thing (`goes`).
+- **Flesh is wet** (`WET`) and round: each lump is two boxes across each other. Dry single boxes looked like cardboard.
+- **A mouth chews now and then** (`gets_hungry`, `chewing`; the user: "should close like a mouth occasionally"): two slow bites, a yawn, and then shut for `CHEWS.shut` seconds.
 
 ## The heart
 

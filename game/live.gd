@@ -546,6 +546,9 @@ class Tossed extends Node3D:
 		Arena.shadeless(look)
 
 	func _physics_process(delta: float) -> void:
+		if not is_instance_valid(arena) or not is_instance_valid(live): # the game is over, and this thing still lies there
+			queue_free()
+			return
 		t += delta
 		if lies:
 			rests(delta)

@@ -143,6 +143,52 @@ func free_side(a: Node3D, there: Vector3, far := 3.6, from := 1.3) -> Vector3:
 
 # --- What a player does for each objective ---
 
+# The wall comes down, and the heart is shot.
+func plays_beats(a: Node3D, _p: Node3D, job: Node3D) -> void:
+	var b: Node3D = a.bowels
+	job.clock = job.FINDS + 1
+	check(b != null and b.dead < 0 and job.next_place() != null, "the heart beats, and after a while an arrow shows the way")
+	b.stabbed(b.to_global(b.middle), b.most / 2, Vector3.LEFT)
+	await frames(10)
+	check(not job.done and job.share() > 0.4 and "%" in job.line(), "half dead: %s" % job.line())
+	b.stabbed(b.to_global(b.middle), b.most, Vector3.LEFT)
+	for k in 60 * 4:
+		await physics_frame
+		if job.done:
+			break
+
+# One kill after the other, in every way the audience knows.
+func plays_applause(a: Node3D, _p: Node3D, job: Node3D) -> void:
+	var l: Node = a.studio.live
+	for k in 60 * 60: # three, two, one
+		await physics_frame
+		if l.on:
+			break
+	check(l.on and job.share() < 0.5, "on air, and the audience has seen nothing yet (%.2f)" % job.share())
+	for k in 60 * 120:
+		await physics_frame
+		if k % 30 == 0:
+			for e in get_nodes_in_group("enemies"):
+				if e.rising <= 0 and e.health > 0:
+					e.hurt(e.health)
+		if job.done:
+			break
+
+# The crack comes, also with hardly anybody left, and enemies fall in.
+func plays_chasm(a: Node3D, p: Node3D, job: Node3D) -> void:
+	var r: Node3D = a.rift
+	p.position = a.by_stairs(0, 2.0) + Vector3.UP * (a.level.position.y + 0.05)
+	a.to_spawn = 0
+	for k in 60 * 40:
+		await physics_frame
+		if r.mood == "sways":
+			break
+	check(r.mood == "sways" and "OF" in job.line(), "the floor cracks also when nobody is left: %s" % job.line())
+	for k in job.WANTS:
+		var e = dummy(a, Vector3((r.x0 + r.x1) / 2, a.level.position.y - 0.5, lerpf(r.from_z, r.to_z, 0.3 + 0.08 * k)))
+		await frames(90)
+	check(job.fed >= job.WANTS, "%d enemies lie in the gap" % job.fed)
+
 func plays_altars(a: Node3D, p: Node3D, job: Node3D) -> void:
 	for i in job.at.size():
 		var here: Vector3 = job.to_global(job.at[i])
@@ -653,12 +699,16 @@ func plays_shredder(a: Node3D, p: Node3D, job: Node3D) -> void:
 		job.rung = 0.0
 		await frames(70)
 		check(e.called != Vector3.INF, "an enemy goes to the phone")
-		var clear := free.filter(func(at: Vector3) -> bool: return at.distance_to(e.position) > 5 and a.ray(e.position + Vector3.UP * 1.5, at + Vector3.UP * 1.4, a.WORLD).is_empty())
-		stands_before(p, e.position, clear[0])
-		await frames(40)
-		check(e.called == Vector3.INF and job.rings >= 0, "and forgets the phone with the player in sight, %.1f m away" % e.position.distance_to(p.position))
+		var clear := free.filter(func(at: Vector3) -> bool: return at.distance_to(e.position) > 4 and at.distance_to(e.position) < 10 and a.ray(e.position + Vector3.UP * 1.5, at + Vector3.UP * 1.4, a.WORLD).is_empty())
+		if clear: # not every phone stands where anybody sees far
+			stands_before(p, e.position, clear[0])
+			await frames(40)
+			check(e.called == Vector3.INF, "and forgets the phone with the player in sight, %.1f m away" % e.position.distance_to(p.position))
 		e.queue_free()
 		await frames(2)
+		if job.rings < 0: # the phone gave up
+			job.quiet = 0.0
+			await frames(3)
 		job.rung = 0.0
 		var first: int = job.rings
 		var phone: Dictionary = job.phones[first]

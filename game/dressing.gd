@@ -7,6 +7,7 @@ const Stained := preload("res://game/stained.gd")
 const Bowels := preload("res://game/bowels_look.gd") # walls and organs of THE BOWELS
 const H := 4.0 # walls
 
+var lives := [] # what moves in the walls of THE BOWELS: [what, cell, where, out of the wall, how big] (bowels_life.gd)
 var grates: Array[Vector3] = [] # glowing grates, which are more than decoration (vents.gd)
 var boxes := [] # what has been added: [where, size, material] of each, for Arena.batch
 var stage := Vector3.INF # the middle of the studio's stage: painted scenery turns the painted side there

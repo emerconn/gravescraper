@@ -2,6 +2,7 @@
 paths:
   - "game/rift.gd"
   - "game/rift_look.gd"
+  - "game/chasm.gd"
   - "game/rift.gdshaderinc"
   - "test/test_rift.gd"
 ---
@@ -17,6 +18,7 @@ Idea 43 of issue 84, as one unique floor (the user, 2026-12-30). Once in a run: 
 | `game/rift.gd` | When the crack comes, the strip that falls, the sway, the player's jump, shots across, enemies who jump, the end. |
 | `game/rift_look.gd` | The crack, broken edges, the open storeys below, pipes, cables, and the slabs that jam in the end. |
 | `game/rift.gdshaderinc` | Where everything on the other half is drawn. |
+| `game/chasm.gd` | FEED THE CRACK, the objective: `WANTS` enemies have to fall into the gap. With hardly an enemy left the floor cracks all the same. |
 
 ## The rules here
 

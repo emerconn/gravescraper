@@ -2,12 +2,13 @@ extends Node3D
 # THE BOWELS: one floor of the tower is made of flesh (idea 39 of issue 84). Somewhere behind a wall beats a heart, and every beat runs from the heart through the veins of floor, walls
 # and ceiling, so the player can follow the beats back. Doorways are mouths: a mouth snaps shut before the player and opens for enemies, and any shot makes a mouth do the opposite.
 # Walls bleed and grow together again. When the heart dies the whole floor cramps: every mouth hangs open for good, enemies fall, and what lay on the floor when the last
-# breath went by never gets up. No floor waits for the heart. What everything looks like is in bowels_look.gd, and the veins are in paint.gd (`living`).
+# breath went by never gets up. The next floor waits for the end of the heart (beats.gd). What everything looks like is in bowels_look.gd, and the veins are in paint.gd (`living`).
 # One such node hangs on the floor ("bowels"), and arena.bowels is the node of the player's floor, or null.
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
 const Look := preload("res://game/bowels_look.gd")
+const Life := preload("res://game/bowels_life.gd")
 const RUNS := 15.0 # metres a second that a beat runs
 const RATES := [0.85, 1.25, 1.9] # beats a second: calm, a player is near, and hurt
 const NEAR := 11.0 # metres from the heart to a player who is near
@@ -20,6 +21,7 @@ const REACH := 3.2 # metres from a mouth at which a player wakes the mouth
 const TREMBLES := 0.45 # seconds of warning
 const TIRES := 5.0 # seconds that a mouth stays shut at most
 const RESTS := {shot = 22.0, tired = 7.0, fed = 9.0} # seconds until the mouth shuts again
+const CHEWS := {every = [6.0, 15.0], near = 17.0, lasts = 2.5, shut = 1.3} # seconds from one time that a mouth chews to the next, metres to a player who sees that, seconds of chewing, and then shut
 const BITE := 14
 const CRAMPS := 2.6 # seconds from the end of the heart to the last breath
 const FADES := 10.0 # metres a second that death runs through the floor
@@ -45,6 +47,8 @@ var wounds := {} # cell: [how many blocks are gone, when that changed last]
 var age := 0.0
 var bled := Vector2i.ZERO # the step, and how many shots bled in that step
 var told := false # that the floor is dead
+var life: Node3D # eyes, boils, feelers and slime (bowels_life.gd)
+var hungry := 5.0 # seconds until the next mouth chews
 
 func setup(from: Node3D, floor_number: int, of: Dictionary, b: Arena.Mason.Site) -> void:
 	arena = from
@@ -72,6 +76,11 @@ func setup(from: Node3D, floor_number: int, of: Dictionary, b: Arena.Mason.Site)
 	for l: Dictionary in shell.lamps:
 		l.mood = "beats" if l.mood != "dead" else "dead"
 
+func comes_alive(lives: Array) -> void:
+	life = Life.new()
+	add_child(life)
+	life.setup(arena, self, lives)
+
 func mouth(at: Vector2i) -> Dictionary:
 	var along := Vector3.RIGHT if plan.get(at + Vector2i.UP, " ") == "#" else Vector3.BACK
 	var node := Node3D.new()
@@ -90,7 +99,7 @@ func mouth(at: Vector2i) -> Dictionary:
 	var shape := Arena.box_shape(Vector3(2, DOOR.y, DOOR.z), Vector3.UP * DOOR.y / 2)
 	shape.disabled = true
 	body.add_child(shape)
-	var m := {at = node.position, along = along, state = "gapes", t = 0.0, open = 1.0, busy = 0.0, rests = 0.0, sleeps = hash([arena.tower_seed, number, at, "sleeps"]) % 10 < 3, parts = parts, shape = shape, rammed = 0}
+	var m := {at = node.position, along = along, state = "gapes", t = 0.0, open = 1.0, busy = 0.0, rests = 0.0, sleeps = hash([arena.tower_seed, number, at, "sleeps"]) % 10 < 3, parts = parts, shape = shape, rammed = 0, brief = false}
 	poses(m)
 	return m
 
@@ -181,6 +190,10 @@ func _physics_process(delta: float) -> void:
 	for cell: Vector2i in mouths:
 		works(cell, mouths[cell], delta)
 	wakes()
+	hungry -= delta
+	if hungry <= 0 and dead < 0 and (not arena.coop or arena.coop.leads()):
+		hungry = randf_range(CHEWS.every[0], CHEWS.every[1]) / maxf(mouths.size(), 1) * 2.5
+		gets_hungry()
 	ticks -= delta
 	if ticks <= 0:
 		ticks = GROWS
@@ -206,6 +219,19 @@ func wakes() -> void:
 				if m.state == "shuts" and m.t > 0.5 and arena.is_ours(e):
 					tells("opens", cell + to, 0)
 
+# A mouth that gapes with nobody between the jaws chews on nothing and snaps shut, alone and for no reason (the user, 2026-12-31: "should close like a mouth occasionally").
+func gets_hungry() -> void:
+	var all := mouths.keys().filter(func(c: Vector2i) -> bool:
+		var far: float = to_global(mouths[c].at).distance_to(arena.player.position)
+		return mouths[c].state == "gapes" and mouths[c].busy <= 0 and far < CHEWS.near and far > 1.8)
+	if all:
+		tells("chews", all.pick_random(), 0)
+
+# How far the jaws are open while a mouth chews: two slow, wet bites that never quite meet, and a last wide yawn.
+static func chewing(t: float) -> float:
+	var u := t / CHEWS.lasts
+	return lerpf(0.3, 1.0, 0.5 + 0.5 * cos(u * TAU * 2.0)) if u < 0.8 else 1.0 - 0.12 * sin((u - 0.8) * 5 * PI)
+
 func works(cell: Vector2i, m: Dictionary, delta: float) -> void:
 	m.t += delta
 	m.busy -= delta
@@ -220,9 +246,19 @@ func works(cell: Vector2i, m: Dictionary, delta: float) -> void:
 			if m.t > TREMBLES:
 				turns(m, "shuts")
 				arena.play("gum_smack", to_global(m.at) + Vector3.UP * 1.5)
+		"chews":
+			goal = chewing(m.t)
+			if m.busy > 0: # an enemy comes
+				turns(m, "opens")
+			elif m.t > CHEWS.lasts:
+				turns(m, "shuts")
+				m.brief = true
+				arena.play("gum_smack", to_global(m.at) + Vector3.UP * 1.5)
+			elif int(m.t / CHEWS.lasts * 4) != int((m.t - delta) / CHEWS.lasts * 4):
+				arena.play("gut_chews", to_global(m.at) + Vector3.UP * 1.5, randf_range(0.8, 1.0), -7)
 		"shuts":
-			if m.t > TIRES:
-				m.rests = RESTS.tired
+			if m.t > (CHEWS.shut if m.brief else TIRES):
+				m.rests = RESTS.tired if not m.brief else 0.0
 				turns(m, "opens")
 				arena.play("gape_yawn", to_global(m.at) + Vector3.UP * 1.5)
 			elif m.shape.disabled and m.open < 0.08 and not bites(m):
@@ -234,12 +270,13 @@ func works(cell: Vector2i, m: Dictionary, delta: float) -> void:
 				turns(m, "gapes")
 		"slack": goal = 0.9
 	if not is_equal_approx(m.open, goal):
-		m.open = move_toward(m.open, goal, delta * (9.0 if goal < 0.5 else 3.2 if m.state == "opens" else 6.0))
+		m.open = move_toward(m.open, goal, delta * (1.8 if m.state == "chews" else 9.0 if goal < 0.5 else 3.2 if m.state == "opens" else 6.0))
 		poses(m)
 
 func turns(m: Dictionary, state: String) -> void:
 	m.state = state
 	m.t = 0.0
+	m.brief = false
 	if state != "shuts":
 		m.shape.disabled = true
 
@@ -315,15 +352,19 @@ func happens(what: String, cell: Vector2i, much: int) -> void:
 	var here: Vector3 = to_global(m.at) + Vector3.UP * 1.5
 	match what:
 		"trembles":
-			if m.state == "gapes":
+			if m.state in ["gapes", "chews"]:
 				turns(m, "trembles")
 				arena.play("lip_flutter", here)
+		"chews":
+			if m.state == "gapes":
+				turns(m, "chews")
+				arena.play("gape_yawn", here, 0.85, -5)
 		"snaps":
-			if m.state in ["gapes", "opens", "trembles"]:
+			if m.state in ["gapes", "opens", "trembles", "chews"]:
 				turns(m, "shuts")
 				arena.play("gum_smack", here)
 		"opens":
-			if m.state in ["shuts", "trembles"]:
+			if m.state in ["shuts", "trembles", "chews"]:
 				turns(m, "opens")
 				m.rests = RESTS.shot if much else 2.0
 				arena.play("gape_hurt" if much else "gape_yawn", here)
@@ -366,6 +407,8 @@ func bleeds(at: Vector3, dir: Vector3, damage: float) -> void:
 	bled = Vector2i(now, bled.y + 1 if bled.x == now else 1)
 	if bled.y > 3:
 		return
+	if life:
+		life.flinches(at)
 	arena.spray(at - dir * 0.08, (-dir + Vector3.UP * 0.25 + Vector3(randfn(0, 0.2), 0, randfn(0, 0.2))).normalized(), clampf(0.35 + damage / 180.0, 0.4, 1.5) * (1.0 if dead < 0 else 0.5))
 	var lumps: Arena.Bits.Burst = arena.burst(at - dir * 0.1, Color("7a4a40"), 5, 0.07)
 	lumps.direction = -dir
@@ -388,7 +431,7 @@ func pierced(a: Vector3, b: Vector3) -> void:
 		var m: Dictionary = mouths[cell]
 		var from: float = (a - m.at).dot(m.along)
 		var to: float = (b - m.at).dot(m.along)
-		if m.state not in ["gapes", "opens"] or from * to > 0 or from == to:
+		if m.state not in ["gapes", "opens", "chews"] or from * to > 0 or from == to:
 			continue
 		var at := a.lerp(b, from / (from - to)) - (m.at as Vector3)
 		if absf(at.dot(m.along.cross(Vector3.UP))) < DOOR.x / 2 and (at.y > 2.3 and at.y < DOOR.y + 0.1 or at.y > -0.05 and at.y < 0.22):
