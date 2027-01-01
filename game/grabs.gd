@@ -31,6 +31,7 @@ const ALL := {
 	shop = {}, # whatever stand the player walks up to and uses, from right before the stand's front (`before_you` in shop.gd)
 	coffin = {}, # the iron one, open (mech.gd)
 	cord = {}, # of a generator (goals.gd)
+	job = {}, # something of the floor's objective (job.gd)
 	collar = {near = 1.9, ahead = 0.5}, # of a friend whose arm is in the mystery box (reach.gd)
 	gift = {}, # held out to you by a hand in a grave (rest.gd)
 	staff = {near = 2.1, ahead = 0.6, early = 0.25}, # a dead necromancer's, with the necromancer's hand on the staff (staff.gd)
@@ -254,6 +255,12 @@ func find_cord() -> Variant:
 
 func says_cord(goal: Node3D) -> String: return goal.prompt()
 func take_cord(goal: Node3D) -> void: me.kit.pull_cord(goal, goal.at_cord())
+
+func find_job() -> Variant:
+	return arena.job if arena.job and not arena.job.done and arena.job.prompt() else null
+
+func says_job(job: Node3D) -> String: return job.prompt()
+func take_job(job: Node3D) -> void: job.takes_use()
 
 func find_collar() -> Variant:
 	return closest(arena.coop.mates.values().filter(func(m: Node3D) -> bool: return m.reaches and m.stands()), ALL.collar.near, ALL.collar.ahead) if arena.coop else null

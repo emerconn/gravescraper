@@ -336,7 +336,7 @@ func lead(delta: float) -> void:
 	if arena.goal and arena.goal.done and (dark or mood == "feint"):
 		later = 0
 		breaks()
-	if mood in ["lull", "tide", "bell", "end"] and arena.to_spawn == 0 and arena.alive == 1 and not is_instance_valid(last_one) and not arena.goal and not arena.rest.fights():
+	if mood in ["lull", "tide", "bell", "end"] and arena.to_spawn == 0 and arena.alive == 1 and not is_instance_valid(last_one) and not arena.goal and (not arena.job or arena.job.done) and not arena.rest.fights():
 		pick_last()
 
 # Zombies the player hasn't met yet come when the player can tell the new kind apart from the rest: the first spitter alone, once the first tide of floor 3 is

@@ -1,0 +1,151 @@
+extends "res://test/test_fps.gd"
+# The objectives of the floors (jobs.gd, job.gd). Every objective goes through `whole`, and brings a function `plays_<script>` that does the objective as a player would.
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_jobs.gd -- altars     altars, or `which` for the floors
+
+func _initialize() -> void:
+	for part: String in OS.get_cmdline_user_args():
+		if part == "which":
+			await which()
+		else:
+			await whole(part)
+	await finish()
+
+# The first tower and floor with that objective.
+static func found(a: Node3D, key: String, from := 2) -> Array:
+	for tower in range(1, 400):
+		for n in range(from, 30):
+			if a.Jobs.of(tower, n) == key:
+				return [tower, n]
+	return []
+
+func which() -> void:
+	var a: Node3D = await new_game()
+	a.Jobs.off = false
+	var none := {}
+	var bad := []
+	for tower in range(1, 60):
+		for n in range(1, 31):
+			var key: String = a.Jobs.of(tower, n)
+			var has: bool = key != "" or a.Goals.of(tower, n) != ""
+			if n == 1 and has or n % 5 == 0 and has or key and a.Goals.of(tower, n) != "":
+				bad.append([tower, n, key])
+			elif not has and n > 1 and n % 5:
+				var what: String = a.Floors.theme(tower, n).name if a.Floors.plan_of(tower, n) not in a.Jobs.OWN and not a.Floors.falls(tower, n) and not a.Floors.slabbed(tower, n) else "own"
+				none[what] = none.get(what, 0) + 1
+	check(bad.is_empty(), "no objective on floor 1, beside an old goal, or beside a boss %s" % [bad.slice(0, 4)])
+	none.erase("own")
+	check(none.is_empty(), "every other floor has an objective, and these have none yet: %s" % [none])
+	a.free()
+	a = null
+
+func whole(script: String) -> void:
+	var a: Node3D = await new_game()
+	a.Jobs.off = false
+	var key: String = a.Jobs.ALL.keys().filter(func(k: String) -> bool: return a.Jobs.ALL[k][0] == script)[0]
+	var p = a.player
+	p.god = true
+	a.Floors.picked.clear()
+	for go in 2: # two towers, so that two different maps are tried
+		var there := found(a, key, 2 if go == 0 else 8)
+		a.tower_seed = there[0]
+		var n: int = there[1]
+		a.go_to_floor(n)
+		await frames(60 * 4)
+		var job = a.job
+		check(job != null and job.key == key and job.number == n and job.line() != "" and not job.done, "tower %d, floor %d: %s (%s)" % [there[0], n, a.Jobs.ALL[key][1], job.line() if job else "nothing"])
+		check(job.solid.all(func(c: Vector2i) -> bool: return a.grid.is_point_solid(c)) and walks_all(a, n), "enemies still get everywhere")
+		# Killing everybody is not enough
+		for k in 60 * 40:
+			await physics_frame
+			if k % 20 == 0:
+				a.slay_all()
+			if a.to_spawn <= 0 and a.alive <= 0:
+				break
+		var more := false
+		for k in 60 * 12:
+			await physics_frame
+			more = more or a.alive + a.to_spawn > 0
+		check(a.next == null and not job.done and more, "with every enemy dead the way up stays shut, and a few more come")
+		# What friends and a player who falls down hear
+		var said: Array = job.about()
+		var was: float = job.share()
+		job.catch_up(str_to_var(var_to_str(said)))
+		job.catch_up([])
+		job.catch_up([1, "x", null])
+		job.does(["nonsense", -5, null])
+		check(absf(job.share() - was) < 0.01, "what friends hear changes nothing here, and nonsense neither")
+		var secs := Engine.get_physics_frames()
+		await call("plays_" + script, a, p, job)
+		check(job.done, "the player does the objective in %.0f s" % ((Engine.get_physics_frames() - secs) / 60.0))
+		for k in 60 * 30:
+			await physics_frame
+			if k % 30 == 0:
+				a.slay_all()
+			if a.next:
+				break
+		check(a.next != null and a.hud.goal_text == "", "and once the enemies are dead the next floor comes")
+	# The player falls down in the middle of the objective, and comes back: nothing is forgotten (last.gd)
+	var place := found(a, key, 3)
+	a.tower_seed = place[0]
+	a.go_to_floor(place[1])
+	await frames(60 * 3)
+	a.hud.console.run("clear")
+	await frames(60 * 8)
+	check(a.job.done and a.next != null, "the console clears the floor, objective and all")
+	a.free()
+	a = null
+	await frames(2)
+
+# Whether every open cell of the floor can still be reached from the stairs.
+func walks_all(a: Node3D, n: int) -> bool:
+	var from: Vector2i = a.cell_of(a.by_stairs(0, 3.0) + a.level.position)
+	var all: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "." and not a.grid.is_point_solid(c))
+	var seen := {}
+	var queue := [all.reduce(func(best: Vector2i, c: Vector2i) -> Vector2i: return c if (c - from).length() < (best - from).length() else best, all[0])]
+	seen[queue[0]] = true
+	while queue:
+		var c: Vector2i = queue.pop_back()
+		for way: Vector2i in a.Floors.WAYS:
+			if c + way not in seen and a.map.get(c + way, " ") in ".SDP" and not a.grid.is_point_solid(c + way):
+				seen[c + way] = true
+				queue.append(c + way)
+	var lost := all.filter(func(c: Vector2i) -> bool: return c not in seen)
+	if lost.size() > 2:
+		print("  cut off on floor %d: %d of %d cells, %s" % [n, lost.size(), all.size(), lost.slice(0, 5)])
+	return lost.size() <= 2
+
+func stands_before(p: Node3D, there: Vector3, from: Vector3) -> void:
+	p.velocity = Vector3.ZERO
+	p.position = from
+	var off := there - from
+	p.rotation.y = atan2(-off.x, -off.z)
+	p.camera.rotation.x = -0.2
+
+# --- What a player does for each objective ---
+
+func plays_altars(a: Node3D, p: Node3D, job: Node3D) -> void:
+	for i in job.at.size():
+		var here: Vector3 = job.to_global(job.at[i])
+		stands_before(p, here, here + job.fronts[i] * 1.35 + Vector3.UP * 0.05)
+		await frames(5)
+		check(job.prompt() != "" and job.next_place() != null, "altar %d: %s" % [i, job.prompt()])
+		Input.action_press("use")
+		for k in 60 * 5:
+			await physics_frame
+			p.velocity = Vector3.ZERO
+			if k % 10 == 0:
+				a.slay_all()
+			if job.lit[i] >= 1:
+				break
+		Input.action_release("use")
+		await frames(3)
+		if i == 0: # an enemy beside the altar puts the candles out
+			var e = dummy(a, here + job.fronts[i] * 1.2)
+			await frames(60)
+			check(job.lit[0] < 0.95 and job.burning() == 0, "an enemy at the altar puts candles out (%.2f)" % job.lit[0])
+			e.queue_free()
+			Input.action_press("use")
+			await frames(90)
+			Input.action_release("use")
+			await frames(3)
+		check(job.burning() == i + 1 or job.done, "%d altars burn" % job.burning())

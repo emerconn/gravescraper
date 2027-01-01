@@ -56,6 +56,7 @@ func new_game(bare := false) -> Node3D:
 	var a: Node3D = load("res://game/arena.tscn").instantiate()
 	a.need_mouse = false
 	a.Arrival.off = true # no helicopter, unless a test asks for the helicopter
+	a.Jobs.off = true # nor an objective (jobs.gd), or no floor would be over when every enemy is dead
 	a.tower_seed = 1
 	a.Gore.at_once = true
 	if bare:

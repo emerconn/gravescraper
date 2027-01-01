@@ -1,0 +1,188 @@
+extends Node3D
+# What every objective of a floor has in common. An objective is a node "job" on the floor, `arena.job` for the player's floor, or null. Which floor has which: jobs.gd.
+# Unlike the old goals (goals.gd) an objective doesn't change the fight: tides, bell, worm and enemies who climb back come as on any floor. Only the way up waits until
+# the enemies are dead and the objective is done. When all enemies are dead first, a few more come now and then, and those pay nothing.
+# With friends the machine of the player who leads decides everything: what a player does goes there with `acts`, arrives in `does`, and `about` brings the outcome back to all (`catch_up`).
+
+const Arena := preload("res://game/arena.gd")
+const Floors := preload("res://game/floors.gd")
+const Jobs := preload("res://game/jobs.gd")
+const TELLS := 0.35 # seconds between two reports to friends
+const LONELY := 7.0 # seconds without any enemy until some more come
+const MORE := 2 # and how many
+
+var arena: Node3D
+var number := 0 # the floor
+var key := "" # in Jobs.ALL
+var rng := RandomNumberGenerator.new() # the same on every machine: only for `builds`
+var done := false
+var old := false # the floor was over long ago, and the player is back there
+var clock := 0.0 # seconds the player has been on this floor
+var since := 0.0 # seconds since the objective was done
+var using := false # F is down on something of this objective
+var told := 0.0
+var alone := 0.0 # seconds without any enemy
+var solid: Array[Vector2i] = [] # cells that enemies have to walk around
+
+# --- What each objective writes ---
+
+# What stands on the floor. plan: the map, taken: cells that belong to something (write the cells you use in there: taken[at] = Vector2i.ZERO), b: say `if b.tired(): await b.go` in loops.
+# Only rng, and never arena.level, map or wave: the player is on another floor meanwhile.
+func builds(_plan: Dictionary, _taken: Dictionary, _b: Arena.Mason.Site) -> void: pass
+func begins() -> void: pass # the floor's first moment, on every machine
+func runs(_delta: float) -> void: pass # every step until the objective is done, on every machine. Only `leads()` decides, and calls `finish`
+func line() -> String: return "" # what the player has to do, and how far the player is: LIGHT THE ALTARS  1 OF 3
+func share() -> float: return 0.0 # 0 to 1
+func next_place() -> Variant: return null # [where in the world, WHAT THE PLACE IS, how near in metres the arrow is no longer needed]
+func prompt() -> String: return "" # what F does here, "[F] LIGHT THE CANDLES", or "" when the player isn't at anything
+func use() -> void: pass # F went down while there was a prompt. For F kept down ask `holds_on()` in `runs`
+func does(_v: Array) -> void: pass # what a player did, on the machine that leads (`acts`). The values come from other computers: check each value
+func enemy_died(_e: Node3D) -> void: pass
+func ends() -> void: pass # the moment the objective is done: the big show, on every machine
+func after(_delta: float) -> void: pass # every step from then on
+func shown() -> bool: return since > 1.5 # after the end: whether the player has seen what there is to see, and the next floor may come
+func about() -> Array: return [] # how far everything is, for friends and for a player who falls down and comes back: only numbers, texts, places and lists of those
+func catch_up(_v: Array) -> void: pass # the same list, on another machine or later. May come again and again. Check each value
+func is_over() -> void: pass # the player is back on a floor that was over long ago (old, done): show the objective the way the end left everything, without light and noise
+
+# --- What the game calls ---
+
+func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary, b: Arena.Mason.Site) -> void:
+	arena = from
+	number = floor_number
+	name = "job"
+	key = Jobs.of(arena.tower_seed, number)
+	rng.seed = hash("%d/%d/job" % [arena.tower_seed, number])
+	await builds(plan, taken, b)
+
+func title() -> String:
+	return "%s\n%s" % [Jobs.ALL[key][1], Jobs.ALL[key][2]]
+
+func block() -> void:
+	for at in solid:
+		arena.in_the_way(arena.cell_center(at.x, at.y))
+
+func was_over() -> void:
+	old = true
+	done = true
+	since = 99.0
+	is_over()
+
+func lets_go() -> bool:
+	return done and (since > 9.0 or shown())
+
+func _physics_process(delta: float) -> void:
+	if arena.job != self or arena.over or old or arena.wave != number or arena.collapse:
+		return
+	clock += delta
+	using = using and Input.is_action_pressed("use") and not arena.player.down
+	if done:
+		since += delta
+		after(delta)
+		return
+	runs(delta)
+	arena.hud.goal(line() if not done else "", share())
+	if not leads() or done:
+		return
+	told -= delta
+	if arena.coop and told <= 0:
+		told = TELLS
+		tells("state", about())
+	alone = alone + delta if arena.alive <= 0 and arena.to_spawn <= 0 and not arena.next else 0.0
+	if alone > LONELY: # or the player would do the rest of the job on an empty floor
+		alone = 0.0
+		arena.worthless += MORE
+		arena.to_spawn = MORE
+		arena.waking = MORE
+
+# --- For the objectives ---
+
+func leads() -> bool:
+	return not arena.coop or arena.coop.leads()
+
+# The objective is done. Only the machine that leads calls this. quietly: nobody did the objective (console, a floor cleared in another way).
+func finish(quietly := false) -> void:
+	if done:
+		return
+	done = true
+	using = false
+	arena.hud.goal("")
+	if arena.coop and leads():
+		tells("done", [quietly])
+	if quietly:
+		since = 99.0
+		is_over()
+		return
+	ends()
+
+# What this player does, for the machine that leads.
+func acts(v: Array) -> void:
+	if leads():
+		does(v)
+	else:
+		tells("act", v)
+
+func tells(what: String, v: Array) -> void:
+	if arena.coop:
+		arena.coop.net.tell("job", [number, what, v])
+
+func hear(v: Array) -> void:
+	if not arena.Coop.fits(v, [TYPE_INT, TYPE_STRING, TYPE_ARRAY]) or v[0] != number or old:
+		return
+	match v[1]:
+		"act" when leads() and not done: does(v[2])
+		"state" when not leads() and not done: catch_up(v[2])
+		"done" when not leads(): finish(v[2] == [true])
+
+# Whether F is still down on what the player began to use.
+func holds_on() -> bool:
+	return using and prompt() != ""
+
+func takes_use() -> void:
+	using = true
+	use()
+
+# Whether the player stands before a place and looks there. ahead: 1 is exactly where the player looks, 0 beside the player.
+func is_at(there: Vector3, near := 1.8, ahead := 0.6) -> bool:
+	var me: Node3D = arena.player
+	var off := (there - me.global_position) * Vector3(1, 0, 1)
+	return not me.down and absf(there.y - me.global_position.y) < 2.2 and off.length() < near and (off.length() < 0.3 or off.normalized().dot(-me.basis.z) > ahead)
+
+# Everybody who stands: this player and the friends.
+func people() -> Array:
+	var all := [arena.player] if not arena.player.down else []
+	if arena.coop:
+		all.append_array(arena.coop.mates.values().filter(func(m: Node3D) -> bool: return not m.down))
+	return all
+
+# Free cells as far apart as the floor allows, and away from the stairs. by_wall: with a wall behind. Each cell keeps a way around, and goes into `taken`.
+func places(plan: Dictionary, taken: Dictionary, many: int, by_wall := false) -> Array[Vector2i]:
+	var free := plan.keys().filter(func(at: Vector2i) -> bool:
+		return plan[at] == "." and at not in taken and not Floors.kept_clear(at, number) and range(9).all(func(k: int) -> bool:
+			var c := at + Vector2i(k % 3 - 1, k / 3 - 1)
+			return plan.get(c, " ") in ".SP" or by_wall and plan.get(c, " ") == "#"))
+	if by_wall:
+		var walled := free.filter(func(at: Vector2i) -> bool: return wall_by(plan, at) != Vector2i.ZERO)
+		free = walled if walled.size() >= many else free
+	if free.size() < many:
+		free = plan.keys().filter(func(at: Vector2i) -> bool: return plan[at] == "." and at not in taken and not Floors.kept_clear(at, number))
+	var found: Array[Vector2i] = []
+	for i in mini(many, free.size()):
+		var best: Vector2i = free[rng.randi() % free.size()]
+		var most := -1.0
+		for tries in 50:
+			var at: Vector2i = free[rng.randi() % free.size()]
+			var room := 99.0
+			for other: Vector2i in found + [Arena.stairs_of(number).cells.get_center()]:
+				room = minf(room, Vector2(other - at).length())
+			if room > most and at not in found:
+				most = room
+				best = at
+		found.append(best)
+		taken[best] = Vector2i.ZERO
+	return found
+
+# Which way the wall beside a cell is, with free floor on the other three sides, or ZERO.
+static func wall_by(plan: Dictionary, at: Vector2i) -> Vector2i:
+	var walls := Floors.WAYS.filter(func(way: Vector2i) -> bool: return plan.get(at + way, " ") == "#")
+	return walls[0] if walls.size() == 1 else Vector2i.ZERO

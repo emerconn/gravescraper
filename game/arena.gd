@@ -52,6 +52,8 @@ const Vents := preload("res://game/vents.gd")
 const Shell := preload("res://game/shell.gd")
 const Rig := preload("res://game/rig.gd")
 const Goals := preload("res://game/goals.gd")
+const Job := preload("res://game/job.gd")
+const Jobs := preload("res://game/jobs.gd")
 const Shock := preload("res://game/shock.gd")
 const Rest := preload("res://game/rest.gd")
 const Heap := preload("res://game/heap.gd")
@@ -169,6 +171,7 @@ var level: Node3D # the floor being fought on
 var shell: Shell # what makes the floor the inside of a building, or null
 var bowels: Bowels # what lives in a floor of flesh, or null
 var rift: Rift # what splits this floor in two, or null
+var job: Job # the objective of this floor (jobs.gd), or null
 var goal: Goals # what this floor wants from you besides killing everybody, or null
 var rig: Rig # what makes the floor an oil rig, or null
 var hose := Hose.new() # on the walls of indoor floors
@@ -969,7 +972,7 @@ func _physics_process(delta: float) -> void:
 		if chief_first: # and the boss gets the roof alone for a moment
 			timer = 7.0
 		waking = maxi(waking - 1, 0)
-	elif alive == 0 and not boss_fights() and not is_awed() and (not goal or goal.lets_go()) and not rest.unfinished() and player.last.how != "falls": # the last one may have gone over with you
+	elif alive == 0 and not boss_fights() and not is_awed() and (not goal or goal.lets_go()) and (not job or job.lets_go()) and not rest.unfinished() and player.last.how != "falls": # the last one may have gone over with you
 		if wave == 0:
 			start_wave() # only the first wave; the other waves start when the player reaches the next floor
 			if Digger.wanted(self):
@@ -1013,9 +1016,9 @@ func start_wave() -> void:
 	given()
 	if coop and coop.leads():
 		coop.net.tell("wave", [wave, to_spawn])
-	if goal:
+	if goal or job:
 		player.last.goes_on()
-	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.theme(tower_seed, wave).name if bowels else "%s\n%s" % [Floors.NAMES.railway, Floors.TWISTS[twist()].name] if train and twist() else "THE NEXT FLOOR HANGS ON CHAINS" if slab else Floors.TWISTS[twist()].name if twist() else Floors.NAMES.railway if train else "THE BLACK FORGE IS OUT THERE" if Floors.has_press(wave) and wave <= Floors.PRESSES else Floors.theme(tower_seed, wave).name], true)
+	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.theme(tower_seed, wave).name if bowels else "%s\n%s" % [Floors.NAMES.railway, Floors.TWISTS[twist()].name] if train and twist() else "THE NEXT FLOOR HANGS ON CHAINS" if slab else Floors.TWISTS[twist()].name if twist() else Floors.NAMES.railway if train else "THE BLACK FORGE IS OUT THERE" if Floors.has_press(wave) and wave <= Floors.PRESSES else Floors.theme(tower_seed, wave).name] + ("\n%s" % Jobs.ALL[job.key][2] if job and not job.done else ""), true)
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 
@@ -1037,6 +1040,8 @@ func given() -> void:
 	to_spawn = rush.begin(to_spawn)
 	if goal:
 		goal.begin()
+	if job and not job.old:
+		job.begins()
 	if crane:
 		crane.begin()
 	Slab.comes(self)
@@ -1071,6 +1076,8 @@ func floor_cleared() -> void:
 		return
 	if goal:
 		goal.finish(true)
+	if job:
+		job.finish(true)
 	var called := rush.finish()
 	if coop and coop.leads():
 		coop.net.tell("clear", [wave, called, Floors.opened()])
@@ -1323,6 +1330,7 @@ func settle_in(floor_number: int) -> void:
 	Rift.rests()
 	rig = level.get_node_or_null("rig")
 	goal = level.get_node_or_null("goal")
+	job = level.get_node_or_null("job")
 	train = level.get_node_or_null("train")
 	relic = level.get_node_or_null("was_goal")
 	studio = level.get_node_or_null("studio")
@@ -1352,6 +1360,8 @@ func settle_in(floor_number: int) -> void:
 	for wants: Goals in [goal, relic]:
 		if wants:
 			wants.block()
+	if job:
+		job.block()
 	Lift.comes(self, floor_number)
 
 # An obstacle stands on this floor that isn't on the map, so everybody who walks has to go round the obstacle.
@@ -1794,6 +1804,8 @@ func enemy_died(e: Enemy) -> void:
 	pay(e, e.points)
 	if goal:
 		goal.counts(e)
+	if job and not job.done:
+		job.enemy_died(e)
 	carriers.died(e)
 	if e.boss:
 		var rain_ := RedRain.new()
@@ -1802,7 +1814,7 @@ func enemy_died(e: Enemy) -> void:
 		game.add_child(rain_)
 	if coop and not coop.leads():
 		return
-	if wave > 0 and alive == 0 and still_to_come() == 0 and not over and not is_awed() and player.last.how != "falls" and (not goal or goal.lets_go()) and not get_tree().get_node_count_in_group("bowing") and not rest.unfinished() and not debt.comes(0):
+	if wave > 0 and alive == 0 and still_to_come() == 0 and not over and not is_awed() and player.last.how != "falls" and (not goal or goal.lets_go()) and (not job or job.lets_go()) and not get_tree().get_node_count_in_group("bowing") and not rest.unfinished() and not debt.comes(0):
 		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
 # --- What carriers carry (carrier.gd) ---

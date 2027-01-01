@@ -1,0 +1,25 @@
+extends RefCounted
+# Which floor has which objective (the user, 2026-12-31: "i want objectives to be required to move on to the next floor, every floor. on the boss floor, the boss is the objective").
+# Floors with one of the old goals (goals.gd: power cut, valves, drill, the marked, the bridge) and the big one-time floors (studio, bowels, rift, lift, free fall, the slab on chains)
+# already want something else from the player. Every other floor from the second on has the objective of the floor's type, and each objective is a separate script that extends job.gd.
+
+const Arena := preload("res://game/arena.gd")
+const Floors := preload("res://game/floors.gd")
+const Goals := preload("res://game/goals.gd")
+const OWN := ["studio", "bowels", "rift", "shaft", "lift"] # plans with a big moment of the plan's own
+# The floor's name, or the plan's: [script, title, what the player does].
+const ALL := {
+	"THE CATHEDRAL": ["altars", "THREE ALTARS", "light the candles, and keep all three burning"],
+}
+
+static var off := false # for tests that are about something else: a floor is over once every enemy is dead
+
+# Which objective a floor has (a key of ALL), or "".
+static func of(tower: int, n: int) -> String:
+	if off or n < 2 or n % Arena.BOSS_EVERY == 0 or Goals.of(tower, n) != "" or Floors.plan_of(tower, n) in OWN or Floors.falls(tower, n) or Floors.slabbed(tower, n):
+		return ""
+	var key: String = "THE NIGHT TRAIN" if Floors.plan_of(tower, n) == "railway" else Floors.theme(tower, n).name
+	return key if key in ALL else ""
+
+static func make(key: String) -> Node3D:
+	return load("res://game/%s.gd" % ALL[key][0]).new()

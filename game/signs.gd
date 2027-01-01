@@ -308,7 +308,7 @@ func arrow_out() -> Array:
 	return pointed(arena.collapse.next_place(), hud.AMBER) if arena.collapse else []
 
 func arrow_goal() -> Array:
-	return pointed(arena.goal.next_place(), hud.AMBER) if arena.goal else []
+	return pointed(arena.goal.next_place(), hud.AMBER) if arena.goal else pointed(arena.job.next_place(), hud.AMBER) if arena.job and not arena.job.done else []
 
 func arrow_light() -> Array: # there the slab crushes nobody
 	return at_least(["RUN TO THE LIGHT", arena.slab.safe_place(), hud.BONE, 2.0]) if arena.slab and arena.slab.is_falling() else []

@@ -428,6 +428,12 @@ class Site extends Node:
 			await wants.setup(arena, number, plan, taken, self)
 			if how.has("dark") or note and not arena.player.last.unfinished(number):
 				wants.is_over(how.has("dark"))
+		if Arena.Jobs.of(tower, number) and not falls:
+			var job: Arena.Job = Arena.Jobs.make(Arena.Jobs.of(tower, number))
+			root.add_child(job)
+			await job.setup(arena, number, plan, taken, self)
+			if how.has("dark") or note and not arena.player.last.unfinished(number):
+				job.was_over()
 		if Floors.plan_of(tower, number) == "studio" and not falls:
 			var show := Arena.Studio.new()
 			root.add_child(show)

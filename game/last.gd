@@ -2241,10 +2241,12 @@ func writes_down() -> void:
 		owed[n].boss = float(chief.health) / chief.max_health if is_instance_valid(chief) and chief.health > 0 else 1.0 if arena.boss_due else 0.0
 	if arena.goal and not arena.goal.done:
 		owed[n].goal = [Array(arena.goal.shares), arena.goal.gone, arena.goal.purse]
+	if arena.job and not arena.job.done:
+		owed[n].job = arena.job.about()
 
 # Whether what that floor wanted from you still isn't done. (mason.gd)
 func unfinished(n: int) -> bool:
-	return owed.has(n) and owed[n].has("goal")
+	return owed.has(n) and (owed[n].has("goal") or owed[n].has("job"))
 
 func shows_you(where: int) -> void:
 	if arena.level.get_instance_id() != where or arena.over:
@@ -2424,6 +2426,9 @@ func goes_on() -> void:
 		me.arena.goal.hear(returns.goal[0], returns.goal[1])
 		me.arena.goal.purse = returns.goal[2]
 		returns.erase("goal")
+	if returns.has("job") and me.arena.job:
+		me.arena.job.catch_up(returns.job)
+		returns.erase("job")
 
 # A boss is dead: the player has earned the reward.
 func pays_off() -> void:
