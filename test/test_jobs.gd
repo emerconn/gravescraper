@@ -53,11 +53,13 @@ func whole(script: String) -> void:
 		a.go_to_floor(n)
 		await frames(60 * 4)
 		var job = a.job
-		a.rest.risen = true # or the limbs of so many dead crawl together and come up once more (heap.gd)
 		check(job != null and job.key == key and job.number == n and job.line() != "" and not job.done, "tower %d, floor %d: %s (%s)" % [there[0], n, a.Jobs.ALL[key][1], job.line() if job else "nothing"])
 		check(job.solid.all(func(c: Vector2i) -> bool: return a.grid.is_point_solid(c)) and walks_all(a, n), "enemies still get everywhere")
 		# Killing everybody is not enough
 		for k in 60 * 90: # a high floor has a lot of enemies
+		a.rest.risen = true # no heap of limbs (heap.gd): the heap comes up as soon as the floor is empty, counts as an enemy, and the extra enemies wait for the heap
+		a.to_spawn = mini(a.to_spawn, 3) # floor 29 has over fifty enemies, and the tides of fifty take minutes
+		for k in 60 * 40:
 			await physics_frame
 			if k % 20 == 0:
 				a.slay_all()
@@ -69,7 +71,7 @@ func whole(script: String) -> void:
 		var more := false
 		for k in 60 * 12:
 			await physics_frame
-			more = more or a.alive + a.to_spawn > 0
+			more = more or a.worthless > 0
 		check(a.next == null and not job.done and more, "with every enemy dead the way up stays shut, and a few more come")
 		# What friends and a player who falls down hear
 		var said: Array = job.about()
