@@ -60,6 +60,10 @@ run() {
 }
 for s in $SUITES; do
 	while [ ! "$GODOT" ] && [ "$(jobs -r | wc -l)" -ge 12 ]; do sleep 0.5; done # one Docker hears of too late would be one too many
+	if [ "$GODOT" ] && echo "$all" | grep -q "^coop:$s\$"; then # two games and more play in a suite with friends, and ten such suites at once took more memory than GitHub's machines have (2026-12-31)
+		while [ "$(pgrep -fa 'test/coop\.sh' | awk '{print $NF}' | sort -u | wc -l)" -ge 7 ]; do sleep 1; done
+		sleep 0.3
+	fi
 	run "$s" & pids="$pids $!"
 done
 status=0
