@@ -81,6 +81,7 @@ const TRIP := 0.7 # seconds a zombie takes to regain balance
 const HABITS := 6 # ways to hold the arms (arms_out)
 const PULL := 0.54 # share of a crawler's stroke that the hand is on the ground
 const CLING := 0.25 # a body shot that would kill has this chance to take the legs instead
+const BESIDE := 3.5 # metres: a player that near matters more than any noise
 const LOST := 20.0 # seconds without seeing the player or getting any nearer before the zombie tries another grave
 const WEDGED := {frees = 2.5, digs = 8.0} # seconds alive and limp: then nothing solid holds the zombie any more, and then the zombie goes under
 
@@ -297,6 +298,7 @@ var storms := false # with a tide: straight at the player, even if the zombie wo
 var hears := Vector3.INF # the sound that the zombie listens to while standing still
 var called := Vector3.INF # a bell that the zombie goes to first (bell.gd),
 var at_bell := 0.0 # and for how long the zombie has been at the bell
+var wary := BESIDE # metres: with the player in sight that near, the zombie forgets where a noise called the zombie to
 var lurks := false # at the edge of the hole over the stairs (above.gd)
 var dusted := 0.0 # when something last came down from there
 var final := false # the last zombie of a floor: the last zombie has everything the other zombies had,
@@ -1143,7 +1145,14 @@ func attacks(delta: float, to: Vector3, dist: float, holding: bool, free: bool) 
 		if landing and strike >= wind_up + 0.06:
 			slam(dist)
 
+# Whether the player matters more than any noise: close by, or in sight and hardly further off. An enemy on the way to a phone once walked past a player who stood right there. The big bell has a separate rule (`mob` in bell.gd).
+func minds(target: Vector3, within := wary) -> bool:
+	var dist := position.distance_to(target)
+	return at_bell <= 0 and (dist < BESIDE or sees and dist < within)
+
 func find_way(target: Vector3) -> void:
+	if called != Vector3.INF and minds(target):
+		called = Vector3.INF
 	route = arena.path(position, target if called == Vector3.INF else called, not crawling and size > 1.1)
 	sees = arena.ray(position + Vector3.UP * 1.5, target + Vector3.UP * 1.4, Arena.WORLD).is_empty() and not (arena.shell and (arena.shell.saints or arena.shell.veils) and arena.shell.hides(position + Vector3.UP * 1.5, target + Vector3.UP * 1.4))
 	if sees:

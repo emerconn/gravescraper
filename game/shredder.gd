@@ -1,15 +1,18 @@
 extends "res://game/job.gd"
 # NO PAPER LEAVES THIS FLOOR, the objective of the offices: four boxes of files stand on shelves in far rooms. The player carries one box after the other under the left arm (lug.gd, kind `files`
-# in loose.gd) to the big shredder and feeds the box in with F kept down. The machine is loud, and every enemy around comes. Meanwhile phones ring: as long as a phone rings, the enemies run there,
-# and the phone that rings stands near the next box, until the player picks up or shoots the phone. An enemy whose body the player throws into the rollers is torn up like the paper.
+# in loose.gd) to the big shredder and feeds the box in with F kept down. The machine is loud: every enemy around comes, and each box brings more enemies. Meanwhile phones ring, near the next box:
+# some enemies run there until the phone gives up, or the player picks up or shoots the phone. An enemy who sees the player forgets every noise. An enemy whose body the player throws into the rollers is torn up like the paper.
 # The last box is too much: the machine runs wild, takes the first enemy who comes near by the arms, and blows up.
 
 const MANY := 4
 const PHONES := 4
 const TAKES := 3.2 # seconds with F down until a box is empty
 const MOUTH := Vector3(0, 1.34, 0.1) # where the rollers are, as the machine sees the place
-const HEARD := 30.0 # metres that a phone and the machine are heard
-const QUIET := [9.0, 17.0] # seconds from one call to the next
+const HEARD := 30.0 # metres that the machine is heard,
+const NEAR := 16.0 # and a phone. Only every other enemy cares about a phone
+const WARY := 11.0 # metres: an enemy who sees the player that near cares about nothing else
+const RINGS := 9.0 # seconds until a phone that nobody picks up gives up
+const QUIET := [14.0, 24.0] # seconds from one call to the next
 const WILD := 6.0 # seconds that the machine waits for an enemy at the end
 const PULLS := 2.0 # and seconds that the rollers need for the enemy
 const WORDS := ["\"Is anyone still there?\"", "\"Did you burn my file?\"", "\"You are late for work.\"", "\"I can hear you breathe.\"", "\"Stay at your desk.\""]
@@ -31,6 +34,7 @@ var runs_on := 0.0 # seconds that the machine still turns
 var spin := 0.0
 var rings := -1 # which phone
 var quiet := 7.0
+var rung := 0.0 # seconds that the phone has rung
 var missed := 0.0 # seconds that a box has been lost
 var victim: Variant = null # who has an arm in the rollers
 var caught := -1.0 # seconds since then
@@ -292,9 +296,9 @@ func runs(delta: float) -> void:
 		shows(i)
 	if Engine.get_physics_frames() % 30 == 0: # on every machine, because every machine moves other enemies
 		if rings >= 0:
-			lures(phones[rings].calls.global_position, HEARD, 1.5)
+			lures(phones[rings].calls.global_position, NEAR, 1.5, Vector3.ZERO, WARY, 2)
 		elif runs_on > 0: # everybody hears the shredder
-			lures(mouth() + front * 1.4, HEARD)
+			lures(mouth() + front * 1.4, HEARD, 1.3, Vector3.ZERO, WARY)
 	if leads():
 		calls(delta)
 		finds_lost()
@@ -355,7 +359,11 @@ func tears_up() -> void:
 
 func calls(delta: float) -> void:
 	if rings >= 0:
+		rung += delta
+		if rung > RINGS:
+			hangs_up()
 		return
+	rung = 0.0
 	quiet -= delta
 	if quiet > 0:
 		return
@@ -474,7 +482,7 @@ func after(delta: float) -> void:
 		flies(mouth(), Vector3.UP * 2 + front * 0.5, 16, 7.5, 2.4)
 	if int(since * 1.5) != int((since - delta) * 1.5):
 		arena.play("red_bell", mouth(), 1.2)
-		lures(mouth() + front * 1.4, HEARD, 1.3)
+		lures(mouth() + front * 1.4, HEARD, 1.3, Vector3.ZERO, WARY)
 	if victim != null:
 		pulls(delta)
 	elif leads():

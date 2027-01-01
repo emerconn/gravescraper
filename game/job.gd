@@ -1,19 +1,27 @@
 extends Node3D
 # What every objective of a floor has in common. An objective is a node "job" on the floor, `arena.job` for the player's floor, or null. Which floor has which: jobs.gd.
 # Unlike the old goals (goals.gd) an objective doesn't change the fight: tides, bell, worm and enemies who climb back come as on any floor. Only the way up waits until
-# the enemies are dead and the objective is done. When all enemies are dead first, a few more come now and then, and the late enemies pay nothing.
+# the enemies are dead and the objective is done. Each quarter of the objective wakes a crowd, and so does time once all of the floor's own enemies have come: each crowd is bigger than the
+# crowd before (the user, 2026-12-31: "as objectives persist, the zombies should be more numerous").
 # With friends the machine of the player who leads decides everything: what a player does goes there with `acts`, arrives in `does`, and `about` brings the outcome back to all (`catch_up`).
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
 const Jobs := preload("res://game/jobs.gd")
 const TELLS := 0.35 # seconds between two reports to friends
-const LONELY := 7.0 # seconds without any enemy until some more come
-const MORE := 2 # and how many
+const QUARTERS := 4.01 # so many crowds come for what the player gets done
+const LONELY := 4.0 # seconds without any enemy until the next crowd comes,
+const WAITS := 18.0 # and with some enemies left,
+const FEW := 9 # fewer than that
+const MORE := 4 # enemies in the first crowd,
+const WORSE := 2 # so many more in each crowd after that,
+const FULL := 14 # and never more than that
 const LONGEST := 9.0 # seconds after the end that the next floor waits for the show at most
 
 var arena: Node3D
 var more := MORE # an objective that needs enemies asks for more
+var crowds := 0 # have come already
+var quarter := -1 # how many quarters are done
 var longest := LONGEST
 var number := 0 # the floor
 var key := "" # in Jobs.ALL
@@ -24,7 +32,7 @@ var clock := 0.0 # seconds the player has been on this floor
 var since := 0.0 # seconds since the objective was done
 var using := false # F is down on something of this objective
 var told := 0.0
-var alone := 0.0 # seconds without any enemy
+var alone := 0.0 # seconds since the last of the floor's enemies or of a crowd came
 var lured := {} # who runs to a noise of this objective: until when
 var solid: Array[Vector2i] = [] # cells that enemies have to walk around
 
@@ -111,14 +119,31 @@ func _physics_process(delta: float) -> void:
 	if arena.coop and told <= 0:
 		told = TELLS
 		tells("state", about())
-	alone = alone + delta if arena.alive <= 0 and arena.to_spawn <= 0 and not arena.is_cleared() else 0.0 # the crane may be on the way home already
-	if alone > LONELY: # or the player would do the rest of the job on an empty floor
-		alone = 0.0
-		brings(more)
+	presses(delta)
 
-# So many enemies come out of the graves now, and pay nothing.
-func brings(many: int) -> void:
-	arena.worthless += many
+# The objective gets harder: a crowd for each quarter, and a crowd whenever the floor goes quiet.
+func presses(delta: float) -> void:
+	var now := int(share() * QUARTERS)
+	if quarter < 0: # the player fell, and is back on a floor with half of the objective done
+		quarter = now
+	if now > quarter: # an altar that goes out and burns again brings nobody
+		quarter = now
+		crowd(true)
+		return
+	alone = alone + delta if arena.to_spawn <= 0 and not arena.is_cleared() else 0.0 # the crane may be on the way home already
+	if alone > (LONELY if arena.alive <= 0 else WAITS) and arena.alive < FEW:
+		crowd(false)
+
+# pays: waiting must not make the player rich, but each quarter only comes once.
+func crowd(pays: bool) -> void:
+	alone = 0.0
+	var many := mini(more + crowds * WORSE, FULL)
+	crowds += 1
+	brings(arena.coop.more(many) if arena.coop else many, pays)
+
+# So many enemies come out of the graves now.
+func brings(many: int, pays := false) -> void:
+	arena.worthless += 0 if pays else many
 	arena.to_spawn += many
 	arena.waking += many
 
@@ -184,12 +209,16 @@ func is_at(there: Vector3, near := 1.8, ahead := 0.6) -> bool:
 	return not me.down and absf(there.y - me.global_position.y) < 2.2 and off.length() < near and (off.length() < 0.3 or off.normalized().dot(-me.basis.z) > ahead)
 
 # Enemies of this machine go to that noise first, and forget the noise a second after the last call, or the floor would wait for good. Call twice a second as long as there is the noise.
-# spread: how far the places lie apart that the enemies run to.
-func lures(there: Vector3, reach: float, hurry := 1.0, spread := Vector3.ZERO) -> void:
+# spread: how far the places lie apart that the enemies run to. wary: an enemy who sees the player that near doesn't care about the noise (`minds` in enemy.gd), and a wounded enemy neither.
+# Without a number only a player right beside an enemy counts: for a noise that the player makes to get rid of enemies. share: 2 is every other enemy.
+func lures(there: Vector3, reach: float, hurry := 1.0, spread := Vector3.ZERO, wary := 0.0, share := 1) -> void:
 	for e: Arena.Enemy in arena.near(there, reach):
+		if e.tag % share or wary and (e.health < e.max_health or e.minds(arena.player.position, wary + 3)):
+			continue
 		if e.health <= 0 or e.boss or e.giant or e.rising > 0 or e.parts or not e.lives_here() or not arena.is_ours(e) or e.kind in ["crow", "leech", "gargoyle", "floater"] or e.called != Vector3.INF and e.get_instance_id() not in lured:
 			continue
 		e.called = (there + spread * ((e.tag % 9) / 4.0 - 1)) * Vector3(1, 0, 1) + Vector3.UP * e.position.y
+		e.wary = maxf(wary, Arena.Enemy.BESIDE)
 		lured[e.get_instance_id()] = clock + 1.0
 		if hurry > 1:
 			e.pacing = hurry

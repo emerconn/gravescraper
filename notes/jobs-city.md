@@ -23,6 +23,7 @@ The user, 2026-12-31: every type of floor has an objective that only fits there 
 
 - **What a shot, a blow or a blast meets** comes to `shot` and `shock` in `job.gd`, from `wears_down` and `shakes` in `arena.gd`: only what this player aims or strikes, never what a friend did. The scythe calls `shock` as well (`reap` in `blows.gd`).
 - **A noise that enemies run to** is `lures` in `job.gd`, twice a second and on every machine, because every machine moves other enemies. The enemies forget the noise a second later, or the floor would wait for good. While an enemy runs to a noise the enemy attacks nobody, so no noise may be free and endless.
+- **The player matters more than a noise** (`minds` in `enemy.gd`; the user, 2026-12-31, walked right beside enemies on the way to a phone and was ignored): an enemy drops every noise with the player closer than `BESIDE`, and for the phones and the shredder also with the player in sight within `WARY`. Wounded enemies don't care about phones at all. The horn and a thrown bell only know `BESIDE`, because the player makes that noise to get rid of enemies.
 - **A bell that hung still sent every enemy back** who was on the way to another noise (`mob` in `bell.gd`), also to a bell that the player threw. Since 2026-12-31 `mob` only cares for enemies whose goal is the bell.
 - **The show after the end** is in `after`, and `tells("show", ...)` with `hears` is the only way to friends once the objective is done. `longest` says how long the next floor waits for the show.
 - **More enemies** come with `more` when nobody is left, and with `brings` for a show. The late enemies pay nothing.
@@ -40,7 +41,7 @@ The user, 2026-12-31: every type of floor has an objective that only fits there 
 
 - **A box of files is a thing to throw** (`files` in `loose.gd`, [loose](loose.md)): the box lies under the left arm, the gun goes on shooting, V throws the box, and friends can catch the box. At the shredder F belongs to the machine (`wants` in `job.gd`, asked by `lug.gd`), and elsewhere F puts the box down.
 - **No box can get lost** (`finds_lost`): the leader's machine counts boxes on the floor and in hands. A box that fell off the tower stands on the shelf again after three seconds.
-- **The phone nearest to the next box rings** (`calls`), never close to a player. A phone that the player shoots never rings again, and that is meant as a way out.
+- **The phone nearest to the next box rings** (`calls`), never close to a player, for `RINGS` seconds, and calls only every other enemy within `NEAR` metres. A phone that rang until the player picked up kept the whole floor away from the player ("this floor is way too easy"). A phone that the player shoots never rings again.
 - **The machine stands in the middle of all places** and the boxes the furthest away, so each way is long.
 - **The end**: the machine runs wild for six seconds at most and calls every enemy. The first enemy within reach goes into the rollers, and then the machine blows up. Any body that the player throws into the funnel earlier is torn up, too (`tears_up`).
 

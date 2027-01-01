@@ -540,7 +540,7 @@ func calls(delta: float) -> void:
 		var there: bool = is_instance_valid(l.b) and l.b.is_inside_tree()
 		for e: Variant in l.who:
 			if is_instance_valid(e):
-				e.called = l.b.global_position * FLAT + Vector3.UP * e.position.y if there and l.left > 0 else Vector3.INF
+				e.called = l.b.global_position * FLAT + Vector3.UP * e.position.y if there and l.left > 0 and not e.minds(arena.player.position) else Vector3.INF
 		if not there or l.left <= 0:
 			lures.erase(l)
 

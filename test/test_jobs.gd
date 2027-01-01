@@ -644,10 +644,22 @@ func plays_shredder(a: Node3D, p: Node3D, job: Node3D) -> void:
 			break
 	check(job.rings >= 0, "a phone rings")
 	if job.rings >= 0:
-		var e = dummy(a, job.phones[job.rings].calls.global_position + Vector3(2, 0, 0))
+		var there: Vector3 = job.phones[job.rings].calls.global_position
+		var free: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == ".").map(func(c: Vector2i) -> Vector3: return a.cell_center(c.x, c.y) + Vector3.UP * (a.level.position.y + 0.05))
+		free.sort_custom(func(one: Vector3, other: Vector3) -> bool: return one.distance_to(there) < other.distance_to(there))
+		stands_before(p, there, free[-1])
+		var e = dummy(a, there + Vector3(2, 0, 0))
+		e.tag = 2 # only every other enemy cares
+		job.rung = 0.0
 		await frames(70)
-		check(e.called != Vector3.INF, "and an enemy goes to the phone")
+		check(e.called != Vector3.INF, "an enemy goes to the phone")
+		var clear := free.filter(func(at: Vector3) -> bool: return at.distance_to(e.position) > 5 and a.ray(e.position + Vector3.UP * 1.5, at + Vector3.UP * 1.4, a.WORLD).is_empty())
+		stands_before(p, e.position, clear[0])
+		await frames(40)
+		check(e.called == Vector3.INF and job.rings >= 0, "and forgets the phone with the player in sight, %.1f m away" % e.position.distance_to(p.position))
 		e.queue_free()
+		await frames(2)
+		job.rung = 0.0
 		var first: int = job.rings
 		var phone: Dictionary = job.phones[first]
 		stands_before(p, phone.root.global_position, phone.root.global_position + phone.front * 1.2 + Vector3.UP * 0.05)
