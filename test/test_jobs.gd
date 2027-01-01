@@ -91,7 +91,7 @@ func whole(script: String) -> void:
 		a.to_spawn = 0
 		a.waking = 0
 		job.quarter = 9
-		job.alone = -1e6 if script != "railway" else 0.0 # the horn needs enemies
+		job.alone = -1e6 if script not in ["railway", "applause"] else 0.0 # the horn and the audience need enemies
 		for k in 40: # an enemy of the crowds may have the player in hand, or on the floor
 			await physics_frame
 			if k % 10 == 0:
@@ -414,6 +414,9 @@ func plays_graves(a: Node3D, p: Node3D, job: Node3D) -> void:
 			a.slay(e)
 			for k in 60 * 4:
 				await physics_frame
+				if not is_instance_valid(e): # the body burst, or rotted away: another one
+					e = dummy(a, here + job.roots[i].basis * Vector3(-1.6, 0, 0))
+					a.slay(e)
 				stands_before(p, e.position, here + ((e.position - here) * Vector3(1, 0, 1)).normalized() * 2.7 + Vector3.UP * 0.05)
 				if job.prompt():
 					break
