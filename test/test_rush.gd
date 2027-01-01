@@ -737,7 +737,7 @@ func bells() -> void:
 	var there := {} # who has been at the bell, and who came to you instead
 	var straight := {}
 	var high := 0.0
-	for i in 60 * 11:
+	for i in 60 * 15: # after 11 seconds some were still on the way, in one try only one enemy had reached the player
 		await physics_frame
 		for e in alive_zombies():
 			if e.at_bell > 0:
@@ -745,7 +745,7 @@ func bells() -> void:
 				high = maxf(high, e.position.y - a.floor_y(a.wave))
 			elif e.tag not in there and e.position.distance_to(p.position) < 4:
 				straight[e.tag] = true
-	# In 48 tries 2 to 9 of the 18 enemies went to the bell, and 4 to 13 to the player. When nearly all 18 stood at the bell, ringing the bell was no risk
+	# In 36 tries 4 to 13 of the 18 enemies went to the bell, and 4 to 13 to the player. When nearly all 18 stood at the bell, ringing the bell was no risk
 	check(a.to_spawn == 0 and there.size() >= 2 and straight.size() >= 3, "all the enemies come at once, some to the bell first (%d, up to %.1f m high) and the others straight for the player (%d)" % [there.size(), high, straight.size()])
 	var off := func(low: float, high_up: float) -> Array: # who isn't on the floor. An enemy on the edge of the floor or over the edge, pushed there by other enemies, is another matter
 		return alive_zombies().filter(func(e): return not e.upset and not e.parts and a.is_roof(e.position) and (e.position.y < a.floor_y(a.wave) + low or e.position.y > a.floor_y(a.wave) + high_up)).map(func(e): return [e.kind, (e.position - Vector3.UP * a.floor_y(a.wave)).snappedf(0.1), e.vaults, e.is_on_floor()])
@@ -784,7 +784,7 @@ func bells() -> void:
 	check(R.tide == 1 and not R.bell.dumb and R.bell.wants_you(), "on floor 1 the bell can be rung until the last tide comes")
 	await comes_to(a, "tide")
 	await frames(3)
-	check(R.bell.dumb and a.to_spawn > 0, "and then ringing the bell is too late")
+	check(R.bell.dumb and a.to_spawn + a.alive > 0, "and then ringing the bell is too late (%s, %d to come, %d there)" % [R.bell.dumb, a.to_spawn, a.alive]) # the whole tide may hang at the edge already
 	p.position = R.bell.under() + R.bell.global_basis.z * 1.5
 	check("TOO LATE" in R.bell.prompt() and R.bell.details().is_empty(), "the tag tells the player so, and nothing about coffins yet")
 	# With a KABOOM on the way

@@ -1285,11 +1285,13 @@ func apart() -> void:
 	check(await until(func() -> bool: return r.mood == "sways", 14), "the floor splits for both (%s)" % r.mood)
 	stand.call()
 	await wait(6)
-	FileAccess.open(notes + "/gap %d" % who, FileAccess.WRITE).store_string(str(r.t))
-	await all_at("sways")
+	await all_at("sways") # both look at the clock in the same moment, or a slow machine counts as a wrong clock
+	var clock: float = r.t
+	FileAccess.open(notes + "/gap %d" % who, FileAccess.WRITE).store_string(str(clock))
+	await all_at("clock")
 	await wait(0.3)
 	var other := float(FileAccess.get_file_as_string(notes + "/gap %d" % (1 - who)))
-	check(absf(other - r.t) < 1.5, "both see the halves sway by the same clock (%.2f s apart)" % absf(other - r.t))
+	check(absf(other - clock) < 1.5, "both see the halves sway by the same clock (%.2f s apart)" % absf(other - clock))
 	check(not r.cells.any(func(c: Vector2i) -> bool: return a.map[c] != " "), "and the strip is gone for both")
 	a.player.position = a.level.position + Vector3(r.x1 + 4, 0.05, lerpf(r.from_z, r.to_z, 0.4 + 0.2 * who)) # both on one half now, and the enemy on the other
 	await wait(0.5)

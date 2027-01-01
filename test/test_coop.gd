@@ -258,6 +258,7 @@ func empty_floor() -> void:
 	a.to_spawn = 5 # or the floor would be over
 	await all_at("the clocks stand")
 	await wait(0.5)
+	a.to_spawn = 5 # again: until both clocks stood, one more enemy may have come, with the real number for the friend
 	for tag: int in a.coop.roll.keys():
 		var e = a.coop.roll[tag]
 		a.coop.dead[tag] = true
