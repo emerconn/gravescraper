@@ -14,12 +14,10 @@ uniform float lowest = -1e6; // the shells on floors the player has left are gon
 uniform float highest = 1e6;
 varying vec3 light;
 void vertex() {
-	mat4 m = MODEL_MATRIX; // [how fast, when, long and thick and how high the ground is, where], and as custom: when the shell lands, dice, how fast the shell is still going then
+	mat4 m = MODEL_MATRIX; // [how fast, when and which way the shell rolls, long and thick and how high the ground is, where], and as custom: when the shell lands, dice, how fast the shell is still going then, when the shell rolls over an edge
 	float age = now - m[1].x, lands = INSTANCE_CUSTOM.x, dice = INSTANCE_CUSTOM.y;
-	vec3 a = rnd(dice), b = rnd(dice + 5.0), v = m[0].xyz, at;
+	vec3 b = rnd(dice + 5.0), v = m[0].xyz, along = vec3(m[1].y, 0.0, m[1].z), at;
 	float up = INSTANCE_CUSTOM.z, second = 2.0 * up / 11.0, third = second * 0.4, whole = lands + second + third;
-	vec3 along = vec3(v.x, 0.0, v.z) * 0.38;
-	along = vec3(along.x * cos(a.x - 0.5) - along.z * sin(a.x - 0.5), 0.0, along.z * cos(a.x - 0.5) + along.x * sin(a.x - 0.5)) + vec3(a.y - 0.5, 0.0, a.z - 0.5) * 0.5;
 	at = m[3].xyz + v * min(age, lands) - vec3(0.0, 5.5, 0.0) * min(age, lands) * min(age, lands);
 	float t = age - lands;
 	if (t > 0.0) {
@@ -28,11 +26,14 @@ void vertex() {
 		if (t < second) at.y += up * t - 5.5 * t * t;
 		else if (t < second + third) { float s = t - second; at.y += up * 0.4 * s - 5.5 * s * s; }
 		at += along * 0.35 * (1.0 - exp(-max(t - second - third, 0.0) * 6.0)); // the shell rolls a little
+		float off = t - INSTANCE_CUSTOM.w;
+		if (INSTANCE_CUSTOM.w > 0.0 && off > 0.0) at += along * off * 0.6 - vec3(0.0, 5.5, 0.0) * off * off; // over an edge, and down
 	}
 	float left = max(whole - age, 0.0), yaw = b.x * TAU + left * 7.0 * (b.y - 0.5), pitch = left * mix(14.0, 26.0, b.z);
 	vec3 z = vec3(cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch)), x = normalize(cross(vec3(0.0, 1.0, 0.0), vec3(cos(yaw), 0.0, sin(yaw)))), y = cross(z, x);
 	light = vec3(0.0);
-	if (age < 0.0 || at.y < lowest || at.y > highest || age > lands && lands > 20.0 || at.y < m[3].y - 25.0) {
+	bool falls = lands > 20.0 || INSTANCE_CUSTOM.w > 0.0 && t > INSTANCE_CUSTOM.w; // past the tower, down to where nobody sees a shell any more
+	if (age < 0.0 || at.y < lowest && !falls || at.y > highest || age > lands && lands > 20.0 || at.y < m[3].y - 25.0) {
 		VERTEX = vec3(0.0, 0.0, 10.0);
 	} else {
 		vec3 n = x * NORMAL.x + y * NORMAL.y + z * NORMAL.z;
@@ -103,13 +104,28 @@ func out(id: String, at: Vector3, right: Vector3, speed := Vector3.ZERO, audible
 		lie.erase(swarm.next)
 		lands = 99.0
 	var fast: float = absf(v.y - G * minf(lands, 3)) * randf_range(0.2, 0.32)
-	swarm.add(Transform3D(v, Vector3(arena.bits.clock, 0, 0), Vector3(of[0], of[1], ground.position.y + 0.004 if ground else 0.0), at), Color(of[2]), Color(lands, randi() % 1000, fast, 0), INF)
+	var along := Vector3(v.x, 0, v.z).rotated(Vector3.UP, randf_range(-0.5, 0.5)) * 0.38 + Vector3(randf_range(-0.25, 0.25), 0, randf_range(-0.25, 0.25))
+	var off := rolls_off(at + Vector3(v.x, 0, v.z) * lands, along, fast, ground.position.y) if ground else 0.0
+	if off:
+		lie.erase(swarm.next)
+	swarm.add(Transform3D(v, Vector3(arena.bits.clock, along.x, along.z), Vector3(of[0], of[1], ground.position.y + 0.004 if ground else 0.0), at), Color(of[2]), Color(lands, randi() % 1000, fast, off), INF)
 	if audible and ground:
 		var cue: String = {cannon = "cannon_brass", minigun = "belt_brass", drone = "drone_brass"}.get(id, "casing")
 		var contact := at + Vector3(v.x, 0, v.z) * lands
 		contact.y = ground.position.y
 		get_tree().create_timer(lands, false).timeout.connect(clink.bind(cue, contact, arena.wave))
 	return lands if ground else -1.0
+
+# When, in seconds after the landing, a shell that bounces and rolls that way has no ground any more, or 0 if the shell stays: a shell that landed on the parapet rolled on through the air
+# and hung there over the street (the user, 2026-12-31).
+func rolls_off(from: Vector3, along: Vector3, fast: float, high: float) -> float:
+	var bounces := 2.8 * fast / G # as in the shader: two bounces, and then the shell rolls a little
+	for k in 5:
+		var far := (bounces + 0.35) * k / 4.0
+		var there := Vector3(from.x, high, from.z) + along * far
+		if not arena.ray(there + Vector3.UP * 0.12, there + Vector3.DOWN * 0.1, arena.SOLID):
+			return maxf(minf(far, bounces), 0.02) if far <= bounces else bounces - log(maxf(1 - (far - bounces) / 0.35, 0.05)) / 6
+	return 0.0
 
 # What the shells lie on goes, and the shells drop. Each shell keeps the shell's own place in the swarm: once a shell that dropped took the place of another shell
 # in the list, and the game broke on the shell that was gone.

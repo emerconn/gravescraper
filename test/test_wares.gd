@@ -26,6 +26,13 @@ func two_ways(a, p) -> void:
 	a.timer = INF
 	over_at_once(a)
 	await frames(150)
+	# An empty case that rolls off the parapet falls, and hangs in the air no longer (the user, 2026-12-31)
+	var rim: Array = p.edge.nearest()
+	var out: Vector3 = (rim[0] - a.cell_center(a.cell_of(rim[0]).x, a.cell_of(rim[0]).y)) * Vector3(2, 0, 2)
+	var tops: Array = range(20).map(func(k: int) -> Dictionary: return a.ray(rim[0] + out * (k * 0.05) + Vector3.UP * 2, rim[0] + out * (k * 0.05), a.SOLID)).filter(func(hit: Dictionary) -> bool: return hit and hit.position.y > rim[0].y + 1)
+	var stone: Vector3 = tops[tops.size() / 2].position
+	var bare: int = range(40).filter(func(k: int) -> bool: return a.brass.rolls_off(stone, out.rotated(Vector3.UP, k * 0.02 - 0.4) * 1.2, 1.5, stone.y) > 0).size()
+	check(bare == 40 and a.brass.rolls_off(stone, out * 0.01, 1.5, stone.y) == 0, "an empty case that rolls off the parapet falls down, and a case that stays on the stone lies there (%d of 40)" % bare)
 	# The floor over the player's head keeps the rain off, except through the gaps in the floor and the hole over the stairs
 	var above: Dictionary = a.Floors.generate(a.tower_seed, 4)
 	var hole: Rect2i = a.stairs_of(3).cells
