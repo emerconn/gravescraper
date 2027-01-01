@@ -33,7 +33,7 @@ Three generators in the dark, a rig to blow up, a drill to hold, three marked zo
 
 ## How a goal floor goes
 
-- **Every step of the goal brings a tide** out of the dark (`STEPS`, `many_come`, `surge` in `rush.gd`), each bigger than the tide before and together nearly a whole floor. In between come only a few enemies (`stream` in `rush.gd`).
+- **Every step of the goal brings a tide** out of the dark (`STEPS`, `many_come`, `surge` in `rush.gd`), each bigger than the tide before and together nearly a whole floor. In between one more enemy comes at once for every `GROWS` seconds that the goal takes (`stream`). In between come only a few enemies (`stream` in `rush.gd`).
 - **Each marked zombie** comes in the middle of a separate tide, and the next only when the marked zombie before is dead (`play_marked`).
 - **The end** (`finish`, `finish_off`): every enemy left dies, all but one. What the rest had runs into that enemy, and that enemy is the last enemy (`spared`). When the last enemy is dead, the floor is cleared as always. Code that asks whether the floor may end asks `lets_go`, not `done`.
 

@@ -38,6 +38,7 @@ const SIDE := deg_to_rad(62) # how far to both sides of the tide's middle a tide
 const BESIDE := deg_to_rad(100) # and at the very most
 const APART := 2.1 # metres between two places where zombies come in
 const HASTE := 1.8 # times as fast out of the ground
+const GROWS := 35.0 # seconds on a floor with a goal until one more enemy comes at once
 const GAINS := 0.5 # how much bigger each tide is, as a share of the first
 const TOO_LONG := 18.0 # seconds; if a few zombies of a tide are lost, the fight goes on without the lost zombies,
 const ON_YOU := 9.0 # and when no zombie of the tide has been so near to any player
@@ -528,7 +529,8 @@ func stream() -> int:
 	if arena.goal and arena.goal.bridge and arena.goal.bridge.is_busy():
 		return arena.goal.bridge.many()
 	var dark_still: bool = arena.wave == 4 and arena.goal and arena.goal.kind == "power" # the first floor with that goal: more zombies with every lamp
-	return (2 if rests > 0 else 3 + arena.wave / 5 if not dark_still else 3 + arena.goal.running()) + (3 if arena.coop else 0)
+	var long := mini(int(arena.goal.clock / GROWS), 6) if arena.goal and not arena.goal.done else 0 # the longer the goal takes, the more come at once (the user, 2026-12-31)
+	return (2 if rests > 0 else 3 + arena.wave / 5 if not dark_still else 3 + arena.goal.running()) + long + (3 if arena.coop else 0)
 
 # --- Where from ---
 
