@@ -8,7 +8,7 @@ paths:
 
 # Objectives made of flesh: roots, the plant, and cold drawers
 
-The user (2026-12-31): "ever level type should have an objective unique and immersive to it", and "i want objectives to be required to move on to the next floor, every floor". The measure is real and immersive: big, physical, and clear at a glance. The frame is `job.gd`, and `jobs.gd` says which floor has which objective. To try: `go job` in the console stands the player before the objective of the floor.
+The user (2026-12-31): every type of floor has an objective that only fits there, and "i want objectives to be required to move on to the next floor, every floor". The measure is real and immersive: big, physical, and clear at a glance. The frame is `job.gd`, and `jobs.gd` says which floor has which objective. To try: `go job` in the console stands the player before the objective of the floor.
 
 ## Files
 

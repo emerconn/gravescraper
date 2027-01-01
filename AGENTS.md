@@ -128,7 +128,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **goals**: jobs. `goals` `valves`
 - **jobs**: an objective on every floor. `jobs` `job` `altars`
 - **jobs-flesh**: roots, the plant, cold drawers. `roots` `flytrap` `drawers` `strand`
-- **jobs-graves**: objectives: graves, skulls, gallows, and the frame. `graves` `skulls` `nooses` `altars` `job` `jobs`
+- **jobs-graves**: graves, skulls, gallows. `graves` `skulls` `nooses`
 - **jobs-steel**: objectives: scaffold, boilers, flare. `scaffold` `boilers` `flarestack`
 - **bridge**: the tower next door falls. `bridge` `bridge_look` `bridge_face` `throng`
 
