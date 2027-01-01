@@ -206,7 +206,7 @@ func met(what: Object, at: Vector3, _damage: float) -> void:
 		spark(at)
 
 func shock(at: Vector3, reach: float, _share: float) -> void:
-	hot(at, reach)
+	heated(at, reach)
 
 func heated(at: Vector3, reach: float) -> void:
 	for here: Vector3 in [burner(), pilot()]:

@@ -726,6 +726,20 @@ func places(what: String) -> Array:
 	var centre: Vector3 = ground.call(arena.cell_center(arena.area.get_center().x, arena.area.get_center().y))
 	var inside := func(at: Vector3, way: Vector3) -> Vector3: return way if way.dot(centre - at) > 0 else -way
 	match what:
+		"job": # the next place of the floor's objective, from a free side
+			var next: Variant = arena.job.next_place() if arena.job and not arena.job.done else null
+			if next:
+				var here: Vector3 = ground.call(next[0])
+				for k in 8:
+					var way := Vector3.BACK.rotated(Vector3.UP, k * PI / 4)
+					if arena.map.get(arena.cell_of(here + way * 3.5), " ") == "." and not arena.ray(here + way * 1.3 + Vector3.UP * 1.3, here + way * 3.5 + Vector3.UP * 1.3, arena.WORLD):
+						all.append([here, way, 3.5])
+				var worth := {} # of each way: first where F does something, then the side of the middle
+				for one: Array in all:
+					stands(here + one[1] * 1.6, here + Vector3.UP * 1.5)
+					worth[one[1]] = one[1].dot((centre - here).normalized()) + (9.0 if arena.job.prompt() else 0.0)
+				all.sort_custom(func(a: Array, b: Array) -> bool: return worth[a[1]] > worth[b[1]])
+				all = all.slice(0, 1)
 		"door":
 			for m: Dictionary in arena.bowels.mouths.values() if arena.bowels else []:
 				all.append([m.at + up, inside.call(m.at + up, m.along), 4.0])

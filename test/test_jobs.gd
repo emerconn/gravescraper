@@ -36,6 +36,7 @@ func which() -> void:
 	none.erase("own")
 	print("  floors without an objective so far: %s" % [none])
 	check(none.is_empty(), "every other floor has an objective, and floors without any are: %s" % [none])
+	check(none.is_empty(), "every other floor has an objective, and no objective is there yet for %s" % [none])
 	a.free()
 	a = null
 
