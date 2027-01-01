@@ -30,8 +30,8 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 ## Blocks
 
 - **A cell of wall** is 8 x 16 x 8 blocks of a quarter of a metre (`N`, `SIZE`). `hits(where, how far, which way)` takes blocks out. `gone` has a byte for each block, and nothing is kept for a cell nobody has hit.
-- **A bullet takes a counted number of blocks** (`bite`, `bullet`, `picks`), the blocks nearest to the hit: one for a pistol, more with the root of the damage. `wall` in `guns.gd` makes a gun harder on walls. What is left over of a block counts for the next bullet (`owed`), and every bullet raises chips and dust. Never go by a radius: bullets that met a lump without a front half took nothing, and 700 shots of a sawed-off left the wall standing.
-- **A bullet that explodes takes no more than a bullet** (`BULLETS` in `breaks.gd`). Before, the explosion of each bullet of the packed pistol tore out a metre, and a wall fell after three shots (issue 62).
+- **A bullet takes a counted number of blocks** (`bite`, `bullet`, `picks`), the blocks nearest to the hit: one for a pistol, more with the root of the damage. `wall` in `guns.gd` makes a gun harder on walls. What is left over of a block counts for the next bullet (`owed`), and every bullet raises chips and dust. Never go by a radius.
+- **A bullet that explodes takes no more than a bullet** (`BULLETS` in `breaks.gd`).
 - **How long does a wall stand?** `test_holes.gd -- table pistol smg` prints that for each gun and level. Aim: a packed pistol 100 shots, a sawed-off up close 9, a grenade 1.
 - **The picture of the blocks** (`blocks`, `plan`): red for gone, green for burnt. There is room for `SLOTS` broken cells on a floor; a wall beyond that doesn't lose blocks.
 
@@ -54,6 +54,7 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 - **A whole cell falls** (`falls`) when 45% of the lower two metres are gone (`FALLS`). The map gets a `.`, and the way is open, like after a crate. A crate breaks at the same share (`smash`).
 - **Cells beside the stairs and behind shops** lose blocks and never fall (`may_fall`), so that nobody is cut off and no shop hangs in the air.
 - **Floors** (`tears`, `pit`): an explosion of more than 3.5 m on the ground tears a cell out with `Wreck.hole`, five at most on a floor (`pits`), and only where the eight cells around are open floor and no player or shop is near (`can_tear` in `wreck.gd`). Never on a dark floor, on the crane or before the boss is there.
+- **Under a hole lies the floor below** (`below` in `wreck.gd`; the user, 2026-12-31, hung there and saw black nothing): walls and crates of that very floor within `SEES` cells, one weak lamp on a separate layer (`UNDER`), and the tower cut open there (`around` in `tunnel.gd`). Only to look at; `shuts` hides the room once the real floor is there.
 - **What lay on a crate or stuck in a crate** comes down with `let_fall` (`breaks.gd`): stains go, bodies and arrows fall, and nailed zombies come loose unless another wall holds the nail.
 - **An explosion** (`show_blast`) only shows. Everything that should notice an explosion on every machine has a line there: holes, fire, horde, mist, wind, photographs, blood.
 
@@ -61,7 +62,7 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 
 - **A frame is made of cells like a wall** (`frames` and `put_frames` in `shell.gd`). `kind` says what a cell is: `#` wall, `c` crate, `D` doorway, `W` window frame. Window frames stand outside of the map, so ask `kind` and `cell_at`, never `arena.map` and `arena.cell_of`, which pulls every place back into the map.
 - **Most of such a cell is air** (`air`): `gone` has a 2 there, and 1 only for what was taken.
-- **In a frame nothing hangs**: a doorway holds on to the walls on both sides and falls with the first of the two, a window's posts stand on the parapet and carry the lintel, and a piece of lintel without a post holds on to the pieces beside. With the rule for walls a lintel stayed in the air over nothing.
+- **In a frame nothing hangs**: a doorway holds on to the walls on both sides and falls with the first of the two, a window's posts stand on the parapet and carry the lintel, and a piece of lintel without a post holds on to the pieces beside.
 - **What goes along** (`loses` in `shell.gd`): the leaves of the door, and the glass beside. The door also bursts when a third of the posts is gone.
 - **Sizes end at whole blocks** (`HEAD`, `DOOR`). The thin trim of a door is never solid, or the way through gets narrower.
 - **A frame may always fall**: no way depends on a frame, and the fence outside of the windows stays.

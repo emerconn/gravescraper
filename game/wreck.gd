@@ -85,6 +85,81 @@ static func cut(arena: Node3D, c: Vector2i) -> Material:
 		return look
 	return null
 
+const UNDER := 1 << 11 # the render layer of the floor below, for the lamp down there, which would light the ceiling up here otherwise
+const SEES := 4 # cells around a hole that the player can see down there
+
+# What the player sees through a hole in the floor: the floor below, with the walls and crates of that very floor, in the light of one weak lamp, and the tower opened as far as that. Before there was a black
+# plate under every hole, and a player who hung there saw black nothing ("fix this shit", the user, 2026-12-31). Only to look at: a player who falls lands on the real floor, which last.gd puts there. Under
+# the first floor lie offices. Returns whether the player sees anything there.
+static func below(arena: Node3D, c: Vector2i) -> bool:
+	if arena.crane or arena.rig or arena.lift and arena.lift.is_way() or arena.slab and arena.slab.is_down() or arena.collapse or arena.rift:
+		return false
+	var number: int = roundi(arena.level.position.y / Arena.FLOOR_H) # the floor below
+	var ours: Dictionary = arena.Floors.generate(arena.tower_seed, number + 1)
+	var area := Rect2i(c, Vector2i.ONE)
+	for k in SEES: # as far as the tower goes, and the walls of the tower stay a cell thick
+		for side: int in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			var wider := area.grow_side(side, 1)
+			if Arena.cells_of(wider.grow(1)).all(func(at: Vector2i) -> bool: return at == c or ours.get(at, " ") != " "):
+				area = wider
+	var opened: Array = arena.level.get_meta("opened", [])
+	if opened.any(func(r: Rect2) -> bool: return Rect2i((r.position / Arena.CELL).round(), (r.size / Arena.CELL).round()).intersects(area)): # two holes close to each other look into the same room
+		var first: Rect2 = opened.filter(func(r: Rect2) -> bool: return Rect2i((r.position / Arena.CELL).round(), (r.size / Arena.CELL).round()).intersects(area))[0]
+		return first.has_point(Vector2(c) * Arena.CELL + Vector2.ONE)
+	var room := Rect2(Vector2(area.position) * Arena.CELL, Vector2(area.size) * Arena.CELL)
+	opened.append(room)
+	arena.level.set_meta("opened", opened)
+	var look: Dictionary = arena.Floors.theme(arena.tower_seed, number) if number > 0 else arena.Floors.THEMES.filter(func(t: Dictionary) -> bool: return t.name == "THE OFFICES")[0]
+	var plan: Dictionary = arena.Floors.generate(arena.tower_seed, number) if number > 0 else {}
+	var root := Node3D.new()
+	root.name = "below"
+	root.position.y = -Arena.FLOOR_H
+	arena.level.add_child(root)
+	var d: Arena.Dressing = Arena.Dressing.new(look, hash([arena.tower_seed, number, "below"]))
+	var what := func(at: Vector2i) -> String: return plan.get(at, " ") if plan else "#" if (at.x * 7 + at.y * 3) % 11 == 0 else "c" if (at.x * 5 + at.y * 11) % 9 == 0 else "."
+	for at: Vector2i in Arena.cells_of(area):
+		d.on = Vector3i(at.x, 0, at.y)
+		var middle: Vector3 = arena.cell_center(at.x, at.y)
+		match what.call(at):
+			"#": d.wall(middle, [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].map(func(way: Vector2i) -> bool: return what.call(at + way) not in "#D"))
+			"c": d.crate(middle)
+			".":
+				if d.rng.randf() < 0.3:
+					d.clutter(middle)
+	Arena.batch(root, d.boxes)
+	root.add_child(Arena.mesh_box(Vector3(room.size.x, 0.4, room.size.y), arena.builder.ground_of(number) if number > 0 else Arena.matte(Color(look.ground)), Vector3(room.get_center().x, -0.2, room.get_center().y)))
+	for side in 4: # the tower goes on there
+		var out := Vector3.RIGHT.rotated(Vector3.UP, side * PI / 2).round()
+		var across := room.size.x if out.x else room.size.y
+		var along := room.size.y if out.x else room.size.x
+		root.add_child(Arena.mesh_box(Vector3(0.1, Arena.FLOOR_H, along) if out.x else Vector3(along, Arena.FLOOR_H, 0.1), arena.builder.rock_of(look), Vector3(room.get_center().x, Arena.FLOOR_H / 2 - Arena.SLAB_H, room.get_center().y) + out * (across / 2 - 0.06)))
+	for part: Node in root.get_children():
+		part.layers = UNDER
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for k in 2: # one under the hole, one further off
+		var lamp := Arena.lamp_of(Color(look.lamp), 11.0 if k else 9.0, 2.6 if k else 1.9, Vector3(Vector2(c).x * Arena.CELL + 1.0, 3.4, Vector2(c).y * Arena.CELL + 1.0) if not k else Vector3(room.get_center().x + room.size.x * 0.3, 3.0, room.get_center().y - room.size.y * 0.3))
+		lamp.light_cull_mask = UNDER
+		lamp.add_to_group("bare")
+		root.add_child(lamp)
+	arena.later.append([arena.city.get_instance_id(), "stands_up", []])
+	return true
+
+# The real floor is there now (places in last.gd).
+static func shuts(arena: Node3D) -> void:
+	for n: Node in arena.level.get_children():
+		if String(n.name).begins_with("below"):
+			n.hide()
+
+# A body that fell through a hole lies down there, for a moment: blood on the floor below, and the sound.
+static func lands(arena: Node3D, at: Vector3) -> void:
+	var here: Vector3 = at - arena.level.position
+	if arena.level.get_meta("opened", []).any(func(r: Rect2) -> bool: return r.has_point(Vector2(here.x, here.z))):
+		var on := Vector3(at.x, arena.level.position.y - Arena.FLOOR_H + 0.1, at.z)
+		arena.only_here(func() -> void:
+			for k in 3:
+				arena.spray(on, Vector3(randfn(0, 1), 0.7, randfn(0, 1)).normalized(), 1.6))
+		arena.play("thud", on)
+
 # Tears a cell out of the floor, and returns the lump. What's left is a hole the player can see down, and throw enemies into.
 static func hole(arena: Node3D, at: Vector3) -> Node3D:
 	var c: Vector2i = arena.cell_of(at)
@@ -95,7 +170,7 @@ static func hole(arena: Node3D, at: Vector3) -> Node3D:
 		var high: float = Arena.FLOOR_H if not arena.rig or Vector3i(c.x, 1, c.y) not in arena.rig.rig.decks else arena.Rig.HIGH - 0.4 # never through a walkway, or an invisible wall stands up there (the user)
 		arena.box(patches(arena), middle + Vector3.UP * high / 2, Vector3(Arena.CELL, high, Arena.CELL), null, Arena.FENCE)
 		var stone := rubble_look(arena)
-		var all := [[Transform3D(Basis(), middle + Vector3.DOWN * (Arena.SLAB_H - 0.03)), Vector3(Arena.CELL, 0.02, Arena.CELL), arena.pit]]
+		var all := [] if below(arena, c) else [[Transform3D(Basis(), middle + Vector3.DOWN * (Arena.SLAB_H - 0.03)), Vector3(Arena.CELL, 0.02, Arena.CELL), arena.pit]]
 		var rng := Arena.seeded(hash(c))
 		for k in 26: # the hole's broken edge, and what held the floor together
 			var side := k % 4

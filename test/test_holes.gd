@@ -150,6 +150,13 @@ func holes() -> void:
 			opened += int(Wreck.list(a).size() > before_)
 			await frames(5)
 	check(opened > 0, "a big blast tears a hole into the floor (%d)" % opened)
+	# And the player sees the floor below through the hole, not a black plate (the user, 2026-12-31)
+	var rooms: Array = a.level.get_meta("opened", [])
+	var torn: Array = Wreck.list(a).filter(func(w: Array) -> bool: return w[0] == "hole")
+	var blind := torn.filter(func(w: Array) -> bool: return not rooms.any(func(r: Rect2) -> bool: return r.has_point(Vector2(w[1].x, w[1].z))))
+	await frames(3)
+	check(rooms.size() > 0 and blind.is_empty() and a.level.has_node("below"), "under each of %d holes lies a room (%d)" % [torn.size(), rooms.size()])
+	check(a.Worm.Tunnel.around(a, a.level.position.y, a.city.stands_under).all(func(r: Rect2) -> bool: return not rooms.any(func(o: Rect2) -> bool: return r.grow(-0.05).intersects(o.grow(-0.05)))), "and the tower is cut open there")
 	a.queue_free()
 	await frames(3)
 

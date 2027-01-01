@@ -97,6 +97,7 @@ static func torn_out(e: Enemy) -> bool:
 
 # The zombie is on the way down to the street. The player gets paid for the zombie, and the zombie dies, now or later: some come back (debt.gd).
 static func goes_over(e: Enemy) -> void:
+	e.arena.Holes.Wreck.lands(e.arena, e.position if not e.parts else e.parts[0].global_position)
 	e.goes_down = not e.arena.collapse and (e.arena.debt.over(e) or e.arena.crane != null) # the zombie may be back (debt.gd). From a floor that leans the player sees zombies fall all the way
 	if not e.arena.debt.caught(e): # or lands on a car
 		e.arena.city.street.takes(e)

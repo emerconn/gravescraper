@@ -54,7 +54,7 @@ In the console, `give laser` puts the part on the gun in the player's hands, and
 
 - **What a part does is said in plain words**: "50% more arrows", never "half as many again" (the user took that for half).
 - **Nothing stands before the sights** (the user could see nothing past the air tank): a check in the suite `fits` holds every part of every gun against the line the player looks along.
-- **The barrel's shadow in the flashlight's beam is a picture** (`shadow` in `torch.gd`, on the lamp as `light_projector`), worked out from the boxes of the gun once for each set of parts. The twins that throw the player's shadow follow on a beat (`shade.gd`), so the barrel's shadow hopped while the player aimed (the user). The twins have a separate render layer (`MINE`, `FRIENDS`), which the carrier's own lamp leaves out (`shadow_caster_mask`).
+- **The barrel's shadow in the flashlight's beam is a picture** (`shadow` in `torch.gd`, on the lamp as `light_projector`), worked out once for each set of parts. The twins that throw the player's shadow follow on a beat (`shade.gd`), so the barrel's shadow hopped while the player aimed (the user). The twins have a separate render layer (`MINE`, `FRIENDS`), which the carrier's own lamp leaves out (`shadow_caster_mask`).
 
 - **No band of the gun goes across through a part** (the user, about the minigun's heavy barrels): a part around the barrels lies between the bands. A check in the suite `fits` looks at every part.
 

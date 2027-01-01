@@ -338,6 +338,7 @@ func prepare() -> void:
 func places(soon: float) -> void:
 	if is_instance_valid(site) and not site.wanted:
 		site.place(soon)
+		Arena.Holes.Wreck.shuts(arena)
 
 # Whether the gap is only a hole in the middle, with the rest of the floor on the other side. at: the edge of the hole.
 func is_hole(at: Vector3, out: Vector3) -> bool:

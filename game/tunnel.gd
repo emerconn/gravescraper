@@ -19,8 +19,8 @@ static func mouths(arena: Node3D) -> Array:
 
 # The tower under the floor, without the tunnels. plan: rectangles in metres.
 static func around(arena: Node3D, y: float, plan: Array) -> Array:
-	for middle: Vector3 in mouths(arena) if is_instance_valid(arena.level) and absf(arena.level.position.y - y) < 0.1 else []:
-		var out := Rect2(middle.x - 2.45, middle.z - 2.45, 4.9, 4.9)
+	var here: bool = is_instance_valid(arena.level) and absf(arena.level.position.y - y) < 0.1
+	for out: Rect2 in mouths(arena).map(func(middle: Vector3) -> Rect2: return Rect2(middle.x - 2.45, middle.z - 2.45, 4.9, 4.9)) + arena.level.get_meta("opened", []) if here else []: # and the rooms under the holes in the floor (below in wreck.gd)
 		var left := []
 		for r: Rect2 in plan:
 			var hole := r.intersection(out)
