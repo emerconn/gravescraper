@@ -5,11 +5,12 @@
 Quick look: check:notes
 Basics and first floors: rig:rig2 rush:rush hoist:hoist freefall:freefall4 rules:bot rooms:floors settings:settings graveyard:graveyard rules:rules heap:fights waydown:ring rules:high check:unused lessons:school
 Kinds of floors: rush:ends rush:buried flush:flush worm:meal rush:lies rooms:inside rooms:vaults mason:dark bulk:bulk mason:past rig:rig mason:pieces clings:stands clings:balls jobs:roots jobs:flytrap jobs:drawers
+Kinds of floors: rush:ends jobs:nooses rush:buried flush:flush worm:meal rush:lies rooms:inside rooms:vaults mason:dark bulk:bulk mason:past rig:rig mason:pieces clings:stands clings:balls
 Special floors and holes: blaze:blaze holes:holes train:train lift:lift lift:lift2 muscles:struggles holes:doorways holes:upstairs holes:dashes show:show bowels:bowels rift:rift
-Tides, the bell and jobs: clings:clings trials:trials3 heap:hunts rush:turns waydown:trouble bridge:bridge horde:horde bridge:bridge2 bridge:bridge3 derrick:job derrick:valves derrick:headroom derrick:shaft slab:slab2 derrick:skipped slab:slab slab:slab3
+Tides, the bell and jobs: clings:clings trials:trials3 heap:hunts rush:turns waydown:trouble bridge:bridge horde:horde bridge:bridge2 bridge:bridge3 derrick:job derrick:valves derrick:headroom derrick:shaft slab:slab2 derrick:skipped jobs:graves slab:slab slab:slab3
 Guns and attachments: bets:bets trials:trials2 over:edge gore:gore rope:rope guns:guns guns:aims freefall:freefall2 fits:fits worm:throat wares:wares freefall:freefall guns:bow worm:burst kaboom:topple glutton:glutton bones:bones
 Your hands and the box: freefall:freefall5 hand:hand ride:ride loose:sled box:box hand:hand2 arm:arm staff:staff carriers:carry wares:noises lessons:lessons2
-New things in your hands: hand:hand3 soul:soul doll:doll loose:throws rodeo:rodeo rot:rot loose:hose wings:glides
+New things in your hands: hand:hand3 jobs:skulls soul:soul doll:doll loose:throws rodeo:rodeo rot:rot loose:hose wings:glides
 Hanging, flying and dying: afterlife:collector flight:flight lost:lost freefall:freefall3 rig:railings last:dying edge:ledge slab:slab4 hook:hook slab:slab5 lessons:lessons
 Crawlers, climbers and falls: worm2:mistakes start:starts crowds:crowds goals:goals heap:hunts2 slab:slab7 debt:debt heap:heap heap:rest waydown:down1 lessons:lessons3 jobs:altars
 Crows and bosses: kaboom:kaboom rush:bell fliers:drones fliers:fliers bosses:wheel trials:trials bosses:climber arrival:arrives arrival:title bosses:ram bosses:hurler tailor:tailor check:routers relay:relay colossus:giant colossus:palm

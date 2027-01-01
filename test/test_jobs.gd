@@ -379,10 +379,13 @@ func plays_skulls(a: Node3D, p: Node3D, job: Node3D) -> void:
 	check(job.lying().size() == 3 and not job.stolen, "the dead enemy drops the skull")
 	for i in 3:
 		p.holds.drop("lug")
-		var b: Node3D = job.lying()[0]
-		for k in 60 * 4: # the skull may still roll
+		var b: Node3D = null
+		for k in 60 * 12: # the skull may still roll, or lie where nobody can go and come back
 			await physics_frame
 			a.slay_all()
+			if not job.lying():
+				continue
+			b = job.lying()[0]
 			var way := Vector3.FORWARD.rotated(Vector3.UP, k * 0.7)
 			var stand := Vector3(b.global_position.x, job.global_position.y + 0.05, b.global_position.z) + way * 1.25
 			if a.map.get(a.cell_of(stand), " ") not in ".S" or a.ray(stand + Vector3.UP * 1.5, b.global_position, a.WORLD).get("position", b.global_position).distance_to(b.global_position) > 0.3:
@@ -396,7 +399,7 @@ func plays_skulls(a: Node3D, p: Node3D, job: Node3D) -> void:
 		await frames(2)
 		Input.action_release("use")
 		await frames(30)
-		check(p.lug.kind == job.KIND, "the left hand takes skull %d (%s, %s)" % [i, b, b.global_position - p.position if is_instance_valid(b) else ""])
+		check(p.lug.kind == job.KIND, "the left hand takes skull %d (%s)" % [i, "%s, on '%s'" % [b.global_position - p.position, a.map.get(a.cell_of(b.global_position), " ")] if is_instance_valid(b) else "gone"])
 		var there: Vector3 = job.hole(i)
 		var out: Vector3 = job.wall.global_basis.z
 		stands_before(p, there, Vector3(there.x, job.global_position.y + 0.05, there.z) + out * (1.3 if i != 1 else 2.6))

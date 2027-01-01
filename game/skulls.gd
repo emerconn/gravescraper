@@ -13,7 +13,7 @@ const ROW := 0.36
 const PITCH := 0.29 # from one skull to the next
 const SNAPS := 0.62 # metres from a hole in which a thrown skull goes in
 const LAUGHS := 3.4 # seconds
-const GONE := 3.0 # seconds that a skull is nowhere until the skull lies in the old place again
+const GONE := 3.0 # seconds that a skull is nowhere, or where nobody can go, until the skull lies in the old place again
 const EMBER := "ff7a28"
 
 var wall := Node3D.new() # z points out of the wall
@@ -279,7 +279,12 @@ func runs(delta: float) -> void:
 				arena.loose.takes(b)
 				goes_in(i)
 				break
-		if not b.is_queued_for_deletion() and b.global_position.y < to_global(Vector3.ZERO).y - 2:
+		if b.is_queued_for_deletion() or b.freeze:
+			continue
+		var cell: Vector2i = arena.cell_of(b.global_position) # on a sill, in a wall, or next to no free floor
+		var lost: bool = arena.map.get(cell, " ") in " #" or not Floors.WAYS.any(func(way: Vector2i) -> bool: return arena.map.get(cell + way, " ") in ".S")
+		b.set_meta("lost", b.get_meta("lost", 0.0) + delta if lost else 0.0)
+		if b.global_position.y < to_global(Vector3.ZERO).y - 2 or b.get_meta("lost") > GONE:
 			arena.loose.takes(b)
 	var held := people().filter(func(p: Node3D) -> bool: return p.lug.kind == KIND if p == arena.player else p.loose.has(p.LOOSE.find("thing"))).size()
 	gone = gone + delta if placed() + lying().size() + held + int(stolen) < MANY else 0.0

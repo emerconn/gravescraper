@@ -16,6 +16,7 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `rules` | `test_rules.gd` | The basic rules, and the edge |
 | `inside`, `high`, `floors`, `vaults` | `test_rooms.gd`, `high` in `test_rules.gd` | Ceilings, windows, doors, getting up. Floor 102. 2,400 generated floors |
 | `rig`, `rig2`, `railings`, `hoist` | `test_rig.gd`, `test_hoist.gd` | Rigs: nothing flies through walkways. Over railings. The floor that hangs from the crane and leans |
+| `graves`, `skulls`, `nooses` | `test_jobs.gd` | Objectives of the graveyard, the catacombs and the gallows, done as a player does |
 | `goals`, `wages` | `test_goals.gd` | The jobs on a floor, and the current. A job stops paying |
 | `which`, `altars` | `test_jobs.gd` | Every floor has an objective, and each objective from the first step to the next floor |
 | `roots`, `flytrap`, `drawers` | `test_jobs.gd` | The objectives of gardens, greenhouse and morgue, done as a player does each objective |
