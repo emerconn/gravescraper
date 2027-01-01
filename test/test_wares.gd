@@ -269,6 +269,22 @@ func noises() -> void:
 				missing.append(m.get_string(1))
 	check(missing.is_empty() and sfx.all.size() > 35, "%d sounds, none missing %s" % [sfx.all.size(), missing])
 
+	# The old suppressor hiss filled the gap between the pop and the bolt.
+	# Differences between samples pick out hiss and clicks above the thump.
+	check(sfx.all.gun_pillow.size() == 8, "eight suppressed SMG shots")
+	for shot: AudioStreamWAV in sfx.all.gun_pillow:
+		var data := shot.data
+		var edge := func(start: float, finish: float) -> float:
+			var first := maxi(1, roundi(start * shot.mix_rate))
+			var end := mini(data.size() >> 1, roundi(finish * shot.mix_rate))
+			var power := 0.0
+			for i in range(first, end):
+				var change := data.decode_s16(i * 2) - data.decode_s16(i * 2 - 2)
+				power += change * change
+			return power / maxi(end - first, 1)
+		var gap: float = edge.call(0.018, 0.027)
+		check(gap < 0.1 * minf(edge.call(0, 0.01), edge.call(0.028, 0.043)), "the suppressor clears before the bolt snaps shut")
+
 	# Every reload follows the player's hearing, even with one hand or taped magazines.
 	var events := [p.Armory.PAIR_EVENTS, p.one.EVENTS, a.Guns.FITS.tape.events]
 	for gun: Dictionary in p.Armory.MODELS.values():

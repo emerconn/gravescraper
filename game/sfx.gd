@@ -684,7 +684,7 @@ const LEVELS := {
 	drag = -2.5, scramble = 0.5, crawl = -1.0, jostle = -5.0, tread = 4.5, fists = 5.0,
 	glove = -4.5, rail = -4.0, slide_hand = -12.0, rebuff = 2.0, struggle = -3.0,
 	gun_bow = 4.0, gun_crossbow = 6.5, gun_slug = 10.0, gun_choke = 10.0, gun_switch = 7.5,
-	gun_pillow = -0.5, gun_snow = 2.5, repulse = 6.5, meat = 7.0, masonry = 7.5, airburst = 8.0,
+	gun_pillow = 2.0, gun_snow = 2.5, repulse = 6.5, meat = 7.0, masonry = 7.5, airburst = 8.0,
 	bellow = 4.0, defiance = 3.0, heave = 2.5,
 	squelch = -1.0, rasp = 0.5, lunge = 2.5,
 	kneel = 5.0, knuckle = 3.0, shoulder = 2.0, ram = 6.0, topple = 5.5, teeter = 3.0, splinter = 4.0, wreck = 6.0,
@@ -2236,7 +2236,7 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 	var tune := randf_range(0.93, 1.08)
 	# Air and rolling thunder have no steady bass note.
 	var rolling := r.has("rumble")
-	var body_bass := r.has("body") and not r.has("keep_bass")
+	var body_bass := r.has("body")
 	var air := 0.0
 	var low := 0.0
 	for k in moments - 1:
@@ -2300,6 +2300,8 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 	return [out, rate]
 
 static func perform(r: Dictionary, out: PackedFloat32Array, rate: int, loops: bool) -> AudioStreamWAV:
+	if r.has("baffles"):
+		Foley.baffles(out, rate)
 	if r.has("body"):
 		var body := layers(r.body.merged({rate = rate}, true)) # both at one speed, or the body plays too slow or too fast
 		if r.body.has("under"):

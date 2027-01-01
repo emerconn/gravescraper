@@ -150,17 +150,45 @@ static func broken_window(boots := false) -> Dictionary:
 			weight *= 0.51
 	return take("shatter", d, 0.66, 1)
 
-# Four reports from a suppressed burst. Keep the measured pressure under
-# the short hiss and the two metal contacts of the cycling action.
+# A falling resonance in the suppressor turns the measured burst into a short
+# rush of gas. Open on the muzzle pop, close before the bolt comes forward.
+static func baffles(gas: PackedFloat32Array, rate: int) -> void:
+	var pitch := randf_range(0.96, 1.04)
+	var damping := exp(-585.0 / rate)
+	var high := 3580.0 - 490.0
+	var drop := exp(-154.0 / rate)
+	var back := 0.0
+	var last := 0.0
+	var peak := 0.001
+	for i in gas.size():
+		var angle := TAU * pitch * (490.0 + high) / rate
+		var pressure := gas[i] * sin(angle) + 2.0 * damping * cos(angle) * last - damping * damping * back
+		back = last
+		last = pressure
+		high *= drop
+		var seconds := float(i) / rate
+		gas[i] = pressure * smoothstep(0.0, 0.0013, seconds) * (1.0 - smoothstep(0.011, 0.029, seconds))
+		peak = maxf(peak, absf(gas[i]))
+	for i in gas.size():
+		gas[i] /= peak
+
+# The bolt hits the rear stop as the pressure runs out, then shuts nine ms later.
 static func pillow(shape: String) -> Dictionary:
-	var bolt := randf_range(0.022, 0.027)
-	return {shape = shape, fine = true, drive = 2.18, loud = 0.94, keep_bass = true,
-		body = {drive = 1.54, under = 0.66,
-			n = [[0.0005, 0.044, 1.07, 9180, 2240, 2340, 0.002, 32],
-				[0.004, 0.043, 0.73, 12270, 5180, 4430, 0.008, 29],
-				[bolt, 0.012, 0.93, 9610, 1640, 2830, 0.0001, 321],
-				[bolt + 0.008, 0.011, 0.51, 5270, 1790, 1210, 0.0002, 277]],
-			m = [[bolt + 0.008, 0.01, 0.26, 1960, 342]]}}
+	var bolt := randf_range(0.028, 0.032)
+	var can := randf_range(0.95, 1.05)
+	return {shape = shape, fine = true, drive = 1.1, loud = 0.94, baffles = true, detail = 0.73,
+		body = {drive = 2.47,
+			t = [[0.0001, 0.025, 0.92, 582 * can, 172, 0.00016, 174],
+				[0.001, 0.04, 1.08, 234 * can, 88, 0.0007, 105],
+				[0.0015, 0.048, 0.98, 2740 * can, 420, 0.002, 76],
+				[0.0035, 0.044, 0.77, 1930 * can, 300, 0.0021, 83],
+				[bolt, 0.017, 0.75, 816, 258, 0.0001, 305]],
+			n = [[0, 0.009, 0.67, 7450, 1260, 930, 0.00006, 595],
+				[0.001, 0.025, 0.68, 4440, 830, 985, 0.00042, 282],
+				[0.004, 0.027, 0.89, 1770, 480, 642, 0.0014, 131],
+				[bolt, 0.006, 1.16, 8510, 2500, 1210, 0.00007, 724],
+				[bolt + 0.009, 0.006, 0.69, 5140, 1480, 879, 0.0002, 624]],
+			m = [[bolt, 0.015, 1.02, 1551, 298], [bolt + 0.009, 0.011, 0.83, 872, 364]]}}
 
 static func guns(r: Dictionary) -> void:
 	r.gun_bow = take("swing", mix([sweep(0, 0.24, 1.2, 7600, 820, 0.08), blow(0, 0.07, 0.93, 4100, 135),

@@ -44,6 +44,7 @@ How the game should sound, and how to listen, is in [SOUND.md](../SOUND.md). Bel
 - `--fight=landings,crowd_chunks` checks a silent slide, three impact speeds, a gun against a wall, twelve lumps together and a close shotgun fight on floor two. Only the nearest lump sounds. All contact reports stop.
 - `--fight=ducking` measures the same bed before and after compression with a rifle, a fist, a suppressed shot and a muted gun. `--fight=crowd_rifle,crowd_smg,crowd_sawed,crowd_nuke` plays two minutes on floor eight. Listen for voices between shots and a steady crowd under bursts.
 - `--fight=pillow,pillow_hits` compares the bare SMG with every level of Dead Man's Pillow, a friend's shot, a wall and a walker. All eight takes must end before the next round at the slowest upgrade pitch, also at level II, and a friend's shot stays dry. The burst must stay distinct through the impacts.
+- `noises` checks for a drop in high frequencies between the muzzle pop and the bolt on every suppressed SMG round. A steady hiss across the gap sounds like shaking sand.
 - `--fight=roof_pillow` puts the suppressed SMG through the minute on floor four.
 - `--fight=innards,pillow_hits` checks the ribs, lung, heart and belly separately from the gun, then together with the gun. Count the 11 pulses after death because death restarts the heart.
 - `--fight=belly,mouth` checks all five belly hits in order or the throat strike, turn and withdrawal before the body lands.
