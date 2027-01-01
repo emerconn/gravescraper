@@ -27,7 +27,7 @@ Three generators in the dark, a rig to blow up, a drill to hold, three marked zo
 ## Which floors
 
 - **Every floor with a derrick has BLOW THE RIG** (`DERRICKS` in `rig.gd`: the plans `gantry` and `derrick`), also a floor the player chose with a twist, and floor 3. The user asked for the job so that the derrick is gone before the next floor comes down ([rig](rig.md)). HOLD THE DRILL is only left for rigs without a derrick.
-- **`of` says which floor has a goal**: floor 4 is always the power cut, a rig without a derrick always has HOLD THE DRILL (`is_rig`), and [the bridge](bridge.md) comes once. Every other type of floor has an objective that only fits there ([jobs](jobs.md); the user, 2026-12-31).
+- **`of` says which floor has a goal**: floor 4 is always the power cut, a rig without a derrick has HOLD THE DRILL from floor 6 on (`is_rig`; before that the flare of the refinery, because the first heap of limbs needs a floor 3 without a goal), and [the bridge](bridge.md) comes once. Every other type of floor has an objective that only fits there ([jobs](jobs.md); the user, 2026-12-31).
 - **From floor 16 on** (`LATE`, `OFTEN`), where the types of floors come again, a power cut or the marked take the place now and then, never two in a row.
 - **On a floor the player chose with a twist** (`Floors.picked`) only the two goals of rigs.
 

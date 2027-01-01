@@ -76,7 +76,7 @@ static func of(tower: int, n: int) -> String:
 
 # An oil rig without a derrick: the one type of floor whose own objective is an old goal.
 static func is_rig(tower: int, n: int) -> bool:
-	return n > 1 and n % Arena.BOSS_EVERY != 0 and Floors.shell(tower, n) == "rig" and Floors.theme(tower, n).name == "THE RIG"
+	return n > 5 and n % Arena.BOSS_EVERY != 0 and Floors.shell(tower, n) == "rig" and Floors.theme(tower, n).name == "THE RIG"
 
 # And what goal the floor would have, whatever the player chose.
 static func usual(tower: int, n: int) -> String:
@@ -84,14 +84,14 @@ static func usual(tower: int, n: int) -> String:
 		return ""
 	if Floors.usual_plan(tower, n) in Rig.DERRICKS:
 		return "blowout"
-	if is_rig(tower, n) and not Bridge.is_due(tower, n):
-		return "drill"
 	if n < 5:
 		return "power" if n == 4 else ""
 	if Bridge.is_due(tower, n):
 		return "bridge"
 	if n < 10 and Bridge.may_be(tower, n + 1): # the floor before that one has a bell
 		return ""
+	if is_rig(tower, n):
+		return "drill"
 	if n < LATE:
 		return ""
 	var rng := Arena.seeded(hash("%d/%d/goal" % [tower, n]))

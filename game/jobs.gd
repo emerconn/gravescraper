@@ -17,6 +17,7 @@ const ALL := {
 	"THE CATACOMBS": ["skulls", "THE WALL OF BONES", "find the three skulls, and put the skulls back"],
 	"THE GALLOWS": ["nooses", "HANG THE ENEMIES", "lure an enemy onto a trapdoor, and pull the lever"],
 	"THE REFINERY": ["flarestack", "LIGHT THE FLARE", "open the gas, then shoot the burner of the stack"],
+	"THE RIG": ["flarestack", "LIGHT THE FLARE", "open the gas, then shoot the burner of the stack"], # before floor 6, and later HOLD THE DRILL (is_rig in goals.gd)
 	"THE BOILERS": ["boilers", "THREE BOILERS", "open the valves until the boilers burst, and run"],
 	"THE SCAFFOLD": ["scaffold", "DROP THE SCAFFOLD", "break the striped supports when a crowd stands below"],
 }
