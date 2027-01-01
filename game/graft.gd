@@ -1043,8 +1043,10 @@ func let_go() -> void:
 func says() -> String:
 	if how != "on" or me.last.lies() or me.blow < 1 or blow or mood or shields() or pulling > 0 or me.aim > 0 or me.grabs.what not in ["", "throat"]:
 		return ""
-	if side > 0 and arena.hud.learnt("two fists") < TEACHES:
-		return "[CLICK] Left fist, [RIGHT] right fist, [V] slam with both fists"
+	if side > 0: # one after the other, each until the player has done so
+		for lesson: Array in [["left fist", 2, "[CLICK] Hit with the left fist"], ["right fist", 2, "[RIGHT] Hit with the right fist"], ["two fists", TEACHES, "[V] Slam the floor with both fists"]]:
+			if arena.hud.learnt(lesson[0]) < lesson[1]:
+				return lesson[2]
 	if t < 5 or wakes > 0: # until the player has really kept F down, and met an enemy with the fist
 		if arena.hud.learnt("met fist") < TEACHES:
 			return "[V] Punch enemies with the big fist"
@@ -1510,6 +1512,7 @@ func strikes() -> void:
 	if blow and since < OVER.get(blow, 9.0):
 		asked = asked or blow in OVER and since > OVER[blow] - 0.25
 		return
+	arena.hud.learn.call("left fist" if side < 0 else "right fist")
 	begins()
 
 # Both fists up, both feet off the floor, and down on everybody around.

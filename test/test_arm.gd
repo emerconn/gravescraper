@@ -687,6 +687,7 @@ func two_arms(a, p) -> void:
 	check((eyes * p.graft.tip).x < -0.1 and (eyes * p.graft2.tip).x > 0.1 and p.graft2.look.visible, "one fist on each side %s %s" % [eyes * p.graft.tip, eyes * p.graft2.tip])
 	check(p.stowed == 1.0 and not p.holds.can_you(Holds.SHOOT) and p.holds.can_you(Holds.DODGE | Holds.MOVE | Holds.JUMP), "and the gun is put away")
 	# Each mouse button is one fist
+	check(p.graft2.says().begins_with("[CLICK]"), "the tag begins with the left fist: %s" % p.graft2.says())
 	for of: Array in [["shoot", p.graft, p.graft2], ["aim", p.graft2, p.graft]]:
 		clear(a)
 		a.alive = 50
@@ -700,6 +701,10 @@ func two_arms(a, p) -> void:
 		await frames(60)
 		check(not is_instance_valid(e) or e.position.distance_to(was) > 4, "%s: the enemy flies" % of[0])
 		check(blocks(of[1].arm) < had[0] and blocks(of[2].arm) == had[1] and p.weapon().ammo == ammo and p.aim == 0, "and only that fist wears down (%d, %d)" % [had[0] - blocks(of[1].arm), had[1] - blocks(of[2].arm)])
+	for key: String in ["shoot", "aim"]: # a second time each
+		await tap(key)
+		await frames(60)
+	check(p.graft2.says().begins_with("[V]"), "and after two blows with each fist the tag teaches the slam: %s" % p.graft2.says())
 	# Both together
 	for how: String in ["V", "both buttons"]:
 		clear(a)

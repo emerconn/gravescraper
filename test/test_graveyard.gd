@@ -509,7 +509,11 @@ func pockets_in_the_air() -> void:
 		was = now
 	check(bombs >= 2 and hurt_of(all) >= 4, "BOMB BAY: %d grenades, and %d of 7 enemies are hurt" % [bombs, hurt_of(all)])
 	clear(a)
+	await frames(1)
+	for b in get_nodes_in_group("rockets"): # still on the way down
+		b.queue_free()
 	all = crowd(a, p.position + Vector3(0, 0, -2), 5)
+	await frames(2)
 	bombs = 0
 	for k in 60 * 5:
 		await frames(1)
