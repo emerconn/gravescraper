@@ -898,7 +898,7 @@ func extras(a, p) -> void:
 				if one[0].z > of[1].z * 2 and low.z < -0.003 and high.z < -0.003 and (low.x > 0.003 and high.x > 0.003 and absf(one[1].y - of[2].y) < (one[0].y + of[1].y) / 2 - 0.003 or low.y > 0.003 and high.y > 0.003 and absf(one[1].x - of[2].x) < (one[0].x + of[1].x) / 2 - 0.003):
 					across.append([id, one[1], of[2], of[1]])
 	check(across.is_empty(), "no band of a gun goes across through a part %d %s" % [across.size(), across.slice(0, 8)])
-	# What a part does is said in plain words and numbers (the user read "heals half as much again" as a loss)
+	# What a part does is said in plain words and numbers (the user read words without a number as a loss)
 	var riddles := []
 	for id: String in E.ALL.keys() + a.Guns.FITS.keys():
 		var what: String = B.about(id).what

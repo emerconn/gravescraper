@@ -1,6 +1,6 @@
 extends Node3D
 # The bell that hangs on every ordinary floor: on a gallows at the parapet, on the wall indoors, on a davit on a rig. Put a bullet
-# in the bell, or hit the bell, and everybody this floor has left comes now, and half as many again who hear the bell from further down. Half of the enemies go to
+# in the bell, or hit the bell, and everybody this floor has left comes now, and 50% more who hear the bell from further down. Half of the enemies go to
 # the bell first, one on top of the other, and the others straight for the player. The bell's swing is the clock: slower and slower, and with every
 # stroke all the lamps flinch. Everybody dead before the bell hangs still, and the player may take one more coffin. Ringing has to be a bet: a player who rings
 # the bell as soon as possible must die of the ringing more often than a player who never rings. With fewer than half of the enemies still to come the bell is dumb, or
@@ -397,7 +397,7 @@ func details() -> Array[String]:
 	if not known and dumb and number > 1:
 		all.append("ring the next one before the last enemies come")
 	elif not known and not dumb: # you've never seen a coffin on the first floor
-		all.append("more enemies, all at once. All dead before the bell hangs still: one more coffin" if number > 1 else "all enemies at once, and half as many again")
+		all.append("more enemies, all at once. All dead before the bell hangs still: one more coffin" if number > 1 else "all enemies at once, and 50% more enemies")
 	return all
 
 # --- The enemies who want the bell ---

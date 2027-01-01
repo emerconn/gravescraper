@@ -18,7 +18,7 @@ The bell hangs on every ordinary floor and calls all enemies at once. Zombies wa
 ## The bell
 
 - **What rings the bell** (`struck`): a shot, a blow, a blast or a thrown body. Everything that isn't the player's own doing must not ring the bell: `deaf` for whatever shoots for the player, `deafened` around such explosions.
-- **What ringing does** (`ring`, `rings`): every enemy left comes at once, and half as many again (`MORE`), faster than without the bell (`MAD`, `HURRY`). Some go to the bell first (`TO_BELL`; `called`, and `mob` moves the enemies at the bell, one on top of the other), the others straight for the player.
+- **What ringing does** (`ring`, `rings`): every enemy left comes at once, and 50% more (`MORE`), faster than without the bell (`MAD`, `HURRY`). Some go to the bell first (`TO_BELL`; `called`, and `mob` moves the enemies at the bell, one on top of the other), the others straight for the player.
 - **All dead before the bell hangs still** means one more coffin (`won`), and nothing else.
 - **Ringing must be a bet:** when all enemies stood at the bell for nine seconds, ringing at once was simply the best thing to do. Of twenty bots that aim badly and ring the bell as soon as possible, six were dead by floor 3, and none of twenty that never ring. Check the bots again after changing any of the numbers.
 - **The bell's swing is the clock** (`LONG`, and `EACH` for everyone who comes): with each stroke every lamp and every head on the display goes along, so never add a timer. The clock stands still while a KABOOM has the player on the ground, and a KABOOM gives a swinging bell a whole new push (`swept`).

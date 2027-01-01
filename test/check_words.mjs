@@ -10,6 +10,9 @@ const words = 'it|its|it.s|it.d|it.ll|itself|they|them|their|theirs|they.re|they
 const pronoun = RegExp(`(?<![\\w$.%{/\`-])(?:${words})(?![\\w\`(\\[=]|\\.[a-z_])`, 'gi');
 export const pronouns = text => text.replace(/`[^`]*`/g, '`x`').replace(/\\n/g, '\n').match(pronoun) ?? [];
 
+// "Half as long again" reads like a loss, and the user was furious twice (2026-12-31). Say "50% longer".
+const again = /\b(?:as (?!deeply)[a-z]+(?: [a-z]+)? again|half again)\b/i;
+
 // Where a file has text for people: [from, to] of each comment, each sentence in quotes and each line of Markdown.
 export function texts(file, t) {
 	const all = [], lines = (from, part) => { for (const m of part.matchAll(/[^\n]+/g)) all.push([from + m.index, from + m.index + m[0].length]); };
@@ -86,6 +89,7 @@ if (import.meta.filename === process.argv[1]) {
 		const code = [...Array(t.length)].map((_, k) => t[k]);
 		for (const [a, b] of texts(f, t)) {
 			const bad = pronouns(t.slice(a, b));
+			if (again.test(t.slice(a, b)) && ++wrong) console.log(`FAIL words: ${f}:${t.slice(0, a).split('\n').length} says "${t.slice(a, b).match(again)[0]}". Write how much in percent, as in "50% longer": ${t.slice(a, b).trim().slice(0, 120)}`);
 			for (let k = a; k < b; k++) if (code[k] !== '\n') code[k] = ' ';
 			if (bad.length && wrong++ < (process.env.ALL ? 1e9 : 40)) console.log(`FAIL words: ${f}:${t.slice(0, a).split('\n').length} says "${bad.join('", "')}", so nobody knows who or what is meant. Write the noun: ${t.slice(a, b).trim().slice(0, 120)}`);
 		}

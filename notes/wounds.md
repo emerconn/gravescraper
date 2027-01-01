@@ -57,7 +57,7 @@ Shots take blocks out of a body, parts come off, and what is inside shows. The u
 - **When an organ exists** (`is_open`): only once a hole or a blade reaches the organ, without a shadow and only up to 26 m away, so a crowd nobody has shot costs nothing.
 - **From hole to organ**: `Gore.carve` writes down every hole in a chest or head (`holes`), `draw_again` asks for a look (`changed`), and the look (`opens_up`) waits for a turn in `arena.later`.
 - **Holes in the ribs** are less than half as wide as the hole in the skin (last number in `ORGANS`), or the first shot would take the whole cage. Shots meet organs (`Innards.meet`, called by `struck`), so a shot into an open chest breaks the next rib.
-- **The heart** pumps `BEATS` times when the heart is laid open, and as often again when the enemy dies. The blood of each beat goes up and to the side (`pumps`): straight at the player the blood hid the heart and half the screen.
+- **The heart** pumps `BEATS` times when the heart is laid open, and once more as often when the enemy dies. The blood of each beat goes up and to the side (`pumps`): straight at the player the blood hid the heart and half the screen.
 - **Guts** are a chain of blocks that swings (`spill`), for `HANGS` bodies at once at most. Out of a hole the chain is kept in front of belly and hips (`stay_out`), or the chain falls down inside the body where nobody sees the chain.
 - **Bones** stick out on both ends where a limb, a head or the hips came off (`stump`). A cut organ stands out of the cut a little (a number in `ORGANS`), or the organ and the flesh would flicker in the same plane.
 

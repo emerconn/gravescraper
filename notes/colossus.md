@@ -21,7 +21,7 @@ A dead giant as tall as a skyscraper, with a cemetery on the back, comes nearer 
 - **`VISITS`**: from floor 3 behind the city, from floor 6 right through the city, from floor 9 beside the tower, from floor 12 the hand. Each visit takes the first floor from there on that `fits`: no boss, no crane, no TV studio, no slab, no bridge, no floor that falls, no church for a walk (nobody sees through the windows), and no rig for the hand. A player who begins further up misses the first visits. Never two visits on one floor.
 - **Everything is worked out from the clock `t`** (`steps_at`, `foot_at`, `place`), so all friends see the same step. The message `giant` is the whole `state`: when a visit begins, and for a friend who comes later.
 - **Always on the same side** (`SIDE`): there the city's towers stay low (`view` in `city.gd`), or the towers beside the player's tower hide even the head. The first pictures of floors 3 and 6 showed nothing but towers. On the other sides stand the player's grave and the towers that fall ([bridge](bridge.md)).
-- **Far away bigger** (`big` in `VISITS`): behind the city the giant is half as big again as beside the tower. Nobody can compare, and with one size nobody saw anything on floor 3.
+- **Far away bigger** (`big` in `VISITS`): behind the city the giant is 50% bigger than beside the tower. Nobody can compare, and with one size nobody saw anything on floor 3.
 - **The row stays flat**: the giant walks along a row of blocks, one block with each step (`PACE`), and what stands there goes down in dust for the rest of the run (`crush`, with `squash` in `topple.gd`).
 - **Never together with the falling skyscraper** (`wants` in both scripts).
 

@@ -197,7 +197,7 @@ static func about(id: String, level: int, fit := "") -> Array[String]:
 static func upgrade(id: String, level: int) -> Array[String]:
 	var now: Dictionary = make(id, level).stats
 	var then: Dictionary = make(id, level + 1).stats
-	var lines: Array[String] = ["%s: %s" % [then.name, then.what if then.what != now.get("what") else "the same again, only stronger"]]
+	var lines: Array[String] = ["%s: %s" % [then.name, then.what if then.what != now.get("what") else "the same, only stronger"]]
 	var changes: Array[String] = []
 	for key: String in ["damage", "pellets", "mag", "reserve", "reach", "heal"]:
 		if then.get(key, 0) and then[key] != now.get(key, 0) and (key != "mag" or then[key] < 900): # 999 is one that never runs out

@@ -82,7 +82,7 @@ const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisl
 # What can be different about the other floor the player could climb to: worse in one way, and worth the trouble in another. from: which floor.
 # arena.gd does all the twists: search for the name in quotes.
 const TWISTS := {
-	crowd = {name = "FULL HOUSE", bad = "half as many again", good = "every enemy pays double", from = 2, color = "ffb040"},
+	crowd = {name = "FULL HOUSE", bad = "50% more enemies", good = "every enemy pays double", from = 2, color = "ffb040"},
 	restless = {name = "THE RESTLESS", bad = "most enemies run", good = "take one more coffin", from = 2, color = "ff5a4a"},
 	blackout = {name = "BLACKOUT", bad = "no lamps, thick fog", good = "a free drone at the end", from = 2, color = "7adfff"},
 	infested = {name = "INFESTED", bad = "parasites in many", good = "sodas for half the price", from = 4, color = "a8e05a"},

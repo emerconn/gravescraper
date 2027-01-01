@@ -29,7 +29,7 @@ env: # git warns about the default branch name otherwise
   GODOT: /home/runner/godot # from .github/actions/godot
 
 # GitHub gives us 20 machines at once, and this needs 19: 16 for the suites, and the rest for the apps. All Linux machines that need Godot are ubuntu-24.04-arm, because the
-# Dockerfile installs arm64 Godot. Not 26.04: GitHub ran that on older processors, and the same tests took half as long again (2026-12-26).
+# Dockerfile installs arm64 Godot. Not 26.04: GitHub ran that on older processors, and the same tests took 50% longer (2026-12-26).
 jobs:
   start:
     name: Quick look
