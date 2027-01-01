@@ -22,6 +22,7 @@ const OVER := 6.8 # and into a parapet, a window or a railing at the edge of the
 const THICK := 0.16 # metres from the floor to the middle of a chest that lies there
 const WARNS := 1.1 # seconds before a wall or an edge when the tag says so
 const SEES := 1.7 # metres ahead where the floor is asked for blood. Any nearer, and the sled would feel the sled's own trail
+const LEGS := [2, 4, 7, 9] # thighs and shins, as in enemy.gd
 const TEACHES := 3 # times the tag tells the player about a body to jump onto
 
 var me: CharacterBody3D
@@ -252,6 +253,10 @@ static func drives(e: Node3D, under: Vector3, bend: Basis, along: Vector3, slope
 	torso.angular_velocity = turn.get_axis() * turn.get_angle() / delta * 0.4 * share if turn.get_angle() > 0.001 else Vector3.ZERO
 	torso.linear_velocity = ((under - torso.position) / delta).limit_length(26) * lerpf(0.3, 1.0, share)
 	torso.sleeping = false
+	for i: int in LEGS: # the floor holds the legs back. In one ride of four a leg pointed ahead for half a second
+		var leg: Variant = e.pieces[i].get("part") if i < e.pieces.size() else null
+		if is_instance_valid(leg) and (leg.position - torso.position).dot(along) > -0.2:
+			leg.apply_central_force(-along * leg.mass * 45)
 	e.touched = maxf(e.touched, 1.0) # friends see the body go (pack_bodies in coop.gd)
 	e.left = maxf(e.left, 4.0)
 	e.speed_before = torso.linear_velocity

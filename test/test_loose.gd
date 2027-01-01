@@ -611,7 +611,29 @@ func in_the_hand() -> void:
 	await tap("use")
 	await frames(4)
 	check(p.lug.kind == "bell" and p.lug.rang < 0.3 and far.pacing > 1.2 and far.called == Vector3.INF, "F rings the bell, the bell stays in the hand, and an enemy 17 m away hurries to the player")
-	far.queue_free()
+	# The arm shakes the bell, and not the bell alone, for as long as the player holds F (the user, 2026-12-31)
+	far.queue_free() # or the enemy comes and knocks the bell out of the hand
+	await frames(60)
+	var still: Vector3 = p.camera.global_transform.affine_inverse() * p.limbs.palm.global_position
+	Input.action_press("use")
+	var turns := 0
+	var was := 0.0
+	var ways := [INF, -INF, INF, -INF, 0.0] # the glove from left to right, the elbow from left to right, and how far the glove is off the handle
+	for k in 150:
+		await frames(1)
+		var eyes: Transform3D = p.camera.global_transform.affine_inverse()
+		var hand: Vector3 = eyes * p.limbs.palm.global_position
+		var bends: float = (eyes.basis * p.limbs.palm.global_basis.z).x
+		ways = [minf(ways[0], hand.x), maxf(ways[1], hand.x), minf(ways[2], bends), maxf(ways[3], bends), maxf(ways[4], (p.lug.look.global_transform * Vector3(0, p.lug.grip_of(), 0)).distance_to(p.limbs.palm.global_position))]
+		var now: float = signf(hand.x - still.x)
+		turns += int(now != was)
+		was = now
+	Input.action_release("use")
+	check(turns >= 8 and p.lug.kind == "bell", "with F held the player goes on shaking the bell (%d strokes in 2.5 s)" % turns)
+	check(ways[1] - ways[0] > 0.14 and ways[3] - ways[2] > 0.08, "with the hand and the arm (%.2f m, and the forearm turns by %.2f)" % [ways[1] - ways[0], ways[3] - ways[2]])
+	check(ways[4] < 0.1, "and the handle stays in the fist (%.2f m)" % ways[4])
+	await frames(60)
+	check(p.lug.shakes == 0 and p.lug.rang > 0.5, "and stops when the player lets go")
 	p.lug.let_go()
 	await frames(4)
 	await picks_up(a, p, "sink")
