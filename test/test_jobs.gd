@@ -621,3 +621,71 @@ func plays_speakers(a: Node3D, p: Node3D, job: Node3D) -> void:
 			if shots % 5 == 0:
 				a.slay_all()
 		check(s.dead and job.playing() == job.stacks.size() - i - 1, "stack %d is dead, %d still play" % [i, job.playing()])
+
+# Every box from the shelf to the machine. A phone is picked up, one is shot, and one box gets lost.
+func plays_shredder(a: Node3D, p: Node3D, job: Node3D) -> void:
+	p.holds.drop("lug")
+	var press := func(secs: float) -> void:
+		Input.action_press("use")
+		for k in int(60 * secs):
+			await physics_frame
+			p.velocity = Vector3.ZERO
+			if k % 10 == 0:
+				a.slay_all()
+		Input.action_release("use")
+		await frames(3)
+	job.quiet = 0.0
+	for k in 60 * 5:
+		await physics_frame
+		if job.rings >= 0:
+			break
+	check(job.rings >= 0, "a phone rings")
+	if job.rings >= 0:
+		var e = dummy(a, job.phones[job.rings].calls.global_position + Vector3(2, 0, 0))
+		await frames(70)
+		check(e.called != Vector3.INF, "and an enemy goes to the phone")
+		e.queue_free()
+		var first: int = job.rings
+		var phone: Dictionary = job.phones[first]
+		stands_before(p, phone.root.global_position, phone.root.global_position + phone.front * 1.2 + Vector3.UP * 0.05)
+		await frames(4)
+		check("PHONE" in job.prompt(), "beside the phone: %s" % job.prompt())
+		await press.call(0.1)
+		check(job.rings < 0 and not phone.gone, "the phone is silent")
+		aim(p, phone.body.global_position + Vector3.UP * 0.1)
+		for shots in 12:
+			if not phone.gone:
+				p.shots.bullets(p.weapon().stats)
+				await frames(4)
+		check(phone.gone, "and a shot breaks the phone")
+	var lost := false
+	for i in job.MANY + 1:
+		if job.done:
+			break
+		var left: Array = job.shelves.filter(func(s: Dictionary) -> bool: return not s.out)
+		var s: Dictionary = left[0]
+		var shelf: Vector3 = job.to_global(s.at)
+		stands_before(p, shelf, shelf + s.front * 1.2 + Vector3.UP * 0.05)
+		await frames(4)
+		check("FILES" in job.prompt(), "at the shelf: %s" % job.prompt())
+		await press.call(0.1)
+		check(job.carries() and s.out, "a box is under the arm")
+		if not lost: # over the edge
+			lost = true
+			await frames(20)
+			p.lug.puts_down(Vector3.ZERO)
+			await frames(3)
+			for b in a.loose.things.values():
+				if is_instance_valid(b) and b.get_meta("thing", "") == "files":
+					b.global_position += Vector3.DOWN * 40
+			await frames(60 * 5)
+			check(not s.out and not job.carries(), "a box that fell off the tower stands on the shelf again")
+			continue
+		await frames(20)
+		var here: Vector3 = job.to_global(job.at)
+		stands_before(p, here, here + job.front * 1.45 + Vector3.UP * 0.05)
+		await frames(4)
+		check("SHREDDER" in job.prompt(), "at the machine: %s" % job.prompt())
+		var was: int = job.eaten
+		await press.call(3.6)
+		check(job.eaten == was + 1 and not job.carries(), "%d boxes are eaten" % job.eaten)

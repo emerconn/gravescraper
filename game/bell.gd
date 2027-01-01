@@ -405,6 +405,8 @@ func details() -> Array[String]:
 # An enemy is under the bell: the enemy reaches for the bell, and enemies who come later climb on top. Moves the enemy instead of the enemy's own step. False once the enemy
 # has had enough, or while the enemy is still on the way.
 func mob(e: Node3D, delta: float) -> bool:
+	if Vector2(e.called.x - under().x, e.called.z - under().z).length() > 1.5: # another noise calls that enemy: a thrown bell (loose.gd), a phone (shredder.gd). A bell that hung still once sent everybody back
+		return false
 	var off: Vector3 = (under() - e.position) * Vector3(1, 0, 1)
 	var to_you: Vector3 = arena.player.position - e.position
 	if not calls() or e.final or e.health < e.max_health and e.at_bell > 0.4 or to_you.length() < 3.0 or e.at_bell > STAYS and total - left > ALL_GO + (e.tag % 100) / 90.0:

@@ -21,6 +21,7 @@ const ALL := {
 	"THE BOILERS": ["boilers", "THREE BOILERS", "open the valves until the boilers burst, and run"],
 	"THE SCAFFOLD": ["scaffold", "DROP THE SCAFFOLD", "break the striped supports when a crowd stands below"],
 	"THE NIGHTCLUB": ["speakers", "KILL THE MUSIC", "smash every speaker, and the dancers lose the beat"],
+	"THE OFFICES": ["shredder", "NO PAPER LEAVES THIS FLOOR", "feed every box of files to the shredder, and silence the phones"],
 }
 
 static var off := false # for tests that are about something else: a floor is over once every enemy is dead

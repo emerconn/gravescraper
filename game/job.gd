@@ -22,6 +22,7 @@ var since := 0.0 # seconds since the objective was done
 var using := false # F is down on something of this objective
 var told := 0.0
 var alone := 0.0 # seconds without any enemy
+var lured := {} # who runs to a noise of this objective: until when
 var solid: Array[Vector2i] = [] # cells that enemies have to walk around
 
 # --- What each objective writes ---
@@ -35,6 +36,7 @@ func line() -> String: return "" # what the player has to do, and how far the pl
 func share() -> float: return 0.0 # 0 to 1
 func next_place() -> Variant: return null # [where in the world, WHAT THE PLACE IS, how near in metres the arrow is no longer needed]
 func prompt() -> String: return "" # what F does here, "[F] LIGHT THE CANDLES", or "" when the player isn't at anything
+func wants(_thing: String) -> bool: return false # the player has that in the hand (loose.gd), and F is for the objective here: the thing isn't put down
 func use() -> void: pass # F went down while there was a prompt. For F kept down ask `holds_on()` in `runs`
 func does(_v: Array) -> void: pass # what a player did, on the machine that leads (`acts`). The values come from other computers: check each value
 func enemy_died(_e: Node3D) -> void: pass
@@ -49,6 +51,7 @@ func after(_delta: float) -> void: pass # every step from then on
 func shown() -> bool: return since > 1.5 # after the end: whether the player has seen what there is to see, and the next floor may come
 func about() -> Array: return [] # how far everything is, for friends and for a player who falls down and comes back: only numbers, texts, places and lists
 func catch_up(_v: Array) -> void: pass # the same list, on another machine or later. May come again and again. Check each value
+func hears(_v: Array) -> void: pass # on the machines of friends: what the machine that leads says with tells("show", [...]), also after the end
 func is_over() -> void: pass # the player is back on a floor that was over long ago (old, done): show the objective the way the end left everything, without light and noise
 
 # --- What the game calls ---
@@ -85,6 +88,12 @@ func _physics_process(delta: float) -> void:
 			finish(true)
 		return
 	clock += delta
+	for id: int in lured.keys():
+		if clock > lured[id]:
+			lured.erase(id)
+			var e := instance_from_id(id)
+			if e and e is Arena.Enemy:
+				e.called = Vector3.INF
 	using = using and Input.is_action_pressed("use") and not arena.player.down
 	if done:
 		since += delta
@@ -143,6 +152,7 @@ func hear(v: Array) -> void:
 		"act" when leads() and not done: does(v[2])
 		"state" when not leads() and not done: catch_up(v[2])
 		"done" when not leads(): finish(v[2] == [true])
+		"show" when not leads(): hears(v[2])
 
 # Whether F is still down on what the player began to use.
 func holds_on() -> bool:
@@ -164,6 +174,17 @@ func is_at(there: Vector3, near := 1.8, ahead := 0.6) -> bool:
 	var me: Node3D = arena.player
 	var off := (there - me.global_position) * Vector3(1, 0, 1)
 	return not me.down and absf(there.y - me.global_position.y) < 2.2 and off.length() < near and (off.length() < 0.3 or off.normalized().dot(-me.basis.z) > ahead)
+
+# Enemies of this machine go to that noise first, and forget the noise a second after the last call, or the floor would wait for good. Call twice a second as long as there is the noise.
+func lures(there: Vector3, reach: float, hurry := 1.0) -> void:
+	for e: Arena.Enemy in arena.near(there, reach):
+		if e.health <= 0 or e.boss or e.giant or e.rising > 0 or e.parts or not e.lives_here() or not arena.is_ours(e) or e.kind in ["crow", "leech", "gargoyle", "floater"] or e.called != Vector3.INF and e.get_instance_id() not in lured:
+			continue
+		e.called = there * Vector3(1, 0, 1) + Vector3.UP * e.position.y
+		lured[e.get_instance_id()] = clock + 1.0
+		if hurry > 1:
+			e.pacing = hurry
+			e.pacing_left = 1.0
 
 # Everybody who stands: this player and the friends.
 func people() -> Array:
