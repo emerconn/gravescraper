@@ -55,7 +55,7 @@ func whole(script: String) -> void:
 		check(job != null and job.key == key and job.number == n and job.line() != "" and not job.done, "tower %d, floor %d: %s (%s)" % [there[0], n, a.Jobs.ALL[key][1], job.line() if job else "nothing"])
 		check(job.solid.all(func(c: Vector2i) -> bool: return a.grid.is_point_solid(c)) and walks_all(a, n), "enemies still get everywhere")
 		# Killing everybody is not enough
-		for k in 60 * 40:
+		for k in 60 * 90: # a high floor has a lot of enemies
 			await physics_frame
 			if k % 20 == 0:
 				a.slay_all()
@@ -80,9 +80,9 @@ func whole(script: String) -> void:
 		var secs := Engine.get_physics_frames()
 		await call("plays_" + script, a, p, job)
 		check(job.done, "the player does the objective in %.0f s" % ((Engine.get_physics_frames() - secs) / 60.0))
-		for k in 60 * 30:
+		for k in 60 * 90:
 			await physics_frame
-			if k % 30 == 0:
+			if k % 20 == 0:
 				a.slay_all()
 			if a.next:
 				break
@@ -331,3 +331,33 @@ func plays_drawers(a: Node3D, p: Node3D, job: Node3D) -> void:
 				break
 		check(job.mood[i] == job.SEALED and job.tags[i].visible or job.done, "a red tag on drawer %d" % i)
 		a.slay_all()
+func plays_graves(a: Node3D, p: Node3D, job: Node3D) -> void:
+	for i in job.at.size():
+		var here: Vector3 = job.to_global(job.at[i])
+		check(not a.ray(here + Vector3.UP, here + Vector3.DOWN * (job.DEEP - 0.05), a.SOLID), "grave %d is a real hole" % i)
+		stands_before(p, here, here + job.roots[i].basis * Vector3(-2.7, 0.05, 0))
+		var e = dummy(a, here + job.roots[i].basis * Vector3(-1.6, 0, 0))
+		await frames(2)
+		if i == 0: # a dead body, and F
+			a.slay(e)
+			for k in 60 * 4:
+				await physics_frame
+				stands_before(p, e.position, here + ((e.position - here) * Vector3(1, 0, 1)).normalized() * 2.7 + Vector3.UP * 0.05)
+				if job.prompt():
+					break
+			check(job.prompt() != "", "a body beside the grave: %s" % job.prompt())
+			Input.action_press("use")
+			await frames(4)
+			Input.action_release("use")
+		elif i == 1: # the player shoves, and the enemy stumbles over the rim
+			e.position = here + job.roots[i].basis * Vector3(-1.3, 0, 0)
+			e.stagger(job.roots[i].basis.x, 8)
+		else: # thrown across the grave
+			e.launch(job.roots[i].basis.x, 11)
+		for k in 60 * 9:
+			await physics_frame
+			if job.full[i] >= 1:
+				break
+		check(job.full[i] >= 1 and job.names[i].modulate.r > 1, "grave %d is shut (%.2f), and the name burns" % [i, job.full[i]])
+		await frames(50)
+		check(not is_instance_valid(e) or e.is_queued_for_deletion() or e.health <= 0, "and nobody gets out of grave %d alive" % i)

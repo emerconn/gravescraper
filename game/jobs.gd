@@ -13,6 +13,7 @@ const ALL := {
 	"THE GREENHOUSE": ["flytrap", "THE PLANT EATS THE DEAD", "shoot the open heads, and keep the dead away"],
 	"THE MORGUE": ["drawers", "THE COLD DRAWERS", "slam every drawer shut, and turn the handle"],
 	"THE GARDENS": ["roots", "THREE ROOTS", "cut the roots short, then burn the stumps"],
+	"THE GRAVEYARD": ["graves", "BURY THE DEAD", "throw the enemies into the open graves"],
 }
 
 static var off := false # for tests that are about something else: a floor is over once every enemy is dead
