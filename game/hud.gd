@@ -1265,7 +1265,7 @@ func paint_boss() -> void:
 	gash(at, 286 * was, 9.5, Color("f2c08a"))
 	gash(at, 286 * share, 9.5 + pulse * 1.2, BLOOD)
 	gash(at, 280 * share, 4.5 + sin(time * 5) * 0.8, Color("ff4a30"))
-	text(at + Vector2(0, 42), arena.Boss.NAMES[arena.boss.kind], 30, BONE, 0)
+	text(at + Vector2(0, 42), "KILL %s" % arena.Boss.NAMES[arena.boss.kind], 30, BONE, 0) # the boss is the objective of a boss floor (the user, 2026-12-31)
 	signs.takes("boss", Rect2(at.x - 296, at.y - 18, 592, 66))
 
 # A cut with ragged lips, this far to both sides.
