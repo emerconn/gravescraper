@@ -18,6 +18,7 @@ const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle 
 var me: Player
 var arena: Node3D:
 	get: return me.arena
+var sends := false # the headshot just now hurls the body at others
 var luck: float = Arena.Perks.LUCK # how often a perk that gives ammo back does so, and how often a deadly headshot goes on to others. Tests change the number
 var bloom := 0.0 # how wild your fire has become, from 0 to 1
 var trophies := 0 # heads you've taken since you were last hurt
@@ -472,17 +473,18 @@ func took_head(e) -> void:
 	if arena.studio and arena.studio.live:
 		arena.studio.live.head_at = Engine.get_physics_frames()
 	trophies = mini(trophies + 1, TROPHIES) if "trophies" in me.perks else 0
-	if "chill" in me.perks:
+	if "chill" in me.perks and randf() < luck: # every time was far too strong, as with NEXT OF KIN (the user, 2026-12-31)
 		arena.burst(e.middle(), Color("a8f0ff"), 40, 0.09)
 		arena.play("freeze", e.position)
 		for other in arena.near(e.position, 5):
 			if other != e:
 				other.chill(0.6, 0, 120)
-	e.sliced = e.sliced or "sendoff" in me.perks # or there'd be nothing left to send
+	sends = "sendoff" in me.perks and randf() < luck
+	e.sliced = e.sliced or sends # or there'd be nothing left to send
 
 # The rest of the body flies at the enemy behind, and takes that enemy along.
 func send_off(e) -> void:
-	if e.rising > 0:
+	if e.rising > 0 or not sends:
 		return
 	var way: Vector3 = ((e.position - me.position) * Vector3(1, 0, 1)).normalized()
 	var next: Node3D = nearest(e.position + way * 4, 7, [e]) # not an enemy in front of the body

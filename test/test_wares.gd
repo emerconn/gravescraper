@@ -122,7 +122,7 @@ func two_ways(a, p) -> void:
 			if s.get_parent() == a.level:
 				stands[s.kind] = s
 		match id:
-			"crowd": check(many == 33 and pays == 100, "FULL HOUSE: half as many again, and the zombies pay double (%d, $%d)" % [many, pays])
+			"crowd": check(many == 33 and pays == 100, "FULL HOUSE: 50% more enemies, and the zombies pay double (%d, $%d)" % [many, pays])
 			"restless": check(kinds.get("runner", 0) > 40 and a.yard.picks == 2, "THE RESTLESS: most run, and you take two coffins (%d of 80)" % kinds.get("runner", 0))
 			"blackout":
 				a.cash = 0
@@ -205,23 +205,29 @@ func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
 	check(stone.health > 0 and stone.sliding, "Curling: hit a frozen zombie, and off the zombie goes")
 	await frames(110)
 	check(pins[0].health <= 0 and pins[1].health <= 0 and pins[2].health > 0 and (not is_instance_valid(stone) or stone.health <= 0), "and takes along every zombie in the way, and nobody else")
-	fresh.call(["sendoff"])
-	var shell_head = dummy(a, Vector3(18, 0, 7))
-	shell_head.health = 50
-	var behind = dummy(a, Vector3(18.5, 0, 11))
-	await frames(3)
-	at_head.call(shell_head)
-	p.shots.shoot(p.weapon())
-	await frames(40)
-	check(shell_head.health <= 0 and (behind.health < 100000 or behind.thrown), "Send-Off: the body knocks down the one behind")
-	fresh.call(["chill"])
-	var witness = dummy(a, Vector3(20, 0, 8))
-	var first_head = dummy(a, Vector3(18, 0, 8))
-	first_head.health = 50
-	await frames(3)
-	at_head.call(first_head)
-	p.shots.shoot(p.weapon())
-	check(witness.cold > 0.5, "Cold Case: a deadly headshot chills the zombies nearby")
+	# Both only with some luck, 1 in 5 (the user, 2026-12-31)
+	for luck: float in [1.0, 0.0]:
+		p.shots.luck = luck
+		fresh.call(["sendoff"])
+		p.shots.luck = luck
+		var shell_head = dummy(a, Vector3(18, 0, 7))
+		shell_head.health = 50
+		var behind = dummy(a, Vector3(20, 0, 11)) # out of the line of fire
+		await frames(3)
+		at_head.call(shell_head)
+		p.shots.shoot(p.weapon())
+		await frames(40)
+		check((not is_instance_valid(shell_head) or shell_head.health <= 0) and (behind.health < 100000 or behind.thrown) == (luck > 0), "Send-Off: the body knocks down the one behind%s" % ("" if luck else ", but not without luck"))
+		fresh.call(["chill"])
+		p.shots.luck = luck
+		var witness = dummy(a, Vector3(20, 0, 8))
+		var first_head = dummy(a, Vector3(18, 0, 8))
+		first_head.health = 50
+		await frames(3)
+		at_head.call(first_head)
+		p.shots.shoot(p.weapon())
+		check((witness.cold > 0.5) == (luck > 0), "Cold Case: a deadly headshot chills the zombies nearby%s" % ("" if luck else ", but not without luck"))
+	p.shots.luck = a.Perks.LUCK
 	fresh.call(["trophies"])
 	var bigger = dummy(a, Vector3(18, 0, 7))
 	for i in 3:
@@ -895,7 +901,7 @@ func wares() -> void:
 	fresh.call(["goods"])
 	a.cash = 0
 	a.earn(100)
-	check(a.cash == 150, "Grave Goods: half as much money again")
+	check(a.cash == 150, "Grave Goods: 50% more money")
 	await more_upgrades(a, p, fresh, at_head)
 	await two_ways(a, p)
 	p.perks.clear()

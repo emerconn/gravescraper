@@ -31,8 +31,8 @@ const ALL := {
 	# The upgrades here belong to two builds, and are worth most to a player who has some of both.
 	punt = {name = "PUNT", what = "V kicks crawlers off the roof", build = "evictor", also = "butcher", color = "ff8a3a"},
 	curling = {name = "CURLING", what = "V slides frozen enemies into others", build = "evictor", also = "cold", color = "b8d8a8"},
-	sendoff = {name = "SEND-OFF", what = "headshots hurl enemies at others", build = "undertaker", also = "evictor", color = "e07ac0"},
-	chill = {name = "COLD CASE", what = "headshot kills freeze enemies near", build = "undertaker", also = "cold", color = "8a9aff"},
+	sendoff = {name = "SEND-OFF", what = "1 in 5 headshot kills hurls the body", build = "undertaker", also = "evictor", color = "e07ac0"},
+	chill = {name = "COLD CASE", what = "1 in 5 headshot kills freezes others", build = "undertaker", also = "cold", color = "8a9aff"},
 	trophies = {name = "TROPHY HUNTER", what = "+5% damage a head, until hurt", build = "butcher", also = "undertaker", color = "e05ac8"},
 	locker = {name = "MEAT LOCKER", what = "cold enemies lose a limb every hit", build = "cold", also = "butcher", color = "ff9ab0"},
 	# Only in the coffins once the player has nailed the upgrade to the dead tree (nails.gd). What each does is in knacks.gd.
@@ -47,7 +47,7 @@ const ALL := {
 	ice = {name = "THIN ICE", what = "each dodge leaves ice, and enemies slip", build = "cold", color = "7adfff", grown = true},
 	pick = {name = "ICE PICK", what = "cold heads cost no ammo", build = "cold", also = "undertaker", color = "8a9aff", grown = true},
 }
-const LUCK := 0.2 # how often a perk gives you ammo back, and how often NEXT OF KIN goes on. Always was too much: you never ran out (the user)
+const LUCK := 0.2 # how often a perk gives you ammo back, and how often NEXT OF KIN, SEND-OFF and COLD CASE do something to others. Always was too much: you never ran out (the user)
 const LEANING := 1.3 # how much likelier each upgrade of a build makes the others
 
 # What hangs in the coffin: boxes as [where, size, colour, turn around z].
