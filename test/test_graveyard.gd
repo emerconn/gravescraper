@@ -711,7 +711,8 @@ func pockets_on_the_ground() -> void:
 		await frames(1)
 		if thick.worn():
 			break
-	all = crowd(a, p.position + Vector3(0, 0, -2.2), 1) + crowd(a, p.position + Vector3(2.2, 0, 0), 1) + crowd(a, p.position + Vector3(-2.2, 0, 0), 1)
+	# None in front: the coffin sometimes tears an enemy apart, and two enemies are too few for the steam
+	all = crowd(a, p.position + Vector3(0, 0, 2.2), 1) + crowd(a, p.position + Vector3(2.2, 0, 0), 1) + crowd(a, p.position + Vector3(-2.2, 0, 0), 1)
 	await frames(4)
 	var stood: Array = all.map(func(e: Node3D) -> Vector3: return e.position)
 	thick.last_hit = 9.0
