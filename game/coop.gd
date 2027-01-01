@@ -65,7 +65,8 @@ const FELL := 256 # or past the edge, which on the floor that hangs from a crane
 var arena: Node3D
 var net: Net
 var mates := {} # number: Mate
-var wears := {} # and whose arm each friend has on (graft.gd)
+var wears := {} # and whose arm each friend has on (graft.gd),
+var wears2 := {} # and on the right
 var roll := {} # every living zombie, by tag
 var pals := {} # friendly zombies (feud.gd), by tag. No floor waits for a friendly zombie, so a friendly zombie is never in `roll`
 var dead := {}
@@ -412,6 +413,7 @@ func drop_mate(id: int) -> void:
 		mates[id].queue_free()
 		mates.erase(id)
 		wears.erase(id)
+		wears2.erase(id)
 	graves.erase(id)
 
 # There's nobody else here, so every zombie is yours.
@@ -790,6 +792,8 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 		mates[from].arena = arena
 		arena.game.add_child(mates[from])
 		mates[from].arm = wears.get(from, {}) # news of the arm may have come before the first sight of the friend
+		mates[from].arm2 = wears2.get(from, {})
+		arena.player.graft2.tells()
 		arena.player.graft.tells() # and the friend may not have heard of the player's arm
 	asking.erase(from)
 	var m: Mate = mates[from]
@@ -894,7 +898,7 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 
 func take_in(m: Array) -> void: # [from, how often the friend started again, what happened, how things look]
 	for message: Array in m[2]:
-		if message[0] in ["hello", "state", "again", "graft", "ears"]:
+		if message[0] in ["hello", "state", "again", "graft", "graft_right", "ears"]:
 			hear(m[0], message[0], message[1])
 		elif m[1] != net.again & 255:
 			continue
@@ -1039,6 +1043,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"detonates": hear_drone_bang(v)
 		"spit": hear_spit(v)
 		"graft": hear_graft(from, v)
+		"graft_right": hear_graft(from, v, true)
 		"arm": hear_arm(from, v)
 		"lifts": hear_lifts(from, v)
 		"pal": # and one of the three is up
@@ -1487,15 +1492,16 @@ func hear_spit(v: Array) -> void:
 		arena.play("lob" if orb.flesh else "shield_spit" if orb.at_enemies else "spit", orb.position)
 
 # Whose arm the friend has on now.
-func hear_graft(from: int, v: Array) -> void:
-	wears[from] = arena.Graft.heard(v)
+func hear_graft(from: int, v: Array, right := false) -> void:
+	(wears2 if right else wears)[from] = arena.Graft.heard(v)
 	if mates.has(from):
-		mates[from].arm = wears[from]
+		mates[from].set("arm2" if right else "arm", (wears2 if right else wears)[from])
 
 # The friend has taken an arm that lay here as well.
 func hear_arm(from: int, v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_INT]):
 		arena.player.graft.friend_took(v[0], v[1], from)
+		arena.player.graft2.friend_took(v[0], v[1], from)
 
 # A friend raises three friendly zombies with the staff: which bodies get up, and where the others dig out of the ground.
 func hear_lifts(from: int, v: Array) -> void:

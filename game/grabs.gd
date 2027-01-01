@@ -291,7 +291,7 @@ func find_throat() -> Variant:
 		return way is Vector2i or way == true and ((e.position - me.position) * Vector3(1, 0, 1)).length() < ALL.throat.near), ALL.throat.door, ALL.throat.ahead, 1.2)
 
 func says_throat(e: Node3D) -> String:
-	if me.graft.blow or arena.collapse: # not in the way of that, and down there you have to see where you run
+	if me.graft.blow or me.graft2.blow or arena.collapse: # not in the way of that, and down there you have to see where you run
 		return ""
 	if Throat.way_to(e, me) is Vector2i:
 		return "[F] Punch through, and grab the enemy" if arena.hud.learnt("punch") < 3 else ""
@@ -322,7 +322,7 @@ func find_arm() -> Variant:
 
 func says_arm(b: Node3D) -> String: return me.graft.prompt(b)
 func more_arm(b: Node3D) -> Array[String]: return me.graft.quality(b)
-func take_arm(b: Node3D) -> void: me.graft.takes(b)
+func take_arm(b: Node3D) -> void: me.graft.next().takes(b)
 
 func find_hose() -> Variant: return arena.hose.finds(me) if me.holds.free_for("hose") and me.fall.armed() else null
 func says_hose(n: Node3D) -> String: return "[F] Take the fire hose" if not arena.hose.reel_of(n).broken else "[F] Take the nozzle"

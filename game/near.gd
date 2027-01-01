@@ -125,7 +125,7 @@ func in_left_hand() -> Array:
 	if me.holds.has("doll"):
 		return [on.doll.look]
 	if me.holds.has("graft") and not me.graft.blow and me.graft.look:
-		return [me.graft.look]
+		return [me.graft.look] + ([me.graft2.look] if me.graft2.look and not me.graft2.blow else [])
 	return []
 
 # Whether something solid is near the gun, or near what the player has in both hands.

@@ -66,6 +66,8 @@ const ALL := {
 	cord = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.55, away = true}, # of a generator
 	rail = {rank = 3, needs = LEFT, leaves = MOVE | LOOK | SHOOT | HURT}, # you hold on to something, because the floor leans (lean.gd)
 	axe = {rank = 0, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # out of a zombie's skull (axe.gd). The axe goes in the player's belt for anything else
+	graft_right = {rank = -1, needs = RIGHT, leaves = MOVE | DODGE | JUMP | LOOK | USE | HURT}, # a second brute's arm, on the right (graft.gd). No hand is left for the gun, so the gun is put away
+	stump_right = {rank = 2, needs = RIGHT, leaves = DODGE | LOOK | HURT, pace = 0.3}, # and the player shoves the right hand into that arm
 	graft = {rank = -1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # and then the player has the arm. Whatever else wants the player's hand gets the hand, with that arm on
 	stump = {rank = 2, needs = LEFT, leaves = DODGE | LOOK | HURT, pace = 0.3}, # you're shoving your hand into a brute's arm (graft.gd)
 	throat = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | LOOK | SHOOT | HURT}, # the player has a zombie by the throat (throat.gd)
@@ -84,7 +86,7 @@ const APART := {lifted = ["cord", "rail"]}
 
 # The holds that `has` asks for in another file. The other holds are in `on`.
 const ELSEWHERE := ["suit", "floored", "staggered", "knocked", "landed", "face", "knife", "soda", "cord", "pocket"]
-const ON_YOUR_BACK := ["ankle", "claw", "pocket", "graft"] # what can have the player while a zombie drags the player
+const ON_YOUR_BACK := ["ankle", "claw", "pocket", "graft", "graft_right"] # what can have the player while a zombie drags the player
 
 var me: CharacterBody3D
 var on := {} # holds that said so with `take`: what, and who has the player. The other holds are asked where the holds live
@@ -217,7 +219,7 @@ func use() -> bool:
 # V, which hits what has the player. False if the player's gun has to do the hitting.
 func hit() -> bool:
 	for held: String in on:
-		if has(held) and on[held].has_method("hit"):
+		if has(held) and on[held].has_method("hit") and not held.ends_with("_right"): # the right fist has a mouse button (clicks in graft.gd)
 			return on[held].hit()
 	return false
 

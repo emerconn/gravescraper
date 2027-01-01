@@ -15,7 +15,7 @@ const HELD := ["forward", "back", "left", "right", "sprint", "shoot", "aim", "le
 const TAPS := ["dodge", "melee", "jump", "reload", "use", "slot1", "slot2", "kit1", "kit2", "gadget"]
 const Trials := preload("res://game/trials.gd")
 const Settings := preload("res://game/settings.gd")
-const FINE := ["axe", "graft", "club", "staff", "doll", "haul", "throat", "handless"] # what may still have your hand afterwards
+const FINE := ["axe", "graft", "graft_right", "club", "staff", "doll", "haul", "throat", "handless"] # what may still have your hand afterwards
 
 var a: Node3D
 var p
@@ -771,7 +771,7 @@ func free_again() -> bool:
 		order("throw")
 	if not await lives_again():
 		return false
-	while p.holds.now().any(func(h: String) -> bool: return h not in ["axe", "graft"]) or p.fall.how or p.edge.how or p.flight.how:
+	while p.holds.now().any(func(h: String) -> bool: return h not in ["axe", "graft", "graft_right"]) or p.fall.how or p.edge.how or p.flight.how:
 		await step()
 		if a.over:
 			return true
@@ -1036,7 +1036,7 @@ func pairs(part: int, parts: int, only := []) -> void:
 	seed(part)
 	r.seed = part
 	var all := []
-	var firsts: Array = ["suit", "floored", "staggered", "knocked", "face", "knife", "fist", "rope", "leg", "sleeve", "rail", "sewn", "pocket", "soda", "cord", "throat", "club", "staff", "doll", "box", "jaws", "haul", "tug", "axe", "edge", "over", "falls", "stump", "graft", "lifted", "flies", "leaps", "landed", "slope", "apache", "lean", "aim", "reload", "dodge", "brink", "dragged", "past the floors", "bench", "coffin", "door"]
+	var firsts: Array = ["suit", "floored", "staggered", "knocked", "face", "knife", "fist", "rope", "leg", "sleeve", "rail", "sewn", "pocket", "soda", "cord", "throat", "club", "staff", "doll", "box", "jaws", "haul", "tug", "axe", "edge", "over", "falls", "stump", "graft", "two arms", "lifted", "flies", "leaps", "landed", "slope", "apache", "lean", "aim", "reload", "dodge", "brink", "dragged", "past the floors", "bench", "coffin", "door"]
 	for x: String in firsts:
 		for y: String in firsts + EVENTS:
 			if x != y and (not only or [x, y] == [only[0].replace("_", " "), only[1].replace("_", " ")]):
@@ -1339,6 +1339,9 @@ func into(what: String) -> void:
 				if what == "falls" and p.edge.how:
 					p.edge.grip = 0.0
 					await steps(20)
+		"two arms":
+			for g: RefCounted in [p.graft, p.graft2]:
+				g.puts_on_at_once("brute")
 		"stump", "graft":
 			if what == "graft" and not p.holds.has("stump"):
 				p.graft.puts_on_at_once("brute")

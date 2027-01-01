@@ -200,6 +200,7 @@ var blows := Blows.new(self) # hitting by hand, with the gun or the scythe
 var ledge := Ledge.new(self) # leaning out over the edge
 var axe: RefCounted # that the player pulled out of an enemy (axe.gd), in the hand or in the belt
 var graft := Graft.new(self) # a dead enemy's arm, on the player's arm
+var graft2 := Graft.new(self, 1.0) # and a second brute's arm on the right (TWO ARMS of the dead tree)
 var wings := Wings.new(self) # a dead gargoyle's, on the player's back
 var rot := Rot.new(self) # what a bite has done to the player's left hand
 var tiny := Tiny.new(self) # as small as a rat (THE TAILOR)
@@ -312,6 +313,7 @@ func _physics_process(delta: float) -> void:
 	if suit: # the iron coffin moves the player
 		suit.drive(delta)
 		graft.hides()
+		graft2.hides()
 		return
 	safe = maxf(safe - delta, 0.8 if holds.has("face") or holds.has("knife") else -1.0) # and a moment after the parasite is off
 	flash_time -= delta
@@ -364,6 +366,8 @@ func _physics_process(delta: float) -> void:
 			hurdle.vault()
 		if hands_full():
 			stab.struggle(delta)
+		elif graft2.how:
+			graft2.clicks()
 		else:
 			shots.update_gun(delta)
 		smith.step(delta)
@@ -428,6 +432,7 @@ func _physics_process(delta: float) -> void:
 	if axe:
 		axe.step(delta)
 	graft.step(delta)
+	graft2.step(delta)
 	rot.step(delta)
 	take_aim(delta)
 	lean_out(delta)
@@ -496,6 +501,7 @@ func _process(delta: float) -> void:
 	rot.poses()
 	reach.shown_at(position + behind, t)
 	graft.flow(delta)
+	graft2.flow(delta)
 	tiny.shows(limbs.show_at.bind(position + behind, t), position + behind)
 	rot.draws()
 	wings.show_at(position + behind, delta)
@@ -728,7 +734,7 @@ func zoom() -> float:
 
 func take_aim(delta: float) -> void:
 	var mode: String = weapon().stats.get("mode", "")
-	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not hands_full() and not weapon().has("away") and fall.armed() \
+	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not hands_full() and graft2.how == "" and not weapon().has("away") and fall.armed() \
 		and (not one.alone() or one.about().has("sights") and not holds.has("throat") and not reach.clings())
 	aim = move_toward(aim, float(wants), delta / AIM_TIME)
 	if wants and aim == 1:
@@ -1085,7 +1091,8 @@ func hands_full() -> bool:
 	return holds.both_hands()
 
 func move_grip(delta: float) -> void:
-	stowed = move_toward(stowed, float(hands_full()), delta * (9 if hands_full() else 5))
+	var gone := hands_full() or graft2.how != ""
+	stowed = move_toward(stowed, float(gone), delta * (9 if gone else 5))
 	gun.position.y -= smoothstep(0, 1, stowed) * 0.7
 	stab.step(delta)
 	kit.step(delta)

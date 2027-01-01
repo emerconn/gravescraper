@@ -8,7 +8,7 @@ const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
 const Fire := preload("res://game/fire.gd")
-const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower", "staff", "doll", "doll face", "thing", "hat", "nozzle", "wings"] # what hands can be doing off a gun, and hold: what crawls out of the mystery box (reach.gd) and clings is in the list, too, and the axe, the brute's arm and the staff. After the last of the list come the cans, and guns out of the box
+const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower", "staff", "doll", "doll face", "thing", "hat", "nozzle", "wings", "graft upper right", "graft lower right"] # what hands can be doing off a gun, and hold: what crawls out of the mystery box (reach.gd) and clings is in the list, too, and the axe, the brute's arm and the staff. After the last of the list come the cans, and guns out of the box
 const Limbs := preload("res://game/limbs.gd")
 const Shade := preload("res://game/shade.gd")
 const Kit := preload("res://game/kit.gd")
@@ -77,13 +77,12 @@ var sign := Label3D.new()
 var staff_lit := Vector3.INF # where the light of the friend's staff was last
 var arm := {}: # an enemy's arm, on the friend's arm (graft.gd)
 	set(new):
-		var pieces := [LOOSE.find("graft upper"), LOOSE.find("graft lower")]
-		var same := Graft.thins(arm, new, pieces.map(func(which: int) -> Node3D: return loose.get(which)))
+		rearms(arm, new, "")
 		arm = new
-		for which: int in pieces if not same else []: # the graft is made anew when the graft is seen again
-			if loose.has(which):
-				loose[which].queue_free()
-				loose.erase(which)
+var arm2 := {}: # and the second arm, on the right
+	set(new):
+		rearms(arm2, new, " right")
+		arm2 = new
 var drones := {} # which one: [the drone, the drone's kind, where the drone was and is, which way the drone shoots, and for how much longer the drone's gun points there]
 var track: Array = [] # what came from the friend: [when by the friend's clock, feet, parts, which arms and guns show, gun]
 var clock := -1.0 # and where on the friend's clock the player is
@@ -132,6 +131,15 @@ static func nodes_of(of: Limbs) -> Array[Node3D]:
 func look() -> Dictionary:
 	var mine: Dictionary = LOOKS[who]
 	return mine if Settings.tell(mine.color) == mine.color else mine.merged({color = Settings.tell(mine.color)}, true)
+
+func rearms(was: Dictionary, new: Dictionary, which_side: String) -> void:
+	var pieces := [LOOSE.find("graft upper" + which_side), LOOSE.find("graft lower" + which_side)]
+	if Graft.thins(was, new, pieces.map(func(which: int) -> Node3D: return loose.get(which))):
+		return
+	for which: int in pieces: # the graft is made anew when the graft is seen again
+		if loose.has(which):
+			loose[which].queue_free()
+			loose.erase(which)
 
 func stands() -> bool:
 	return not down and not away
@@ -208,6 +216,9 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 	if p.graft.look and p.graft.look.visible:
 		all.append([LOOSE.find("graft upper"), 0, p.graft.arm.upper.mesh])
 		all.append([LOOSE.find("graft lower"), 0, p.graft.arm.lower.mesh])
+	if p.graft2.look and p.graft2.look.visible:
+		all.append([LOOSE.find("graft upper right"), 0, p.graft2.arm.upper.mesh])
+		all.append([LOOSE.find("graft lower right"), 0, p.graft2.arm.lower.mesh])
 	if is_instance_valid(p.kit.prop) and p.kit.how:
 		var which: int = LOOSE.size() + Soda.sold().find(p.kit.soda) if p.kit.how == "soda" else {apache = 6, mech = 6, drone = 7, kamikaze = 8, pit = 9, judge = 10, cord = 11}[p.kit.how]
 		all.append([which, clampi(int(p.kit.t * 100), 0, 255), p.kit.prop])
@@ -546,7 +557,7 @@ func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 	for which: int in now:
 		var b: Array = now[which]
 		if not loose.has(which):
-			loose[which] = loose_one(which, self) if which >= LOOSE.size() or not LOOSE[which].begins_with("graft ") else Graft.piece_of(arm, LOOSE[which].get_slice(" ", 1))
+			loose[which] = loose_one(which, self) if which >= LOOSE.size() or not LOOSE[which].begins_with("graft ") else Graft.piece_of(arm2 if LOOSE[which].ends_with("right") else arm, LOOSE[which].get_slice(" ", 1))
 			loose[which].top_level = true
 			add_child(loose[which])
 		var a: Array = was.get(which, b)

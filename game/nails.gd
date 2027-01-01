@@ -43,6 +43,7 @@ const ALL := {
 	will = {on = "kits", price = 6, name = "LAST WILL", what = "start with an upgrade of the last climb, but with 25 less health"},
 	penalty = {on = "butcher", price = 3},
 	trip = {on = "butcher", price = 4, after = "penalty"},
+	arms = {on = "butcher", price = 7, after = "trip", name = "TWO ARMS", what = "a second brute's arm goes on your right arm: no gun, two fists, and a slam with both"},
 	slam = {on = "evictor", price = 3},
 	chute = {on = "evictor", price = 4, after = "slam"},
 	missile = {on = "evictor", price = 5, after = "slam"},

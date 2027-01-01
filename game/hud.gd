@@ -707,6 +707,8 @@ func paint_health() -> void:
 # What's in the gun, in the lower right corner, across from the heart: a round for each shot under the number, and small beside the number what's left.
 # The ammo once hung from the gun on a paper tag, and the user found that weird.
 func paint_ammo() -> void:
+	if arena.player.graft2.how: # a brute's arm on each side, and the gun is put away
+		return
 	var p = arena.player
 	var g: Dictionary = p.weapon()
 	var s: Dictionary = g.stats

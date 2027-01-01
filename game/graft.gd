@@ -19,6 +19,7 @@ const Limbs := preload("res://game/limbs.gd")
 const Club := preload("res://game/club.gd")
 const Wounds := preload("res://game/wounds.gd")
 const Ragdoll := preload("res://game/ragdoll.gd")
+const Nails := preload("res://game/nails.gd")
 # Whose arms go on. blows: how many blows a whole arm lasts. big: times as big as on the owner. hurts: a blow, times toughness. stiff: how fast the arm
 # goes where the player wants the arm, and damp: how little the arm swings after that.
 const WAYS := {
@@ -68,6 +69,8 @@ const JUMPS := 1.15 # metres that is
 const COSTS := 0.15 # of the player's breath. Without any breath the blow is half as strong, and slow
 const PULLS := 0.5 # seconds to pull the player's hand out of the arm again
 const SQUEEZES := 0.24
+const CROSSES := 0.42 # seconds the right arm takes to the left when the left arm is gone
+const SLAM := {hard = 1.7, costs = 0.12} # both fists together, times as hard as one fist, and breath on top
 const TEACHES := 3 # blows that met an enemy, until the game stops telling the player about V
 const POUNDS := 2 # and about keeping V down
 
@@ -113,8 +116,37 @@ var top := 0.0 # how high up the player has been, before the arm comes down
 var pull_sound: Node
 var pulling := 0.0 # seconds that you've been pulling your hand out
 
-func _init(player: CharacterBody3D) -> void:
+# The left arm, or with TWO ARMS of the dead tree the right arm (`me.graft2`), which is the left arm in a mirror: every pose here is written down for the left arm, and `flip` turns the pose over.
+var side := -1.0
+var nr := 1 # of the player's own arm, in limbs.gd
+var flip := Basis()
+var hold := "graft" # in holds.gd, with the arm on,
+var putting := "stump" # and while the player puts the arm on
+var glove: Node3D # the player's right fist, in there
+var paired := false # both fists come down together
+var crossed_at := 9.0 # seconds since the arm went over from the right to the left
+var crosses: Array[Transform3D] = [] # from where, as the player's eyes saw both pieces
+
+func _init(player: CharacterBody3D, on := -1.0) -> void:
 	me = player
+	if on > 0:
+		side = on
+		nr = 0
+		flip = Basis.from_scale(Vector3(-1, 1, 1))
+		hold = "graft_right"
+		putting = "stump_right"
+
+# The player's eyes, and for the right arm the eyes in the mirror.
+func view() -> Transform3D:
+	return me.camera.global_transform * Transform3D(flip, Vector3.ZERO)
+
+# A turn in the mirror: nodding stays, and the rest goes the other way.
+func turned(by: Vector3) -> Vector3:
+	return by * Vector3(1, -side, -side)
+
+func grips() -> void:
+	if side < 0:
+		me.limbs.hold_on(palm, "fist")
 
 # --- Loose arms ---
 
@@ -290,14 +322,14 @@ func beside(b: Node3D) -> float:
 
 # The one you'd put on now.
 func finds(near: float, ahead: float) -> Node3D:
-	return null if how == "taking" or not me.fall.armed() or blow != "" else me.grabs.closest(lying(false), near, ahead)
+	return null if "taking" in [how, me.graft2.how] or not me.fall.armed() or blow != "" or me.graft2.blow != "" else me.grabs.closest(lying(false), near, ahead)
 
 # An arm to beat enemies with. Only if the player looks right at the arm: such arms lie about everywhere.
 func finds_club(near: float, ahead: float) -> Node3D:
 	return null if how != "" or me.holds.has("axe") or me.holds.has("staff") or me.holds.has("doll") or not me.fall.armed() else me.grabs.closest(lying(true).filter(func(b: Node3D) -> bool: return beside(b) < 0.36), near, ahead)
 
 func prompt(_b: Node3D) -> String:
-	return "[F] Put this one on instead" if how == "on" else "[F] Shove your hand into the brute's"
+	return "[F] Shove the other hand into this arm" if next() == me.graft2 and me.graft2.how == "" else "[F] Put this one on instead" if how == "on" else "[F] Shove your hand into the brute's"
 
 # What the player left of the arm, and how to do better.
 func quality(b: Node3D) -> Array[String]:
@@ -333,14 +365,14 @@ func off_the_floor(b: RigidBody3D) -> void:
 		arena.coop.net.tell("arm", [limb.who, limb.i])
 
 func takes(b: RigidBody3D) -> void:
-	if not me.holds.free_for("stump"):
+	if not me.holds.free_for(putting):
 		return
 	var limb := look_of(b)
 	var m: Node3D = b.get_child(1)
 	var fore := fore_of(b)
 	if arm:
-		falls_off(me.basis * Vector3(-1.6, 1.5, -0.6) + me.velocity)
-	me.holds.take("stump", self)
+		falls_off(me.basis * flip * Vector3(-1.6, 1.5, -0.6) + me.velocity)
+	me.holds.take(putting, self)
 	if me.axe: # the axe stays in the player's belt until the player asks for the axe
 		me.axe.wanted = false
 	arm = limb.duplicate()
@@ -366,7 +398,7 @@ func takes(b: RigidBody3D) -> void:
 	opens()
 	arena.game.add_child(look)
 	look.hide()
-	me.limbs.hold_on(palm, "fist")
+	grips()
 	me.reloading = 0
 	me.draw = 0
 	me.limbs.booted = 0.0
@@ -472,14 +504,14 @@ func sleeve(from: Vector3, to: Vector3, right: Vector3, big: float) -> Transform
 func dress() -> void:
 	if not look:
 		return
-	look.visible = how != "" and me.suit == null and me.limbs.arms[1][1].visible
+	look.visible = how != "" and me.suit == null and me.limbs.arms[nr][1].visible
 	for name: String in ["upper", "lower"]:
 		arm[name].mesh.visible = look.visible
 	if not look.visible:
 		return
-	var eyes: Transform3D = me.camera.global_transform
+	var eyes: Transform3D = view()
 	var big: float = arm.size * way_of(arm).big
-	var fore: Node3D = me.limbs.arms[1][1]
+	var fore: Node3D = me.limbs.arms[nr][1]
 	var elbow: Vector3 = fore.global_transform * Vector3(0, 0, -Limbs.FORE / 2)
 	var wrist: Vector3 = fore.global_transform * Vector3(0, 0, Limbs.FORE / 2)
 	var goes := (wrist - elbow).normalized()
@@ -501,10 +533,10 @@ func dress() -> void:
 	var a: Transform3D
 	var b: Transform3D
 	var root: Vector3 = eyes * ROOT # the arm always goes on to where the player can't see the arm any more
-	if me.reach.much > 0: # with your shoulder against the mystery box: from there, and over all of your own arm
-		var yours: Vector3 = eyes.affine_inverse() * me.limbs.arms[1][0].global_transform * Vector3(0, 0, -Limbs.UPPER / 2)
+	if me.reach.much > 0 and side < 0: # with your shoulder against the mystery box: from there, and over all of your own arm
+		var yours: Vector3 = eyes.affine_inverse() * me.limbs.arms[nr][0].global_transform * Vector3(0, 0, -Limbs.UPPER / 2)
 		root = root.lerp(eyes * Vector3(yours.x * 0.5 - 0.16, -0.62, maxf(yours.z, -0.4) + 0.62), me.reach.much)
-		me.limbs.arms[1][0].hide()
+		me.limbs.arms[nr][0].hide()
 		me.limbs.cape.hide()
 	a = sleeve(root, joint, right, big)
 	b = along(joint - way * 0.05 * big, joint + way * (longer - 0.05 * big), right, big)
@@ -519,8 +551,13 @@ func dress() -> void:
 		a = a.interpolate_with(there[0], there[2])
 		b = b.interpolate_with(there[1], there[2])
 		if there[2] > 0.3:
-			for n: Node3D in me.limbs.arms[1] + [me.limbs.palm]:
+			for n: Node3D in me.limbs.arms[nr] + [me.limbs.palm if side < 0 else glove]:
 				n.hide()
+	if crossed_at < CROSSES: # from the right of the view to the left, past the eyes
+		var u := smoothstep(0, CROSSES, crossed_at)
+		var arc := eyes.basis.y * sin(u * PI) * 0.16
+		a = (eyes * crosses[0]).interpolate_with(a, u).translated(arc)
+		b = (eyes * crosses[1]).interpolate_with(b, u).translated(arc)
 	if how == "taking":
 		look.visible = at >= STEPS.up
 		a = along(joint - goes * long, joint, right, big).interpolate_with(a, home)
@@ -569,19 +606,19 @@ func depth(at: float) -> float:
 
 # In limbs.gd's terms: your fist, in the world.
 func palm() -> Transform3D:
-	var eyes: Transform3D = me.camera.global_transform
+	var eyes: Transform3D = view()
 	var there := folds(eyes, eyes * hand.at)
 	var goes: Vector3 = there[1]
 	return Transform3D(Basis.looking_at(goes, Vector3.UP if absf(goes.y) < 0.95 else eyes.basis.z), there[0] + goes * 0.06)
 
 # Your wrist there, and which way your forearm points then.
 func folds(eyes: Transform3D, wrist: Vector3) -> Array:
-	var elbow: Vector3 = me.limbs.fold(-1, wrist, (eyes.basis * (ACROSS if how == "taking" else Vector3(-0.5, -0.55, 0.8))).normalized())[1]
+	var elbow: Vector3 = me.limbs.fold(side, wrist, (eyes.basis * (ACROSS if how == "taking" else Vector3(-0.5, -0.55, 0.8))).normalized())[1]
 	return [wrist, (wrist - elbow).normalized()]
 
 # The arm is the player's to move, and nothing else moves the arm.
 func own() -> bool:
-	return how != "" and (how == "taking" or me.holds.has("graft")) and not (me.fall.hand and me.fall.side() < 0)
+	return how != "" and (how == "taking" or me.holds.has(hold)) and not (me.fall.hand and me.fall.side() == side)
 
 static func key(poses: Array, at: float) -> Array:
 	var i := 1
@@ -597,10 +634,11 @@ func flow(delta: float) -> void:
 		return
 	delta = minf(delta, 0.05)
 	var way := way_of(arm)
+	var stride: float = me.bob + PI * float(side > 0)
 	bent = move_toward(bent, float(not own()), delta / 0.16)
 	small = move_toward(small, 0.56 if me.holds.both_hands() or me.reach.much > 0 else 0.86, delta * 3)
 	braced = move_toward(braced, float(cradling()), delta / 0.16)
-	var eyes: Transform3D = me.camera.global_transform
+	var eyes: Transform3D = view()
 	var to: Array = REST.duplicate()
 	var firm := 1.0
 	var long: float = arm.lower.size.y * arm.size * way.big
@@ -619,7 +657,7 @@ func flow(delta: float) -> void:
 		to = CRADLE.duplicate()
 		firm = 1.6
 	elif me.last.lies(): # out to the player's left on the floor, and the arm comes along behind: anywhere else the arm would bury the gun
-		var turn := Basis(Vector3.UP, eyes.basis.get_euler().y)
+		var turn := Basis(Vector3.UP, me.camera.global_basis.get_euler().y) * flip
 		var low: float = me.position.y + 0.14 - eyes.origin.y
 		to = [eyes.affine_inverse() * (eyes.origin + turn * Vector3(-0.42, low + 0.1, -0.16)), eyes.basis.inverse() * (turn * Vector3(-0.8, -0.06, -0.42 + sin(clock * 5) * 0.06))]
 		firm = 2.0
@@ -630,16 +668,16 @@ func flow(delta: float) -> void:
 		to[0] -= to[1] * long
 		firm = 0.5
 	else:
-		var away: bool = me.aim > 0 or me.dash >= 0.4 or Input.is_action_pressed("aim") # even with a gun you can't aim like that
+		var away: bool = me.aim > 0 or me.dash >= 0.4 or Input.is_action_pressed("aim") and not both() # even with a gun you can't aim like that
 		up = move_toward(up, 0.0 if away else 1.0 if wakes > 0 or mood else 0.5, delta / (0.3 if away or wakes > 0 else 0.7))
-		var bob := Vector3(cos(me.bob) * 0.024, absf(sin(me.bob)) * 0.03, sin(me.bob) * 0.03) * minf(me.pace, 1.4)
+		var bob := Vector3(cos(stride) * 0.024, absf(sin(stride)) * 0.03, sin(stride) * 0.03) * minf(me.pace, 1.4)
 		if mood:
 			to = wants(eyes, long)
-		to[0] += bob + Vector3(0, sin(me.breath - 0.6) * 0.008 + me.heave * 0.02, 0) + me.arms.at * 1.2 + me.shove.at * 0.5
-		to[1] = Basis.from_euler(Vector3(me.wrist.at.x, me.wrist.at.y, 0) * 1.6) * to[1] + Vector3(cos(me.bob) * 0.06, sin(me.bob * 2) * 0.05, 0) * me.pace
+		to[0] += bob + Vector3(0, sin(me.breath - 0.6) * 0.008 + me.heave * 0.02, 0) + flip * (me.arms.at * 1.2 + me.shove.at * 0.5)
+		to[1] = Basis.from_euler(turned(Vector3(me.wrist.at.x, me.wrist.at.y, 0)) * 1.6) * to[1] + Vector3(cos(stride) * 0.06, sin(stride * 2) * 0.05, 0) * me.pace
 		if up < 1:
 			var low := hangs(eyes)
-			var other: Array = [CARRIED[0] + bob * 1.6, CARRIED[1] + Vector3(cos(me.bob) * 0.09, sin(me.bob * 2) * 0.05, 0) * me.pace]
+			var other: Array = [CARRIED[0] + bob * 1.6, CARRIED[1] + Vector3(cos(stride) * 0.09, sin(stride * 2) * 0.05, 0) * me.pace]
 			to = between(low, other, up * 2) if up < 0.5 else between(other, to, up * 2 - 1)
 	if how == "on": # the arm slides back until the player's hand is where the hand does most, or the player is pulling the hand out
 		deep = -0.17 * pow(pulling / PULLS, 2) if pulling > 0 else move_toward(deep, 0, delta)
@@ -682,9 +720,9 @@ func swung(eyes: Transform3D, long: float, longer: float, big: float) -> Array:
 		joint = joint.lerp(face - way * (longer - 0.06), smoothstep(0.045, MEETS - 0.01, at) * (1 - smoothstep(MEETS + 0.06, MEETS + 0.15, at)))
 	if stuck > 0: # and the fist goes on pushing
 		joint += way * (STAYS - stuck) * 0.8 + Vector3(randfn(0, 0.006), randfn(0, 0.006), 0)
-	var a := sleeve(joint + pose[2].normalized() * long * 1.6, joint, Vector3.RIGHT, big)
-	var b := along(joint - way * 0.05 * big, joint + way * (longer - 0.05 * big), Vector3.RIGHT, big)
-	return [eyes * a, eyes * b, counts]
+	var a := sleeve(eyes * (joint + pose[2].normalized() * long * 1.6), eyes * joint, eyes.basis.x, big)
+	var b := along(eyes * (joint - way * 0.05 * big), eyes * (joint + way * (longer - 0.05 * big)), eyes.basis.x, big)
+	return [a, b, counts]
 
 static func blend(a: Array, b: Array, u: float) -> Array:
 	return [a[0].lerp(b[0], u), a[1].normalized().slerp(b[1].normalized(), u), a[2].normalized().slerp(b[2].normalized(), u)]
@@ -721,8 +759,8 @@ func against_the_light(eyes: Transform3D) -> Vector3:
 
 # At the player's side, with the big knuckles on the floor behind the player. In the terms of the player's eyes.
 func hangs(eyes: Transform3D) -> Array:
-	var turn := Basis(Vector3.UP, me.rotation.y)
-	var swings := sin(me.bob) * 0.12 * minf(me.pace, 1.3)
+	var turn := Basis(Vector3.UP, me.rotation.y) * flip
+	var swings := sin(me.bob + PI * float(side > 0)) * 0.12 * minf(me.pace, 1.3)
 	var at: Vector3 = eyes.origin + turn * (HANGS + Vector3(0, 0, -swings))
 	var long: float = arm.lower.size.y * arm.size * way_of(arm).big
 	var high: float = at.y - GLOVE - me.position.y
@@ -737,9 +775,13 @@ func hangs(eyes: Transform3D) -> Array:
 func step(delta: float) -> void:
 	arena = me.arena
 	clock += delta
+	crossed_at += delta
 	if how == "":
 		return
 	t += delta
+	if side > 0 and how == "on" and me.graft.how == "" and blow == "":
+		crosses_over()
+		return
 	since_was = since
 	if stuck > 0:
 		stuck -= delta
@@ -750,15 +792,15 @@ func step(delta: float) -> void:
 		return
 	if arena.over:
 		return
-	if not me.holds.has("graft"): # something else had your hand
-		if me.holds.free_for("graft") and me.reloading <= 0 and not me.suit and (not me.fall.spared() or me.last.lies()) and me.stowed < 0.3:
-			me.holds.take("graft", self)
-			me.limbs.hold_on(palm, "fist")
-			hand.at = me.camera.global_transform.affine_inverse() * me.limbs.arms[1][1].global_position
+	if not me.holds.has(hold): # something else had your hand
+		if me.holds.free_for(hold) and me.reloading <= 0 and not me.suit and (not me.fall.spared() or me.last.lies()) and (me.stowed < 0.3 or me.graft2.how != "" and not me.hands_full()):
+			me.holds.take(hold, self)
+			grips()
+			hand.at = view().affine_inverse() * me.limbs.arms[nr][1].global_position
 			hand.speed = Vector3.ZERO
 		elif squeezing >= 0:
 			squeeze(delta)
-		if not me.holds.has("graft"):
+		if not me.holds.has(hold):
 			blow = ""
 			mood = ""
 			if pulling > 0:
@@ -791,8 +833,10 @@ func lives(delta: float) -> void:
 		next_twitch = randf_range(1.6, 4.5)
 		points.speed += Vector3(randfn(0, 2.2), randf_range(0.5, 2.6), 0)
 		arena.play("own_tendon", null, randf_range(0.83, 1.11))
+	if mood == "" and next_mood <= 0 and (side > 0 or both() and not finds_kin()):
+		next_mood = 6.0
 	if mood == "" and next_mood <= 0:
-		mood = "points" if finds_kin() and randf() < 0.65 else "feels"
+		mood = "points" if finds_kin() and (randf() < 0.65 or both()) else "feels"
 		mood_for = 0.0
 		arena.play("own_knuckles")
 	if mood == "":
@@ -808,8 +852,8 @@ func lives(delta: float) -> void:
 	if mood_for >= 2.7: # the player shakes the arm down again
 		mood = ""
 		next_mood = randf_range(9, 17)
-		me.body.speed += Vector3(-0.35, -0.3, 0.1)
-		me.torso.speed.y += 0.9
+		me.body.speed += flip * Vector3(-0.35, -0.3, 0.1)
+		me.torso.speed.y += 0.9 * -side
 		hand.speed += Vector3(-0.8, -2.6, 0.6)
 		points.speed += Vector3(-2, -4, 0)
 		arena.play("shake_arm")
@@ -828,7 +872,7 @@ func finds_kin() -> bool:
 
 # F, kept down: the player pulls the hand out of the arm, and the arm lies there again.
 func pulls(delta: float) -> void:
-	if not Input.is_action_pressed("use") or me.holds.has("axe") or me.last.lies() or me.grabs.what != "" or me.grabs.pressed < 0.24 or me.grabs.pressed > 3 or me.held_for > 0:
+	if side < 0 and me.graft2.how != "" or not Input.is_action_pressed("use") or me.holds.has("axe") or me.last.lies() or me.grabs.what != "" or me.grabs.pressed < 0.24 or me.grabs.pressed > 3 or me.held_for > 0:
 		if pulling > 0:
 			arena.hush(pull_sound)
 		pulling = 0.0
@@ -841,16 +885,16 @@ func pulls(delta: float) -> void:
 		return
 	arena.spray(arm.lower.mesh.global_transform * Vector3(0, arm.lower.size.y / 2, 0), Vector3.UP + ahead() * 0.4, 1.6)
 	me.rattle(0.5)
-	me.body.speed += Vector3(0.4, 0.3, 1.3)
-	me.neck.speed += Vector3(1.2, -0.5, -0.5)
+	me.body.speed += flip * Vector3(0.4, 0.3, 1.3)
+	me.neck.speed += turned(Vector3(1.2, -0.5, -0.5))
 	arena.hud.learn.call("torn")
-	falls_off(me.basis * Vector3(-0.7, 2.2, -2.4) + me.velocity)
+	falls_off(me.basis * flip * Vector3(-0.7, 2.2, -2.4) + me.velocity)
 
 # The big knuckles on the player's side of a wall.
 func touches_wall(delta: float) -> void:
 	if up < 0.7 or blow or mood:
 		return
-	var eyes: Transform3D = me.camera.global_transform
+	var eyes: Transform3D = view()
 	var from: Vector3 = eyes * Vector3(-0.2, -0.25, 0)
 	var to: Vector3 = tip - from
 	var hit: Dictionary = arena.ray(from, from + to * 1.04, Arena.WORLD)
@@ -908,7 +952,7 @@ func put_on() -> void:
 	me.held_for = 0
 	me.draw = 0
 	if reached(STEPS.kick):
-		me.body.speed += Vector3(0.1, -0.5, 0.5)
+		me.body.speed += flip * Vector3(0.1, -0.5, 0.5)
 		me.neck.speed.x -= 0.6
 	if reached(STEPS.up):
 		arena.play("flip_arm")
@@ -917,17 +961,17 @@ func put_on() -> void:
 		arena.play("catch_arm")
 	if reached(STEPS.first[0]): # in with the hand, and the hand sticks
 		arena.play("socket_drink")
-		me.body.speed += Vector3(-0.3, 0.1, -0.7)
-		me.neck.speed += Vector3(-0.5, 0.4, 0.5)
+		me.body.speed += flip * Vector3(-0.3, 0.1, -0.7)
+		me.neck.speed += turned(Vector3(-0.5, 0.4, 0.5))
 	if reached(STEPS.first[1]):
 		arena.play("wrist_well")
 		me.rattle(0.35)
 		points.speed += Vector3(1.0, 2.5, 0)
 	if reached(STEPS.second[0]): # with all of the player's weight behind the shove
 		arena.play("past_elbow")
-		me.body.speed += Vector3(-0.5, 0.2, -1.6)
-		me.torso.speed.y -= 1.6
-		me.neck.speed += Vector3(-0.9, 0.7, 0.9)
+		me.body.speed += flip * Vector3(-0.5, 0.2, -1.6)
+		me.torso.speed.y -= 1.6 * -side
+		me.neck.speed += turned(Vector3(-0.9, 0.7, 0.9))
 	if reached(STEPS.second[1]):
 		arena.play("socket_pop")
 		me.rattle(0.7)
@@ -959,7 +1003,7 @@ func wells() -> void:
 	drops.life = 0.6
 
 func has_arm() -> void:
-	me.holds.end("stump")
+	me.holds.end(putting)
 	how = "on"
 	t = 0.0
 	since = 9.0
@@ -968,8 +1012,8 @@ func has_arm() -> void:
 	mood = ""
 	wet = 6
 	Arena.rid_all(fingers)
-	me.holds.take("graft", self)
-	me.limbs.hold_on(palm, "fist")
+	me.holds.take(hold, self)
+	grips()
 	arena.hud.learn.call("put on")
 	points.speed += Vector3(-2.2, 5, 1.5)
 	hand.speed += Vector3(-0.6, 1.2, 0)
@@ -985,19 +1029,22 @@ func still() -> bool:
 
 # A stronger hold has the player. If the arm isn't on yet, the arm lies there again.
 func let_go() -> void:
-	me.limbs.lets_go()
+	if side < 0:
+		me.limbs.lets_go()
 	blow = ""
 	asked = false
 	stuck = 0.0
 	mood = ""
 	if how == "taking":
 		arena.play("half_on")
-		falls_off(me.basis * Vector3(-0.4, 1.2, -1.6))
+		falls_off(me.basis * flip * Vector3(-0.4, 1.2, -1.6))
 
 # When there's an enemy to hit, or the player has just got the arm, and never over what F is about to buy.
 func says() -> String:
 	if how != "on" or me.last.lies() or me.blow < 1 or blow or mood or shields() or pulling > 0 or me.aim > 0 or me.grabs.what not in ["", "throat"]:
 		return ""
+	if side > 0 and arena.hud.learnt("two fists") < TEACHES:
+		return "[CLICK] Left fist, [RIGHT] right fist, [V] slam with both fists"
 	if t < 5 or wakes > 0: # until the player has really kept F down, and met an enemy with the fist
 		if arena.hud.learnt("met fist") < TEACHES:
 			return "[V] Punch enemies with the big fist"
@@ -1038,8 +1085,8 @@ func gone() -> void:
 	stuck = 0.0
 	pulling = 0.0
 	mood = ""
-	me.holds.end("stump")
-	me.holds.end("graft")
+	me.holds.end(putting)
+	me.holds.end(hold)
 	if me.limbs.place.is_valid() and me.limbs.place.get_object() == self:
 		me.limbs.lets_go()
 	tells()
@@ -1098,7 +1145,7 @@ func spent() -> bool:
 func breaks(e: Variant) -> void:
 	arena.play("bone_splits")
 	me.rattle(0.9)
-	me.body.speed += Vector3(0.4, -0.3, -0.7)
+	me.body.speed += flip * Vector3(0.4, -0.3, -0.7)
 	var white = arena.burst(tip, Color("d8cdb0"), 26, 0.045)
 	white.fastest = 7
 	white.life = 0.9
@@ -1113,7 +1160,7 @@ func breaks(e: Variant) -> void:
 	elif arm.lower.cells.count(1):
 		arena.add_gib(arm.lower, arm.lower.cells, -me.camera.global_basis.z * 5 + Vector3.UP * 3)
 	if arm.upper.cells.count(1): # the sleeve
-		arena.add_gib(arm.upper, arm.upper.cells, me.basis * Vector3(-1.4, 1.6, -1.2) + me.velocity)
+		arena.add_gib(arm.upper, arm.upper.cells, me.basis * flip * Vector3(-1.4, 1.6, -1.2) + me.velocity)
 	gone()
 
 # --- V ---
@@ -1121,6 +1168,8 @@ func breaks(e: Variant) -> void:
 func hit() -> bool:
 	if how != "on":
 		return true
+	if both():
+		return me.graft2.slams()
 	if blow and since < OVER.get(blow, 9.0):
 		asked = asked or blow in OVER and since > OVER[blow] - 0.25
 		return true
@@ -1141,10 +1190,11 @@ func begins() -> void:
 	mood = ""
 	if tired:
 		arena.play("spent_arm")
+	paired = false
 	blow = "winds" # your whole body goes back first
-	me.body.speed += Vector3(-0.5, -0.25, 1.0)
-	me.torso.speed.y += 2.6
-	me.neck.speed += Vector3(0.5, 0.9, 0.7)
+	me.body.speed += flip * Vector3(-0.5, -0.25, 1.0)
+	me.torso.speed.y += 2.6 * -side
+	me.neck.speed += turned(Vector3(0.5, 0.9, 0.7))
 	arena.play("wind_fist")
 
 func crossed(when: float) -> bool:
@@ -1160,15 +1210,15 @@ func goes_on() -> void:
 				prey = null
 				met = false
 				me.velocity += ahead() * (7.0 if me.is_on_floor() else 2.0)
-				me.body.speed += Vector3(0.6, 0.1, -1.6)
-				me.torso.speed.y -= 5.0
-				me.neck.speed += Vector3(-0.3, -1.6, -1.2)
+				me.body.speed += flip * Vector3(0.6, 0.1, -1.6)
+				me.torso.speed.y -= 5.0 * -side
+				me.neck.speed += turned(Vector3(-0.3, -1.6, -1.2))
 				arena.play("fist_away")
 			elif since >= HOLDS_BACK[1]:
 				blow = "raised"
 				since = 0.0
-				me.body.speed += Vector3(0.2, 0.9, 0.4)
-				me.neck.speed += Vector3(1.4, 0, 0.3)
+				me.body.speed += flip * Vector3(0.2, 0.9, 0.4)
+				me.neck.speed += turned(Vector3(1.4, 0, 0.3))
 				if me.is_on_floor(): # both feet leave the floor
 					me.velocity.y = LEAP * (0.8 if tired else 1.0)
 					me.velocity += ahead() * 2.0
@@ -1193,7 +1243,13 @@ func goes_on() -> void:
 			if since > 0.2 and me.is_on_floor():
 				blow = "pound"
 				since = 0.0
-				pounds(clampf(sqrt(maxf(top - me.position.y, 0) / JUMPS), 0.75, 1.9))
+				if paired and side > 0: # the left fist does the work of both fists
+					me.neck.speed.x -= 1.8 # down to where the fists are
+					wear(Vector3.UP, 1.5)
+					if spent():
+						breaks(null)
+				else:
+					pounds(clampf(sqrt(maxf(top - me.position.y, 0) / JUMPS), 0.75, 1.9) * (SLAM.hard if paired else 1.0))
 			elif since > 4: # there's no floor any more
 				blow = ""
 	if blow in OVER and since >= OVER[blow]:
@@ -1265,8 +1321,8 @@ func meets() -> void:
 # All of the player's weight behind the fist.
 func punches() -> void:
 	var out := ahead()
-	me.body.speed += Vector3(0.3, -0.5, -1.2)
-	me.neck.speed += Vector3(-0.8, -0.6, -0.8)
+	me.body.speed += flip * Vector3(0.3, -0.5, -1.2)
+	me.neck.speed += turned(Vector3(-0.8, -0.6, -0.8))
 	for e: Node3D in me.blows.in_front("bodies", 3.0).slice(0, 3):
 		if e.rising <= 0:
 			e.limp()
@@ -1293,9 +1349,9 @@ func punches() -> void:
 			if spent():
 				breaks(null)
 		else: # the fist takes the player along
-			me.velocity += out * 3.0 + me.basis.x * 2.0
-			me.neck.speed += Vector3(-0.6, -1.2, -1.6)
-			me.body.speed += Vector3(0.8, -0.5, -0.4)
+			me.velocity += out * 3.0 + me.basis.x * 2.0 * -side
+			me.neck.speed += turned(Vector3(-0.6, -1.2, -1.6))
+			me.body.speed += flip * Vector3(0.8, -0.5, -0.4)
 		return
 	var far := over_edge(out)
 	for k in all.size():
@@ -1320,7 +1376,7 @@ func lands(hard: float) -> void:
 	hand.speed += Vector3(0, 0.3, 1.6) * hard
 	points.speed += Vector3(-1.5, 0.5, 2.0) * hard
 	me.arms.speed += Vector3(0.1, -0.5, 0.8) * hard
-	me.wrist.speed += Vector3(1.2, 1.0, -1.4) * hard
+	me.wrist.speed += turned(Vector3(1.2, 1.0, -1.4)) * hard
 	if hard < 1.0: # crate or wall
 		arena.play("bare_bone" if meat() == 0 else "stone_knock", null, 1.0, 2 * hard)
 
@@ -1382,8 +1438,8 @@ func pounds(hard: float) -> void:
 		arena.play("bare_bone")
 	lands(1.2)
 	me.rattle(1.7 * minf(hard, 1.4))
-	me.body.speed += Vector3(0, -3.2 * minf(hard, 1.4), -0.6)
-	me.neck.speed += Vector3(-2.2, 0, 0.4)
+	me.body.speed += flip * Vector3(0, -3.2 * minf(hard, 1.4), -0.6)
+	me.neck.speed += turned(Vector3(-2.2, 0, 0.4))
 	me.arms.speed.y -= 1.6
 	smashes(out, at + Vector3.UP * 0.7, 1.7)
 	for k in 3:
@@ -1420,6 +1476,99 @@ func pounds(hard: float) -> void:
 	if spent():
 		breaks(seen[0] if seen else null)
 
+# --- Two arms (TWO ARMS on the dead tree) ---
+
+# Whether the player has a brute's arm on each side, and both arms obey.
+func both() -> bool:
+	return me.graft.how == "on" and me.graft2.how == "on" and me.holds.has("graft") and me.holds.has("graft_right")
+
+# Which of the player's arms the next brute's arm goes on: the left arm, then the right arm, then the weaker arm.
+func next() -> RefCounted:
+	var two: RefCounted = me.graft2
+	if me.graft.how != "on" or not Nails.has("arms"):
+		return me.graft
+	return two if two.how == "" or share(two.arm) < share(me.graft.arm) else me.graft
+
+# The mouse, instead of the gun, which is put away: left click is the left fist, right click the right fist, and both buttons together the slam.
+func clicks() -> void:
+	me.held_for = 0.0
+	me.click = 0.0
+	if how != "on" or arena.over:
+		return
+	for of: Array in [["shoot", "aim", me.graft], ["aim", "shoot", self]]:
+		if not Input.is_action_just_pressed(of[0]):
+			continue
+		if Input.is_action_pressed(of[1]) and both() and (me.graft.blow in ["", "winds"] and blow in ["", "winds"]):
+			slams()
+			return
+		if me.holds.has(of[2].hold):
+			of[2].strikes()
+		elif of[2] == me.graft: # the left hand has an axe, a club or a throat
+			me.holds.hit()
+
+func strikes() -> void:
+	if blow and since < OVER.get(blow, 9.0):
+		asked = asked or blow in OVER and since > OVER[blow] - 0.25
+		return
+	begins()
+
+# Both fists up, both feet off the floor, and down on everybody around.
+func slams() -> bool:
+	var fists := [me.graft, self]
+	if fists.any(func(g: RefCounted) -> bool: return g.blow != "" and g.blow != "winds" and g.since < OVER.get(g.blow, 9.0)):
+		return true
+	for g: RefCounted in fists:
+		g.begins()
+		g.paired = true
+		g.blow = "raised"
+		g.since = 0.0
+		g.top = me.position.y
+	me.stamina = maxf(me.stamina - SLAM.costs + COSTS, 0.0) # the second fist costs less than a separate blow
+	if me.is_on_floor():
+		me.velocity.y = LEAP * (0.8 if tired else 1.05)
+		me.velocity += ahead() * 2.4
+		arena.play("arm_leap")
+	arena.play("arm_high")
+	arena.hud.learn.call("two fists")
+	return true
+
+# The left arm is gone, and the gun needs the right hand: the player pulls the right arm off and shoves the left hand in.
+func crosses_over() -> void:
+	var left: RefCounted = me.graft
+	var eyes: Transform3D = me.camera.global_transform.affine_inverse()
+	left.arm = arm
+	left.look = look
+	left.crosses.assign([eyes * arm.upper.mesh.global_transform, eyes * arm.lower.mesh.global_transform])
+	left.crossed_at = 0.0
+	left.how = "on"
+	left.t = 6.0
+	left.since = 9.0
+	left.wakes = 2.0
+	left.up = 1.0
+	left.bent = 0.0
+	left.wet = wet
+	left.hand.at = hand.at
+	left.points.at = points.at
+	look = null
+	gone()
+	left.tells()
+	arena.play("socket_pop")
+	arena.play("past_elbow", null, 1.1)
+
+# The player's right fist in the brute's arm, before the player's arms are drawn (limbs.gd).
+func shows_glove() -> void:
+	var there := side > 0 and own()
+	if not glove:
+		if not there:
+			return
+		glove = Node3D.new()
+		me.limbs.add_child(glove)
+		me.limbs.Armory.shape(glove, "fist", 1, Vector2(0.026, 0), "fist")
+	glove.visible = there
+	if there:
+		glove.transform = palm().scaled_local(Vector3.ONE * 0.9)
+		glove.position += me.camera.global_basis * me.limbs.short_of(1, me.camera.global_transform.affine_inverse() * (glove.transform * glove.get_child(0).get_meta("wrist")))
+
 # --- Round a throat (throat.gd) ---
 
 # V, with an enemy in that fist: the fist closes.
@@ -1451,7 +1600,7 @@ func squeeze(delta: float) -> void:
 		arena.spray(at, (me.basis.z + Vector3.UP * 0.6).normalized(), 2.4)
 		arena.spray(at, ahead(), 2.4)
 		me.rattle(0.8)
-		me.neck.speed += Vector3(0.8, 0, 0.3)
+		me.neck.speed += turned(Vector3(0.8, 0, 0.3))
 		e.kick = ahead() * 4 + Vector3.UP * 2
 		e.pop(1)
 		e.lose(1)
@@ -1464,7 +1613,7 @@ func squeeze(delta: float) -> void:
 
 # A gun that needs two hands is laid across that arm, and your right one does what the left one always did (limbs.gd).
 func cradles() -> bool:
-	return how == "on" and me.holds.has("graft") and blow == "" or me.rot.props()
+	return how == "on" and me.holds.has(hold) and blow == "" or me.rot.props()
 
 func cradling() -> bool:
 	return cradles() and me.reloading > 0 and me.weapon().id != "pistol" and me.heat < 1 and me.one.alone()
@@ -1499,7 +1648,7 @@ func gun_at(hip: Transform3D) -> Transform3D:
 func tells() -> void:
 	if not arena or not arena.coop:
 		return
-	arena.coop.net.tell("graft", said())
+	arena.coop.net.tell(hold, said())
 
 func said() -> Array:
 	return [] if how == "" else said_of(arm, arm.size * way_of(arm).big)

@@ -23,7 +23,7 @@ box [rag, rounds, steel, wonder, machine, hair, wet, warm, breath or whole]
 carry <what>        an enemy comes who wears a bomb, ammo or an axe
 drop <what>         puts loot in front of you: nuke (the warhead), ammo or axe
 spawn <enemy> [how many]   spawn heap 14: one, made of 14 pieces. crawler: a walker without legs
-arm <whose>         an arm that came off, in front of you: arm brute, arm runner. arm necromancer: the necromancer's staff
+arm <whose>         an arm that came off, in front of you: arm brute, arm runner. arm necromancer: the necromancer's staff. arm both: a brute's arm on each side
 floor <number>      go straight to a floor. 7 hangs from a crane
 rig                 the next floor of this tower with an oil derrick, and with the job to blow up the rig. go valve: to the nearest valve. rig blow: the derrick blows up now
 go <place> [number] puts you in front of the nearest door, tracks, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, job, valve, ramp, walkway, grave, edge, post, crate, church window,
@@ -186,7 +186,7 @@ func names(command: String) -> Array:
 		"sky": return arena.City.WEATHER.keys() + ["star"]
 		"haunt": return ["invite", "off"] + arena.Haunt.DEEDS
 		"vsync": return VSYNC
-		"arm": return arena.Graft.WAYS.keys() + arena.Graft.Club.KINDS + ["gargoyle"]
+		"arm": return arena.Graft.WAYS.keys() + arena.Graft.Club.KINDS + ["gargoyle", "both"]
 	return []
 
 # Shows what the last word could be: first the names that begin like that, then the names with that somewhere inside, and if there are none, what the player may have meant.
@@ -545,6 +545,11 @@ func do_raise() -> String:
 func do_arm(arg: String) -> String:
 	var p = arena.player
 	var id := find(arg, Enemy.KINDS) if arg else "brute"
+	if arg == "both":
+		for g: RefCounted in [p.graft, p.graft2]:
+			g.gone()
+			g.puts_on_at_once("brute")
+		return "A brute's arm on each side. Left click, right click, and V for the slam"
 	if id not in names("arm"):
 		return "Whose arm? " + ", ".join(names("arm"))
 	if id == "necromancer":

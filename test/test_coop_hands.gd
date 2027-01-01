@@ -299,9 +299,18 @@ func grip() -> void:
 		await all_at("on again")
 		await wait(0.4)
 		p.graft.falls_off(Vector3.UP * 2)
+		p.graft2.puts_on_at_once("brute")
+		p.graft.puts_on_at_once("brute")
+		p.graft2.tells()
 	else:
 		await all_at("on again")
 	check(await until(func() -> bool: return lying.call().size() == 1, 5), "one that ONE tears off lies there for both")
+	if who == 1:
+		check(await until(func() -> bool: return mate.call().loose.has(mate.call().LOOSE.find("graft lower right")) and mate.call().loose[mate.call().LOOSE.find("graft lower right")].get_child_count() > 0, 5), "TWO sees a second brute's arm on ONE, on the right")
+	await all_at("two arms")
+	if who == 0:
+		p.graft2.gone()
+		p.graft.gone()
 	await all_at("torn off")
 
 func hammer(tap: Callable) -> void:

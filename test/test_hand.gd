@@ -234,6 +234,8 @@ func pairs(a, p) -> void:
 				p.graft.takes(a.Graft.out_of_nothing(a, "brute", p.position - p.basis.z * 1.4 + Vector3.UP * 0.4)),
 		graft = func() -> void: # the graft is on, and takes the player's hand without F as soon as the graft can have the hand
 			p.graft.puts_on_at_once("brute"),
+		graft_right = func() -> void: p.holds.take("graft_right", Holder.new()), # a second brute's arm (the suite arm checks the rest)
+		stump_right = func() -> void: p.holds.take("stump_right", Holder.new()),
 		lifted = func() -> void: # as a friend's gravity gun has you
 			p.flight.kept_out = 0.0
 			p.flight.lifted(-1, p.position + Vector3.UP * 3),
@@ -305,7 +307,7 @@ func pairs(a, p) -> void:
 				p.stab.finish()
 			clear(a)
 			p.flight.ends()
-			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "leap", "wrist", "slope", "ankle", "claw", "bad", "sawing", "handless", "strap", "small", "gullet", "bench", "airborne", "sled", "lug", "load", "rodeo", "hose"] + arm:
+			for id: String in ["graft_right", "stump_right", "fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "leap", "wrist", "slope", "ankle", "claw", "bad", "sawing", "handless", "strap", "small", "gullet", "bench", "airborne", "sled", "lug", "load", "rodeo", "hose"] + arm:
 				p.holds.drop(id)
 			if p.axe: # the axe would come back out of the player's belt
 				p.holds.drop("axe")

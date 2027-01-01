@@ -6,7 +6,7 @@ paths:
 
 # The brute's arm on the player's arm, and the necromancer's staff
 
-The player shoots off a brute's arm, shoves a hand into the arm, and hits with the brute's fist until the arm is a bone and breaks. The necromancer's staff is held in the same left hand, and raises three friendly zombies, once. In the console: `arm brute` and `arm necromancer`.
+The player shoots off a brute's arm, shoves a hand into the arm, and hits with the brute's fist until the arm is a bone and breaks. The necromancer's staff is held in the same left hand, and raises three friendly zombies, once. In the console: `arm brute`, `arm both` and `arm necromancer`.
 
 ## Files
 
@@ -48,6 +48,15 @@ The player shoots off a brute's arm, shoves a hand into the arm, and hits with t
 - **When nothing wants the left hand** (`flow`) the brute's arm is longer than the player's arm: the player's hand ends in the brute's elbow, and the arm moves late, on springs.
 - **The arm isn't dead, and the player has to see so** (`lives`, `wants`): carried low in the corner of the view, and in a quiet moment the arm feels along the player's gun or points at an enemy through the walls. The arm never moves the player's aim.
 - **The knuckles only leave blood while the arm is `wet`**, because a trail would push the fight's own stains out (`SPLATS` in `stains.gd`).
+
+## Two arms
+
+- **TWO ARMS on the dead tree** (`arms` in `nails.gd`; the user, 2026-12-31: "putting on dual brute arms, instead of just the left arm"): with a brute's arm on the left, F puts the next one on the right (`next`). With both on, a third takes the place of the weaker one.
+- **The right arm is the left arm in a mirror** (`me.graft2`, a second `graft.gd` with `side` 1): every pose is written down for the left arm, `view` gives mirrored eyes, and `flip` and `turned` mirror pushes and turns. Change a pose for the left arm, and the right arm changes too.
+- **No gun**: the hold `graft_right` leaves no SHOOT, and `graft2.how` puts the gun away (`move_grip`), not `away` in `holds.gd`, because then the player could neither dodge nor reach into a pocket.
+- **The mouse** (`clicks`): left click the left fist, right click the right fist, both within the wind-up or V the slam (`slams`). In the slam the left arm does the work of both (`paired`, `SLAM`), and both wear down.
+- **The left arm is gone first** (`crosses_over`): the right arm goes over to the left within `CROSSES` seconds, and the gun comes back. So there is never an arm only on the right. F kept down takes the right arm off first.
+- **The player's right fist** (`glove`, `shows_glove`) is in the big elbow, as the left palm is, and `hand_of` in `limbs.gd` knows the glove.
 
 ## The gun meanwhile
 

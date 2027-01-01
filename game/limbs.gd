@@ -691,6 +691,8 @@ func hand_of(side: int) -> Node3D:
 		return me.fall.hand
 	if side and palm.visible:
 		return palm
+	if not side and me.graft2.glove and me.graft2.glove.visible:
+		return me.graft2.glove
 	if not me.gun.visible:
 		return null
 	if me.hands.size() > 1:
@@ -867,12 +869,14 @@ func show_shade(middle: Vector3) -> void:
 func show_at(base: Vector3, t: float) -> void:
 	show()
 	show_hand(t)
+	me.graft2.shows_glove()
 	me.graft.swaps_hands()
 	me.fall.show_hand(t)
 	me.hurdle.props()
 	keep_hold()
 	show_arms()
 	me.graft.dress()
+	me.graft2.dress()
 	var turn := Basis(Vector3.UP, lerp_angle(facing_was, facing, t))
 	var high := clampf(minf(me.EYES + me.swayed.y, me.head.position.y + 0.1) + me.camera.position.y - 0.68, 0.14, HIPS + 0.04) # you sit down if your head goes that low
 	var middle: Vector3 = base + me.basis.z * (BEHIND + 0.1 * me.dash + (HIPS - high) * 0.35) + me.basis.x * (me.swayed.x * 0.7 + me.lean * 0.14) + Vector3.UP * high

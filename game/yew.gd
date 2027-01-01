@@ -27,7 +27,7 @@ const CHOPS := 3 # blows with the axe until the tree is bare
 # Where everything hangs, as the player sees the tree: metres to the right of the trunk, and over the ground.
 const HANGS := {
 	digger = Vector2(-4.6, 0.42), bearer = Vector2(-3.9, 0.42), barman = Vector2(-3.2, 0.42), hanged = Vector2(-2.5, 0.42), will = Vector2(-1.8, 0.42),
-	penalty = Vector2(-2.7, 2.1), trip = Vector2(-4.2, 2.0),
+	penalty = Vector2(-2.7, 2.1), trip = Vector2(-4.0, 2.0), arms = Vector2(-5.35, 1.95),
 	slam = Vector2(-2.5, 3.4), chute = Vector2(-3.9, 3.45), missile = Vector2(-5.3, 3.25),
 	shovel = Vector2(-1.95, 4.65), peace = Vector2(-3.3, 4.8), fourth = Vector2(-4.65, 4.65),
 	silence = Vector2(-0.95, 5.75), rites = Vector2(-2.3, 6.15),
@@ -256,6 +256,9 @@ func shape(id: String) -> Node3D:
 		chest(root, id)
 	elif on == "wings":
 		wings(root, id)
+	elif id == "arms": # two big fists, side by side
+		for side: float in [-1.0, 1.0]:
+			boxes(root, [[Vector3(side * 0.15, 0.14, 0), Vector3(0.16, 0.3, 0.16), "6f7a55", side * 0.18], [Vector3(side * 0.13, -0.12, 0.02), Vector3(0.24, 0.22, 0.22), "7f8a60"], [Vector3(side * 0.13, -0.24, 0.05), Vector3(0.22, 0.05, 0.18), "5c6446"], [Vector3(side * 0.19, 0.3, 0), Vector3(0.18, 0.07, 0.18), "7a1410", side * 0.18]])
 	else:
 		coffin_things(root, id)
 	return root

@@ -11,13 +11,14 @@ func _initialize() -> void:
 	a.timer = INF
 	a.wave = 1
 	clear(a)
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["coming_off", "putting_on", "fists", "walls", "clubs", "off_again", "only_here", "to_the_grave", "with_guns", "in_the_middle"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["coming_off", "putting_on", "fists", "walls", "clubs", "off_again", "only_here", "to_the_grave", "with_guns", "in_the_middle", "two_arms"]:
 		await call(part, a, a.player)
 	a.free()
 	await finish()
 
 func you(a, p, at := Vector3(18, 0, 20)) -> void:
 	p.holds.drop("throat")
+	p.graft2.gone()
 	p.graft.gone()
 	for b in get_nodes_in_group("arms"):
 		b.remove_from_group("arms")
@@ -660,3 +661,105 @@ func in_the_middle(a, p) -> void:
 	p.last.stops()
 	p.fall.how = ""
 	p.graft.gone()
+
+# --- Two arms (TWO ARMS on the dead tree) ---
+
+func two_arms(a, p) -> void:
+	var Nails = a.Nails
+	# Without the tree the second arm takes the place of the first
+	await wears(a, p)
+	check(p.graft.next() == p.graft, "without the tree a second arm only takes the place of the first arm")
+	Nails.open.append("arms")
+	var second = lay(a, p)
+	await frames(4)
+	p.camera.rotation.x = -0.75
+	await frames(4)
+	check("other hand" in p.graft.prompt(second), "with the tree the tag says where the second arm goes: %s" % p.graft.prompt(second))
+	await tap("use", 3)
+	p.camera.rotation.x = 0
+	var secs := 0.0
+	while p.graft2.how != "on" and secs < 4:
+		secs += 1 / 60.0
+		await frames(1)
+	await frames(10)
+	check(p.graft.how == "on" and p.graft2.how == "on" and p.holds.has("graft") and p.holds.has("graft_right"), "F puts the second arm on the right (%.1f s)" % secs)
+	var eyes: Transform3D = p.camera.global_transform.affine_inverse()
+	check((eyes * p.graft.tip).x < -0.1 and (eyes * p.graft2.tip).x > 0.1 and p.graft2.look.visible, "one fist on each side %s %s" % [eyes * p.graft.tip, eyes * p.graft2.tip])
+	check(p.stowed == 1.0 and not p.holds.can_you(Holds.SHOOT) and p.holds.can_you(Holds.DODGE | Holds.MOVE | Holds.JUMP), "and the gun is put away")
+	# Each mouse button is one fist
+	for of: Array in [["shoot", p.graft, p.graft2], ["aim", p.graft2, p.graft]]:
+		clear(a)
+		a.alive = 50
+		var e = dummy(a, p.position - p.basis.z * 1.8)
+		var was: Vector3 = e.position
+		var ammo: int = p.weapon().ammo
+		var had: Array = [blocks(of[1].arm), blocks(of[2].arm)]
+		p.stamina = 1.0
+		await frames(2)
+		await tap(of[0])
+		await frames(60)
+		check(not is_instance_valid(e) or e.position.distance_to(was) > 4, "%s: the enemy flies" % of[0])
+		check(blocks(of[1].arm) < had[0] and blocks(of[2].arm) == had[1] and p.weapon().ammo == ammo and p.aim == 0, "and only that fist wears down (%d, %d)" % [had[0] - blocks(of[1].arm), had[1] - blocks(of[2].arm)])
+	# Both together
+	for how: String in ["V", "both buttons"]:
+		clear(a)
+		a.alive = 50
+		var around := []
+		for k in 8:
+			around.append(dummy(a, p.position + Vector3(cos(k * TAU / 8), 0, sin(k * TAU / 8)) * 3.4))
+		p.stamina = 1.0
+		var had: Array = [blocks(p.graft.arm), blocks(p.graft2.arm)]
+		await frames(2)
+		if how == "V":
+			await tap("melee")
+		else:
+			Input.action_press("shoot")
+			await frames(3)
+			Input.action_press("aim")
+			await frames(3)
+		await frames(3)
+		check(p.graft.blow == "raised" and p.graft2.blow == "raised" and p.velocity.y > 2, "%s: both fists go up, and the player jumps" % how)
+		for key: String in ["shoot", "aim"]:
+			Input.action_release(key)
+		await frames(100)
+		var left: int = around.filter(func(e: Variant) -> bool: return is_instance_valid(e) and e.health > 0 and e.parts.is_empty() and not e.thrown).size()
+		check(left == 0, "and the slam throws everybody near (%d still stand)" % left)
+		check(blocks(p.graft.arm) < had[0] and blocks(p.graft2.arm) < had[1], "both arms wear down")
+	# Pockets need both hands, and the arms come back
+	p.kit.have.assign(["drone", ""])
+	await tap("kit1")
+	await frames(8)
+	check(p.kit.how == "drone" and not p.holds.has("graft_right") and not p.holds.has("graft"), "both hands for a drone out of the pocket")
+	await frames(110)
+	check(p.kit.how == "" and p.holds.has("graft_right") and p.holds.has("graft") and p.graft2.look.visible, "and then both arms are back")
+	# The left arm is gone: the right arm goes over, and the gun comes back
+	var right: int = blocks(p.graft2.arm)
+	p.graft.falls_off(Vector3(-2, 2, 0))
+	await frames(40)
+	check(p.graft2.how == "" and p.graft.how == "on" and blocks(p.graft.arm) == right and p.stowed < 0.1, "with the left arm gone the right arm goes to the left, and the gun is back (%.1f)" % p.stowed)
+	check(p.holds.can_you(Holds.SHOOT) and not p.holds.has("graft_right") and p.hands[0].get_node("right").visible, "and the gun shoots")
+	# F kept down takes the right arm off first
+	p.graft2.puts_on_at_once("brute")
+	for b in arms():
+		b.remove_from_group("arms")
+	await frames(20)
+	Input.action_press("use")
+	await frames(70)
+	Input.action_release("use")
+	check(p.graft2.how == "" and p.graft.how == "on", "F kept down takes the right arm off first")
+	# Until both arms are bones
+	p.graft2.puts_on_at_once("brute")
+	await frames(10)
+	for k in 30:
+		if p.graft2.how == "" and p.graft.how == "":
+			break
+		stand_at(a, p, Vector3(18, 0, 20)) # each blow throws the player back a step
+		p.stamina = 1.0
+		clear(a)
+		a.alive = 50
+		dummy(a, p.position - p.basis.z * 1.8)
+		await tap("aim" if p.graft2.how else "melee")
+		await frames(56)
+	await frames(30)
+	check(p.graft.how == "" and p.graft2.how == "" and not p.limbs.palm.visible and p.stowed == 0, "both arms break in the end, and the player has both hands and the gun (%s, %s, %.1f)" % [p.graft.how, p.graft2.how, p.stowed])
+	Nails.open.erase("arms")
