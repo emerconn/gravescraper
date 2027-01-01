@@ -395,10 +395,10 @@ func after(delta: float) -> void:
 			arena.play("stone_teeth", hole(randi() % MANY), randf_range(0.8, 1.2), 0)
 
 func about() -> Array:
-	return [Array(filled), thief, stolen]
+	return [Array(filled), thief, stolen, arena.loose.things.keys().filter(func(n: int) -> bool: return n in [900, 901])]
 
 func catch_up(v: Array) -> void:
-	if not arena.Coop.fits(v, [TYPE_ARRAY, TYPE_INT, TYPE_BOOL]) or v[0].size() != MANY or not v[0].all(func(on: Variant) -> bool: return on is bool):
+	if not arena.Coop.fits(v, [TYPE_ARRAY, TYPE_INT, TYPE_BOOL, TYPE_ARRAY]) or v[0].size() != MANY or not v[0].all(func(on: Variant) -> bool: return on is bool):
 		return
 	for i in MANY:
 		if v[0][i] and not filled[i]:
@@ -406,6 +406,9 @@ func catch_up(v: Array) -> void:
 	stolen = v[2]
 	if leads():
 		return
+	for n: int in [900, 901]: # a skull that another player took before this player came
+		if n not in v[3]:
+			arena.loose.goes(n)
 	if v[1] != thief or v[1] and not is_instance_valid(mask):
 		Arena.rid(mask)
 		mask = null

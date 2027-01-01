@@ -39,6 +39,7 @@ func use() -> void: pass # F went down while there was a prompt. For F kept down
 func does(_v: Array) -> void: pass # what a player did, on the machine that leads (`acts`). The values come from other computers: check each value
 func enemy_died(_e: Node3D) -> void: pass
 func shot(_what: Node, _at: Vector3, _damage: float, _dir: Vector3) -> void: pass # a shot, an arrow or the axe met a body with the meta "job" (`soft`), on the machine of the player who shot
+func met(_what: Object, _at: Vector3) -> void: pass # a bullet, a blade or a thrown thing has met something solid there (a wall, a lever), on the machine of the player who did that
 func blasted(_at: Vector3, _reach: float, _damage: int) -> void: pass # an explosion, on the machine that made the explosion
 func heated(_at: Vector3, _reach: float) -> void: pass # something hot: an explosion, a burning enemy, oil or petrol (`heat` in blaze.gd). May come on several machines
 func struck(_reach: float, _cuts: bool) -> void: pass # V lands, or the scythe (cuts)
@@ -192,6 +193,25 @@ func places(plan: Dictionary, taken: Dictionary, many: int, by_wall := false) ->
 		found.append(best)
 		taken[best] = Vector2i.ZERO
 	return found
+
+# The floor gets a real hole: the slab there is laid again in four pieces around the hole.
+func opens(hole: Rect2) -> void:
+	var root := get_parent()
+	for shape: CollisionShape3D in root.get_node("solid%d" % Arena.WORLD).get_children():
+		var size: Vector3 = shape.shape.size
+		var all := Rect2(shape.position.x - size.x / 2, shape.position.z - size.z / 2, size.x, size.z)
+		if shape.position.y > 0 or not is_equal_approx(size.y, Arena.SLAB_H) or not all.encloses(hole):
+			continue
+		for m in root.get_children():
+			if m is MeshInstance3D and m.position.is_equal_approx(shape.position) and m.mesh == Arena.box_mesh(size):
+				for r: Rect2 in [Rect2(all.position, Vector2(all.size.x, hole.position.y - all.position.y)), Rect2(Vector2(all.position.x, hole.end.y), Vector2(all.size.x, all.end.y - hole.end.y)),
+						Rect2(all.position.x, hole.position.y, hole.position.x - all.position.x, hole.size.y), Rect2(hole.end.x, hole.position.y, all.end.x - hole.end.x, hole.size.y)]:
+					if r.size.x > 0.01 and r.size.y > 0.01:
+						arena.builder.slab(root, r, m.material_override)
+				m.free()
+				break
+		shape.free()
+		return
 
 # Which way the wall beside a cell is, with free floor on the other three sides, or ZERO.
 static func wall_by(plan: Dictionary, at: Vector2i) -> Vector2i:

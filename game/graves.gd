@@ -107,25 +107,6 @@ func grave(here: Vector3, turn: float) -> void:
 	root.add_child(lamp)
 	lamps.append(lamp)
 
-# The floor gets a real hole: the slab there is laid again in four pieces around the hole.
-func opens(hole: Rect2) -> void:
-	var root := get_parent()
-	for shape: CollisionShape3D in root.get_node("solid%d" % Arena.WORLD).get_children():
-		var size: Vector3 = shape.shape.size
-		var all := Rect2(shape.position.x - size.x / 2, shape.position.z - size.z / 2, size.x, size.z)
-		if shape.position.y > 0 or not is_equal_approx(size.y, Arena.SLAB_H) or not all.encloses(hole):
-			continue
-		for m in root.get_children():
-			if m is MeshInstance3D and m.position.is_equal_approx(shape.position) and m.mesh == Arena.box_mesh(size):
-				for r: Rect2 in [Rect2(all.position, Vector2(all.size.x, hole.position.y - all.position.y)), Rect2(Vector2(all.position.x, hole.end.y), Vector2(all.size.x, all.end.y - hole.end.y)),
-						Rect2(all.position.x, hole.position.y, hole.position.x - all.position.x, hole.size.y), Rect2(hole.end.x, hole.position.y, all.end.x - hole.end.x, hole.size.y)]:
-					if r.size.x > 0.01 and r.size.y > 0.01:
-						arena.builder.slab(root, r, m.material_override)
-				m.free()
-				break
-		shape.free()
-		return
-
 # Loose earth, highest in the middle. half: how far the heap reaches from the middle, and how high.
 func heap(on: Node3D, middle: Vector3, half: Vector3, many: int) -> Node3D:
 	var root := Node3D.new()

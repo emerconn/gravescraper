@@ -35,6 +35,7 @@ func which() -> void:
 	check(bad.is_empty(), "no objective on floor 1, beside an old goal, or beside a boss %s" % [bad.slice(0, 4)])
 	none.erase("own")
 	print("  floors without an objective so far: %s" % [none])
+	check(none.is_empty(), "every other floor has an objective, and floors without any are: %s" % [none])
 	a.free()
 	a = null
 
@@ -417,3 +418,48 @@ func plays_skulls(a: Node3D, p: Node3D, job: Node3D) -> void:
 		check(job.placed() == i + 1 and not p.lug.holds(), "%d skulls are back" % job.placed())
 		await frames(90)
 	check(job.seen >= job.spots.size() - 1, "every eye in the wall is lit")
+
+func plays_nooses(a: Node3D, p: Node3D, job: Node3D) -> void:
+	check(job.at.size() >= 2, "%d gallows stand there" % job.at.size())
+	var stand := func(i: int) -> Vector3: return job.roots[i].global_transform * Vector3(1.05, 0.05, 1.75)
+	stands_before(p, job.lever_at(0), stand.call(0))
+	await frames(4)
+	Input.action_press("use")
+	await frames(3)
+	Input.action_release("use")
+	check(job.t[0] >= 0 and job.plates[0].disabled, "the lever opens the trapdoor")
+	for k in 60 * 5:
+		await physics_frame
+		if job.t[0] < 0:
+			break
+	check(job.t[0] < 0 and job.hung == 0 and not job.plates[0].disabled, "nobody stood there, so nobody counts, and the trapdoor shuts again")
+	for n in 5:
+		var i: int = n % job.at.size()
+		for k in 60 * 12:
+			await physics_frame
+			a.slay_all()
+			if job.t[i] < 0:
+				break
+		var here: Vector3 = job.to_global(job.at[i])
+		var e = dummy(a, here)
+		stands_before(p, job.lever_at(i), stand.call(i))
+		await frames(4)
+		check(job.prompt() == "[F] HANG THE ENEMY", "an enemy on trapdoor %d: %s" % [i, job.prompt()])
+		if n == 1:
+			p.camera.rotation.x = -atan2(p.camera.global_position.y - job.lever_at(i).y, 1.15)
+			Input.action_press("shoot")
+			await frames(3)
+			Input.action_release("shoot")
+		else:
+			Input.action_press("use")
+			await frames(3)
+			Input.action_release("use")
+		await frames(100)
+		check(is_instance_valid(e) and e.health > 0 and e.parts and e.parts[0].global_position.y > here.y + 0.75 and e.sinews and e.sinews.how == "hangs", "the enemy hangs and kicks, %.2f over the floor, %s" % [e.parts[0].global_position.y - here.y if is_instance_valid(e) and e.parts else 0.0, e.sinews.how if is_instance_valid(e) and e.sinews else "nothing"])
+		check(job.hung == n + 1, "%d enemies hanged" % job.hung)
+	for i in job.at.size(): # after the end every trapdoor shuts again
+		for k in 60 * 12:
+			await physics_frame
+			if job.t[i] < 0:
+				break
+	check(job.t.all(func(s: float) -> bool: return s < 0), "and every trapdoor is shut again")
