@@ -569,6 +569,8 @@ func light_fuse() -> void:
 
 # The chain hangs from under the bomb, and the end of the chain scrapes over the floor behind the convict.
 func drag_chain(delta: float) -> void:
+	if not is_instance_valid(links): # the carrier has come apart in this very step (a blast in the free fall)
+		return
 	var from: Vector3 = e.pieces[mine[0]].mesh.global_transform * Vector3(0.1, -0.5, 0.25)
 	var jumps := not trail or trail[0].distance_to(from) > 3
 	if jumps:
