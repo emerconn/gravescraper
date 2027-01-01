@@ -1097,7 +1097,7 @@ func _process(delta: float) -> void:
 			end_lobby()
 	yew.step(delta)
 	hear(delta)
-	arena.air.ambient_light_energy = GLOOM # city.gd puts the light back
+	arena.air.ambient_light_energy = GLOOM + 0.45 * yew.up # city.gd puts the light back
 	clear_eyes(delta)
 	if landed and randf() < delta * (0.9 if how != "death" else 3.5):
 		crumble(2 if how != "death" else 5, 0.4)

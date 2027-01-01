@@ -20,11 +20,11 @@ The user (issue 7): the tree mostly unlocks options, with one branch for each bu
 
 ## Add something
 
-- **A new thing on the tree** is a line in `ALL` (`nails.gd`) and a place in `HANGS` (`yew.gd`). `after` names what has to hang there first, always on the same branch.
+- **A new thing on the tree** is a line in `ALL` (`nails.gd`) and a picture in `shape` (`yew.gd`). `after` names what has to hang there first, always on the same branch. The place comes from that alone (`lays_out`): beside each other what needs nothing, and under each thing what needs the thing. A new branch also needs a place in `LIMBS`.
 - **A new upgrade** is also a line in `perks.gd` with `grown = true`, and **a new twist** a line in `TWISTS` (`floors.gd`) with `grown = true`. Without `grown` an upgrade or a twist is open from the first climb, and that is right for most new things.
 - **Everything that was in the game before the tree** is open from the first climb: 22 upgrades, 5 twists, every gun and soda. New guns and floors stay open as well, unless there is a reason.
 - **What the player can do with something found on a floor** can hang there too: the branch WINGS (the user, 2026-12-31: "put the wings on the skill tree") brings beats, a dive and a gust for a gargoyle's wings, and `wings.gd` asks `Nails.has`. Without the branch the wings still have to be worth taking.
-- **Two things for everything on 3 and 4, and for the hook** (the branch POCKETS; the user, 2026-12-31: "there should be stuff for every single consumable, including the zip line. things that improve consumables, and things that add to the consumables"): the lower thing of each pair makes the consumable better, the upper thing adds something new. What each does is in [pockets](pockets.md). A new consumable needs two lines in `ALL`, two places in `HANGS`, a pair in `grows` and a line in `pocket` (`yew.gd`); the suite counts.
+- **Two things for everything on 3 and 4, and for the hook** (the branch POCKETS; the user, 2026-12-31: "there should be stuff for every single consumable, including the zip line. things that improve consumables, and things that add to the consumables"): the lower thing of each pair makes the consumable better, the upper thing adds something new. What each does is in [pockets](pockets.md). A new consumable needs two lines in `ALL` and a line in `pocket` (`yew.gd`); the suite counts.
 - **TWO ARMS** on THE BUTCHER: a second brute's arm, see [graft](graft.md).
 - **What an upgrade does** is a function in `knacks.gd`, called with one line from where the effect happens. `player.knacks` is there for every player.
 
@@ -50,16 +50,18 @@ The user (issue 7): the tree mostly unlocks options, with one branch for each bu
 
 ## The place
 
-- **Behind the player's head** (`STANDS`), and the player walks around the tree and looks back: behind the tree lie the grave, the fence, the tower, the sky and the moon. Before that the player looked the other way, at a facade that filled the whole picture.
-- **The light** (`LIGHTS`): cold lamps behind the crown draw the edges, a little cold light comes from the front, and the lantern by the nails is the only warm light on the ground. Every bought thing has a flame.
-- **No orange walls** (`goes_down` in `city.gd`): the shader of the towers paints the glow of the streets on every wall near the ground, for a player who looks down from the tower. From the cemetery the walls behind the tree were flat orange (2026-12-31).
+- **Two steps** (`near`, `view`; the user, 2026-12-31: "hard to see the tree, see the upgrades, read the text", and the tree will hold far more one day): first the whole tree with a sign on each branch, which says how much is the player's and how much the player can buy. A click leads up to one branch. There the other branches are gone (`twigs`), a lantern shines, the city behind is out of focus (`soft`), and each thing has a tag with name and price. A and D lead to the next branch, Esc back. The eyes fit every branch alone, however much hangs there, and the words stand beside the branch, or below a wide one (`is_wide`).
+- **What needs something else first hangs on the chain of that thing, under a padlock** (`hangs`; the user missed a "visual indicator"), and is made of iron. With the last nail the padlock springs off, the chain glows, and the thing gets a colour. With the mouse on a locked thing, everything that has to come first lights up (`needed` in `sways`).
+- **Every sign is nailed to wood** (POCKETS once hung in the air), and the suite looks for that wood.
+- **Dark mist stands behind the tree** (`mist`), or lit windows shine between the things.
+- **Behind the player's head** (`STANDS`), and the player walks around the tree and looks back: behind the tree lie the grave, the fence, the tower, the sky and the moon.
+- **The light** (`LIGHTS`): cold lamps behind the crown draw the edges, light from the front gives everything a colour, and each branch has a lantern. Every bought thing has a candle.
+- **No orange walls** (`goes_down` in `city.gd`): the shader of the towers paints the glow of the streets on every wall near the ground, for a player who looks down from the tower.
 - **The name of the game** goes up on the ropes meanwhile, or the letters hang in the crown.
 - **Only before a climb and after a climb** (`bars` in `pages.gd`; the user, 2026-12-31): in the pause of a running climb there's no tab, and `tree` in the console shows no tree.
 - **The way there** is the tab THE DEAD TREE, a door and no page (`door` in `pages.gd`), so `names` stays the list of pages. The tab glows while the player can pay for something. Who has set VIEW MOVEMENT to nothing is there at once.
 - **Built when the player first goes there**, hidden otherwise: no frame and no light is lost in the menu.
-- **The branch POCKETS is the crown**: one bough to each side, and a fork for each pair. So the player stands further back than before (`AWAY`, `LOOKS_AT`), and the letters of the title go up further (`lifted`). `pocket` measures each thing and hangs all of the things there at one size, also things made with `Arena.batch`, which are no `MeshInstance3D`.
-- **The branch WINGS** grows out of the end of COLD STORAGE, high up on the right (`grows`): on the left the words on the display covered the wings.
-- **What the player reads** is only about the thing under the mouse, in three lines. Everything else says what the thing is without words: colour and flame for what the player owns, pale in the moonlight with a price for the rest, no price for what the branch hasn't grown to yet.
+- **What a thing does** stands on the display for the thing under the mouse (`says`).
 - **THE HANGED MAN** starts with the rope and nothing else on purpose: a kit costs something, so no kit is the right choice every time.
 
 ## Sound

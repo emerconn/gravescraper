@@ -33,7 +33,7 @@ func table() -> void:
 	for id: String in Nails.ALL:
 		var of: Dictionary = Nails.ALL[id]
 		cost += of.price
-		if of.on not in Nails.BRANCHES or of.has("after") and Nails.ALL[of.after].on != of.on or id not in a.hud.Grave.Yew.HANGS:
+		if of.on not in Nails.BRANCHES or of.has("after") and Nails.ALL[of.after].on != of.on:
 			lost.append(id)
 		if Nails.name_of(id).length() > 24 or Nails.what_of(id).length() > 88 or id in a.Perks.ALL and Nails.what_of(id).length() > 42:
 			long.append(id)
@@ -196,15 +196,8 @@ func place() -> void:
 			break
 	check(yew.up >= 1 and yew.visible and yew.things.size() == 49 and yew.stones.size() == 2 and grave.pages.page == "MENU", "the player stands before the tree, with a stone for each climb")
 	check(not grave.writing.any(func(n: Node3D) -> bool: return n.visible), "no writing of the grave is in the way")
-	var seen := []
+	# First the whole tree: the mouse finds each branch, and a click leads up to the branch. There the mouse finds everything that hangs there (the user, 2026-12-31: "hard to see the upgrades, read the text")
 	var size: Vector2 = root.get_visible_rect().size
-	for id: String in yew.things:
-		grave.pointer = grave.eye.unproject_position(yew.to_global(yew.things[id].at))
-		await frames(1)
-		if yew.over != id or not Rect2(Vector2.ZERO, size).has_point(grave.pointer):
-			seen.append([id, yew.over, grave.pointer])
-	check(seen.is_empty(), "the mouse finds everything that hangs there %s" % [seen])
-	# Nothing hangs behind the name of a branch (COLD SHOULDER did, behind GUNS, and the user couldn't see the snowflake, 2026-12-31)
 	var on_screen := func(of: Node3D) -> Rect2:
 		var all := Rect2()
 		for m: GeometryInstance3D in ([of] if of is GeometryInstance3D else []) + of.find_children("*", "GeometryInstance3D", true, false):
@@ -215,24 +208,63 @@ func place() -> void:
 				var dot: Vector2 = grave.eye.unproject_position(m.global_transform * box.get_endpoint(k))
 				all = all.expand(dot) if all.has_area() or k else Rect2(dot, Vector2.ZERO)
 		return all
+	var lost := []
 	var covered := []
-	for id: String in yew.things:
-		for part: String in ["dark", "tag"]:
-			var shape: Rect2 = on_screen.call(yew.things[id][part])
-			for name: String in yew.planks:
-				var hides: Rect2 = shape.intersection(on_screen.call(yew.planks[name]))
-				if shape.has_area() and hides.get_area() > shape.get_area() * 0.04:
-					covered.append([id, part, name, snappedf(hides.get_area() / shape.get_area(), 0.01)])
-	var sized: int = yew.things.keys().filter(func(id: String) -> bool: return on_screen.call(yew.things[id].dark).has_area()).size()
-	check(sized == yew.things.size() and yew.planks.size() == Nails.BRANCHES.size() - 1, "everything in the tree and every name but KITS has a size %s" % [[sized, yew.things.size(), yew.planks.keys()]])
-	check(covered.is_empty(), "nothing in the tree hangs behind the name of a branch %s" % [covered])
+	var small := []
+	check(yew.spans.size() == Nails.BRANCHES.size() and yew.order().size() == Nails.BRANCHES.size(), "every branch of the tree has a place and a sign (%d)" % yew.spans.size())
+	for branch: String in yew.order():
+		var middle: Vector2 = yew.spans[branch].get_center()
+		grave.pointer = grave.eye.unproject_position(yew.to_global(Vector3(middle.x, middle.y, yew.FRONT if branch != "kits" else yew.KITS.z)))
+		await frames(1)
+		if yew.over != branch or not Rect2(Vector2.ZERO, size).has_point(grave.pointer):
+			lost.append([branch, yew.over, grave.pointer])
+		yew.uses(branch)
+		await frames(110)
+		var tags := {}
+		for id: String in yew.things:
+			if Nails.ALL[id].on != branch:
+				continue
+			grave.pointer = grave.eye.unproject_position(yew.to_global(yew.things[id].at))
+			await frames(1)
+			if yew.over != id or not yew.things[id].tag.is_visible_in_tree():
+				lost.append([id, yew.over, grave.pointer])
+			tags[id] = on_screen.call(yew.things[id].paper)
+			if not Rect2(Vector2.ZERO, size).grow(1).encloses(tags[id]):
+				lost.append([id, "tag off the screen", tags[id]])
+			if tags[id].size.y < size.y * 0.03 or yew.things[id].price.text == "":
+				small.append([id, tags[id].size])
+		for id: String in tags:
+			for other: String in tags:
+				if id < other and tags[id].intersection(tags[other]).get_area() > tags[id].get_area() * 0.12:
+					covered.append([id, other])
+		if not on_screen.call(yew.planks[branch].name).intersects(Rect2(Vector2.ZERO, size)):
+			lost.append([branch, "no sign"])
+		yew.steps_back()
+		await frames(110)
+	check(lost.is_empty(), "the mouse finds every branch, and close up everything on the branch %s" % [lost])
+	check(small.is_empty() and covered.is_empty(), "each thing has a tag that is big enough to read, and no tag covers another tag %s %s" % [small, covered])
+	# No sign hangs in the air (POCKETS did): behind each sign there is wood
+	var wood: Array = []
+	for m: Node in yew.get_children():
+		wood.append_array(m.get_meta("boxes") if m.has_meta("boxes") else [])
+	var loose: Array = yew.LIMBS.reduce(func(all: Array, l: Array) -> Array: return all + l[2], []).filter(func(branch: String) -> bool:
+		var back: Vector3 = yew.planks[branch].at
+		return not wood.any(func(b: Array) -> bool:
+			var in_box: Vector3 = (b[0].affine_inverse() * Vector3(back.x, yew.spans[branch].end.y - 0.62, 0.0)).abs() * 2
+			return in_box.x < b[1].x + 0.3 and in_box.y < b[1].y + 0.3 and in_box.z < b[1].z + 0.3))
+	check(loose.is_empty(), "every sign is nailed to the wood %s" % [loose])
+	# What something else has to come before hangs on a chain under a padlock, and the lock goes with the last nail
+	yew.freshens()
+	var locks: Array = yew.things.keys().filter(func(id: String) -> bool: return yew.things[id].lock.visible != (Nails.ALL[id].has("after") and not Nails.in_reach(id)))
+	check(locks.is_empty() and yew.things.rites.lock.visible and not yew.things.chute.lock.visible, "a padlock hangs on everything that needs another thing first %s" % [locks])
+	yew.goes_to("evictor")
 	yew.over = "trip"
 	yew.uses("trip")
 	yew.uses("chute")
 	check(Nails.has("chute") and not Nails.has("trip") and Nails.nails == 1, "a click pays for what the branch has grown to, and for nothing else")
-	check(not yew.things.chute.own.visible, "the nails go in one by one")
+	check(not yew.things.chute.fire.visible and yew.things.chute.price.text != "YOURS", "the nails go in one by one")
 	await frames(90)
-	check(yew.things.chute.own.visible and yew.things.missile.tag.visible and not yew.things.rites.tag.visible, "then the thing hangs there in colour")
+	check(yew.things.chute.fire.visible and yew.things.chute.price.text == "YOURS" and yew.things.missile.price.text == "5 NAILS" and yew.things.rites.price.text == "LOCKED", "then the thing is the player's, and a candle burns")
 	yew.hits()
 	yew.hits()
 	await frames(320)
@@ -240,7 +272,10 @@ func place() -> void:
 	for i in 3:
 		yew.hits()
 	check(Nails.open.is_empty() and yew.stones.is_empty(), "three blows cut everything down")
-	yew.closes()
+	yew.steps_back()
+	check(yew.near == "" and yew.wants, "Esc leads back from a branch to the whole tree")
+	yew.steps_back()
+	check(not yew.wants, "and from there into the grave")
 	for i in 300:
 		await frames(1)
 		if yew.up <= 0:
