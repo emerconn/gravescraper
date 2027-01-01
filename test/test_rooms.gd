@@ -918,6 +918,52 @@ func vaults() -> void:
 					gets["%s, Space %.1f m before the wall, %.2f m aside" % ["runs" if run else "walks", early, aside]] = (p.position - pane).snappedf(0.1)
 				await frames(20)
 	check(gets.is_empty(), "24 jumps at a window, early and beside the middle, all end behind the window %s" % [gets])
+	# A window with holes in the sill: the player still gets through, and nothing hangs over nothing (the user, 2026-12-31)
+	var cracked: Array = all.keys().filter(func(c: Vector2i) -> bool: return c != cell and a.holes.may_fall(c)).slice(0, 7)
+	var stuck := []
+	var shelves := 0
+	var left_of := []
+	for k in cracked.size():
+		var s: Dictionary = all[cracked[k]]
+		var glass: Vector3 = a.cell_center(cracked[k].x, cracked[k].y) + up + Vector3.UP * 2.0
+		a.shell.break_saint(cracked[k], s.out)
+		for n in 3 if k % 2 else 2:
+			a.holes.hits(glass - s.out * (1.0 - n * 0.55) + s.out.cross(Vector3.UP) * (0.35 * (k % 3 - 1)) + Vector3.DOWN * (1.15 + 0.2 * (n % 2)), 0.3 + 0.05 * k, s.out)
+		await frames(20)
+		if a.map[cracked[k]] != "#":
+			continue
+		left_of.append(s.teeth.keys())
+		for i in 64:
+			var block: int = i % 8 + 8 * (3 + 16 * (i / 8))
+			shelves += int(a.holes.gone.has(cracked[k]) and a.holes.gone[cracked[k]][block] == 1 and a.holes.gone[cracked[k]][block + 8] == 2 and a.holes.blocks.get_pixelv(a.holes.dot(cracked[k], block + 8)).r < 0.5)
+		for run: bool in [false, true]:
+			p.velocity = Vector3.ZERO
+			p.stamina = 1.0
+			p.position = glass - s.out * 3.0 + Vector3.DOWN * 1.95
+			p.rotation.y = atan2(-s.out.x, -s.out.z)
+			p.camera.rotation.x = 0.0
+			await frames(6)
+			Input.action_press("forward")
+			if run:
+				Input.action_press("sprint")
+			var took := 0
+			while took < 150 and (p.position - glass).dot(s.out) < 1.2:
+				await physics_frame
+				took += 1
+				if (glass - p.position).dot(s.out) < 2.3:
+					Input.action_press("jump")
+				if (glass - p.position).dot(s.out) < 1.8:
+					Input.action_release("jump")
+				if took % 50 == 0: # once more, from the rubble
+					Input.action_press("jump")
+			for key: String in ["forward", "sprint", "jump"]:
+				Input.action_release(key)
+			if took >= 150:
+				stuck.append([k, run, (p.position - glass).snappedf(0.1)])
+			await frames(20)
+	check(cracked.size() > 3 and stuck.is_empty(), "%d windows with holes in the sill let the player through %s" % [cracked.size(), stuck])
+	check(shelves == 0, "and no top of a sill hangs where the wall below is gone (%d)" % shelves)
+	check(left_of.any(func(l: Array) -> bool: return l.size() < 5) and left_of.any(func(l: Array) -> bool: return l.size() > 1), "glass stays in whole stone, and goes with the stone %s" % [left_of])
 	var crates: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "c" and [-3, -2, -1, 1, 2, 3].all(func(k: int) -> bool: return a.map.get(c + Vector2i(k, 0)) == "."))
 	if crates.is_empty():
 		crates = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "c" and [-2, -1, 1, 2].all(func(k: int) -> bool: return a.map.get(c + Vector2i(k, 0)) == "."))
@@ -940,6 +986,24 @@ func vaults() -> void:
 	Input.action_release("jump")
 	check(p.hurdle.how == "" and p.velocity.y > 1, "and Space alone is a jump, as ever")
 	await frames(60)
+	# What is left of a broken door never swings through a wall, or through a saint on the wall (the user, 2026-12-31)
+	var near_of := func(c: Vector2i) -> Array:
+		var all_boxes := []
+		for k in 9:
+			all_boxes.append_array(a.level.get_meta("walls", {}).get(c + Vector2i(k % 3 - 1, k / 3 - 1), []))
+		return all_boxes
+	var hinged: Array = a.shell.doors.keys().filter(func(c: Vector2i) -> bool: return not a.shell.doors[c].broken and a.shell.left_hanging(c) >= 0)
+	var through := []
+	for k in hinged.size():
+		a.shell.break_door(hinged[k], a.shell.doors[hinged[k]].along * (1 - k % 2 * 2))
+	for step in 60 * 5:
+		await physics_frame
+		if step % 5 == 0:
+			for c: Vector2i in hinged:
+				var d: Dictionary = a.shell.doors[c]
+				if d.hangs >= 0 and a.Shell.meets_stone(d, d.hangs, d.angle * 0.97, near_of.call(c)):
+					through.append([c, step, snappedf(d.angle, 0.01), d.room])
+	check(hinged.size() > 1 and through.is_empty(), "%d torn leaves swing and come to rest without going through a wall %s" % [hinged.size(), through.slice(0, 4)])
 	# The wall with the window falls
 	var other: Vector2i = all.keys().filter(func(c: Vector2i) -> bool: return not all[c].broken and a.holes.may_fall(c))[0]
 	a.holes.falls(other, all[other].out)

@@ -41,6 +41,7 @@ const PICTURES := [
 
 static var made := {} # window: [colours and how rough, slopes and lead, what falls on the floor], as pictures for the graphics chip
 static var paints := {}
+static var skins := {} # window: the picture and the colours, for what stays in the stone
 static var sheet: Image # all windows beside each other, 32 blocks each, for the big windows in the outer wall (shell.gd)
 static var all_beside: ImageTexture
 
@@ -54,6 +55,7 @@ static func pictures(window: int) -> Array:
 		var wall := Image.create_empty(128, 128, true, Image.FORMAT_RGB8)
 		made[window] = [ImageTexture.create_from_image(dark), ImageTexture.create_from_image(dark), ImageTexture.create_from_image(wall)]
 		Arena.Gore.later(draw.bind(window), func(all: Array) -> void:
+			skins[window] = all[0]
 			for k in 3:
 				made[window][k].update(all[k])
 			if sheet:
@@ -241,3 +243,126 @@ static func blurred(sharp: Image) -> Image:
 		out.blit_rect(soft, Rect2i(0, k * high, 128, high), Vector2i(0, k * high))
 	out.generate_mipmaps()
 	return out
+
+# --- A broken window ---
+
+const SIDES := ["left", "right", "above", "below"]
+const TEETH := {wide = [0.014, 0.055], long = [1.0, 5.0], longer = [8.0, 18.0], often = 0.44} # share of the way around the window, and blocks from the stone to the tip
+
+static var splinter: Arena.Paint # glass and lead, block by block. Each corner says how much light comes through
+
+static func shard_paint() -> Arena.Paint:
+	if not splinter:
+		splinter = Arena.Paint.new()
+		splinter.sets({forged = 1.0, still = 0.0})
+	return splinter
+
+# What stays in the stone: pointed teeth of the very picture that was there, all around, and the lead between the pieces a little longer, for everything breaks beside the lead. The first broken windows
+# were twelve flat squares that stood askew in the opening ("dont look realistic or immersive", the user, 2026-12-31). Nothing floats: what doesn't hang on the stone isn't there.
+# Gives the arrays of a mesh for each of SIDES, and for the splinters that lie on the sill. Runs on the other thread.
+static func teeth(picture: Image, salt: int) -> Dictionary:
+	var dice := Arena.seeded(salt)
+	var all := [] # the teeth: from, tip, to, how long
+	var from := 0.0
+	while from < 1.0:
+		var wide := dice.randf_range(TEETH.wide[0], TEETH.wide[1])
+		var long: Array = TEETH.longer if dice.randf() < TEETH.often else TEETH.long
+		all.append([from, from + wide * dice.randf_range(0.15, 0.85), from + wide, dice.randf_range(long[0], long[1])])
+		from += wide
+	var kept := {}
+	for y in TALL:
+		for x in WIDE:
+			var at := Vector2(x - WIDE / 2.0 + 0.5, y + 0.5)
+			var beside := half(at.y) - absf(at.x)
+			if beside < 0:
+				continue
+			var turn := fposmod(Vector2(at.x / WIDE * 2, (at.y - TALL * 0.45) / TALL * 2).angle() / TAU, 1.0)
+			for t: Array in all:
+				if turn <= t[2]:
+					var long: float = t[3] * clampf((turn - t[0]) / (t[1] - t[0]) if turn < t[1] else (t[2] - turn) / (t[2] - t[1]), 0, 1)
+					var far := minf(beside, at.y)
+					var c := picture.get_pixel(x, TALL - 1 - y)
+					if far < long + (2.6 if c.a > 0.4 else 0.0):
+						kept[Vector2i(x, y)] = ["below" if at.y < beside else "above" if at.y > SPRINGS + 4 else "left" if at.x < 0 else "right", c, far < 1.2]
+					break
+	var made := {}
+	for side: String in SIDES:
+		var here := {}
+		var queue := kept.keys().filter(func(c: Vector2i) -> bool: return kept[c][0] == side and kept[c][2])
+		for c: Vector2i in queue:
+			here[c] = kept[c][1]
+		while queue:
+			var c: Vector2i = queue.pop_back()
+			for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if c + way in kept and c + way not in here and kept[c + way][0] == side:
+					here[c + way] = kept[c + way][1]
+					queue.append(c + way)
+		if here:
+			var mesh := Shape.new()
+			for c: Vector2i in here:
+				mesh.block(c, here, Transform3D(Basis(), Vector3(-0.5, -1, 0)))
+			made[side] = mesh.arrays()
+	var lies := Shape.new()
+	for k in dice.randi_range(7, 11): # on the sill
+		var bit := {}
+		var long := dice.randi_range(3, 7)
+		var of := Vector2i(dice.randi_range(1, WIDE - 9), dice.randi_range(1, 30))
+		var thin := dice.randf_range(0.35, 1.0)
+		for y in long:
+			for x in maxi(roundi((long - y) * thin), 1):
+				bit[Vector2i(x, y)] = picture.get_pixel(of.x + x, TALL - 1 - of.y - y)
+		var flat := Basis(Vector3.UP, dice.randf() * TAU) * Basis(Vector3.RIGHT, PI / 2 + dice.randf_range(-0.05, 0.05))
+		var spot := Vector3(dice.randf_range(-0.34, 0.34), 0.03 + 0.001 * k, dice.randf_range(0.1, 0.72) * (k % 2 * 2 - 1))
+		for c: Vector2i in bit:
+			lies.block(c, bit, Transform3D(flat, spot))
+	made.lies = lies.arrays()
+	return made
+
+# A mesh out of flat blocks.
+class Shape:
+	const THICK := 0.014 # metres to each side
+	var points := PackedVector3Array()
+	var ways := PackedVector3Array()
+	var colours := PackedColorArray()
+	var looks := PackedVector2Array()
+	var order := PackedInt32Array()
+
+	# c: which block, of: all blocks. The sides between two blocks are never seen.
+	func block(c: Vector2i, of: Dictionary, at: Transform3D) -> void:
+		var size := Vector2(1.0 / WIDE, 1.0 / 32.0)
+		var low := Vector2(c) * size
+		var high := low + size
+		var skin: Color = of[c]
+		var lead := skin.a > 0.4
+		var thick := THICK * (1.35 if lead else 1.0)
+		var look := Vector2(0.45 if lead else -0.4, 0.5 if lead else 0.1)
+		var colour := Color(skin, 1.0) if not lead else Color("2a2a30")
+		var face := func(a: Vector3, b: Vector3, d: Vector3, e: Vector3, way: Vector3) -> void:
+			var n := points.size()
+			for p: Vector3 in [a, b, d, e]:
+				points.append(at * p)
+				ways.append(at.basis * way)
+				colours.append(colour)
+				looks.append(look)
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				order.append(n + k)
+		face.call(Vector3(low.x, high.y, thick), Vector3(high.x, high.y, thick), Vector3(high.x, low.y, thick), Vector3(low.x, low.y, thick), Vector3.BACK)
+		face.call(Vector3(high.x, high.y, -thick), Vector3(low.x, high.y, -thick), Vector3(low.x, low.y, -thick), Vector3(high.x, low.y, -thick), Vector3.FORWARD)
+		if c + Vector2i.RIGHT not in of:
+			face.call(Vector3(high.x, high.y, thick), Vector3(high.x, high.y, -thick), Vector3(high.x, low.y, -thick), Vector3(high.x, low.y, thick), Vector3.RIGHT)
+		if c + Vector2i.LEFT not in of:
+			face.call(Vector3(low.x, high.y, -thick), Vector3(low.x, high.y, thick), Vector3(low.x, low.y, thick), Vector3(low.x, low.y, -thick), Vector3.LEFT)
+		if c + Vector2i.UP not in of: # below: the picture counts from the foot
+			face.call(Vector3(low.x, low.y, thick), Vector3(high.x, low.y, thick), Vector3(high.x, low.y, -thick), Vector3(low.x, low.y, -thick), Vector3.DOWN)
+		if c + Vector2i.DOWN not in of:
+			face.call(Vector3(low.x, high.y, -thick), Vector3(high.x, high.y, -thick), Vector3(high.x, high.y, thick), Vector3(low.x, high.y, thick), Vector3.UP)
+
+	func arrays() -> Array:
+		var all := []
+		all.resize(Mesh.ARRAY_MAX)
+		all[Mesh.ARRAY_VERTEX] = points
+		all[Mesh.ARRAY_NORMAL] = ways
+		all[Mesh.ARRAY_COLOR] = colours
+		all[Mesh.ARRAY_TEX_UV] = looks
+		all[Mesh.ARRAY_INDEX] = order
+		return all

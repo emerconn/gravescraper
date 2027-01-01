@@ -189,6 +189,8 @@ func lets_go(cell: Vector2i, way: Vector3, all := true) -> void:
 	for m: MultiMeshInstance3D in hung():
 		unhook(m, cell, func(b: Array) -> bool: return b[3].a < 0 and gone.call(b[1].origin), way) # less than 0: against a wall, and not on a walkway over the wall
 	goes_out(Vector3i(cell.x, 0, cell.y), way, gone)
+	if arena.shell:
+		arena.shell.teeth_go(cell, gone, way)
 	if not all:
 		arena.stains.strips(cell)
 	if way:

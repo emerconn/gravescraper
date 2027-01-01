@@ -159,8 +159,8 @@ func finds_top(way: Vector3, aside: Vector3, far: float) -> bool:
 		if not up or up.normal.y < 0.95 or up.position.y - stood > TALL:
 			return false
 		bar = up.position
-		for deep: float in [0.15, 0.7]: # stone on both sides of the opening
-			var middle := bar + out * deep + Vector3.UP * 0.7
+		for deep: float in [0.15, 0.7, 1.2]: # stone on both sides of the opening
+			var middle := Vector3(bar.x, maxf(bar.y + 0.7, stood + 1.5), bar.z) + out * deep
 			var sides := [right, -right].map(func(to_side: Vector3) -> float: return middle.distance_to(arena.ray(middle, middle + to_side * 2, Arena.WORLD).get("position", Vector3.INF)))
 			if sides[0] + sides[1] < BROAD:
 				gap = sides[0] + sides[1]
@@ -169,6 +169,16 @@ func finds_top(way: Vector3, aside: Vector3, far: float) -> bool:
 		if bar.y < me.position.y + (0.3 if not gap else -0.1) or not gap and eye.distance_to(hit.position) > far:
 			return false
 		wide = 0.08
+		if gap: # a window with holes in the sill is a window still: the highest stone that is left counts, and the last
+			hit.position += right * (center - (hit.position - me.position).dot(right))
+			for k in range(1, int((WIDE + 0.2) / 0.15)):
+				var on: Dictionary = lid.call(0.08 + k * 0.15)
+				if on and on.position.y - stood > TALL: # stone as high as the player's chest and higher
+					return false
+				if on:
+					wide = 0.08 + k * 0.15
+					bar.y = maxf(bar.y, on.position.y)
+			return wide < WIDE
 		while wide < WIDE + 0.2:
 			var on: Dictionary = lid.call(wide + 0.15)
 			if not on or absf(on.position.y - bar.y) > 0.12:

@@ -210,6 +210,8 @@ static func is_thick(box: Array) -> bool:
 func loses(cell: Vector2i, way: Vector3) -> void:
 	if cell in saints:
 		break_saint(cell, way, false)
+		saints[cell].bare = true
+		teeth_go(cell, func(_at: Vector3) -> bool: return true, way)
 		return
 	if arena.bowels:
 		arena.bowels.tears_out(cell)
@@ -431,7 +433,7 @@ func glows_near(eyes: Vector3) -> void:
 	if nearest:
 		halo.position = nearest.at + nearest.out * 0.6 * signf((here - nearest.at).dot(nearest.out)) + Vector3.UP * 0.2
 
-# In the colours of the glass, and some pieces stay in the lead.
+# In the colours of the glass.
 func shatters(cell: Vector2i, way: Vector3) -> void:
 	var s: Dictionary = saints[cell]
 	var middle: Vector3 = arena.cell_center(cell.x, cell.y) + Vector3.UP * 2.0
@@ -446,14 +448,55 @@ func shatters(cell: Vector2i, way: Vector3) -> void:
 		b.fastest = 8.5
 		b.life = 1.4
 		b.smallest = 0.3
-	var stays := []
-	for k in 9:
-		var at := Vector2(0.4 * (1 if k % 2 else -1), randf_range(-0.9, 0.7)) if k < 6 else Vector2(randf_range(-0.35, 0.35), -0.93)
-		var size := Vector3(randf_range(0.08, 0.2), randf_range(0.1, 0.34), 0.03)
-		stays.append([Transform3D(Basis.looking_at(s.out).rotated(s.out, randf_range(-0.6, 0.6)), middle + side * at.x + Vector3.UP * at.y), size, Arena.matte(Color(colours.pick_random()).darkened(0.35))])
-	Arena.batch(get_parent(), stays)
+	puts_teeth(cell)
 	arena.play("saint_glass", to_global(middle), randf_range(0.9, 1.2))
 	arena.player.rattle(clampf(0.5 - to_global(middle).distance_to(arena.player.position) / 20, 0, 0.35))
+
+# What of a broken church window stays in the stone (teeth in stained.gd).
+func puts_teeth(cell: Vector2i) -> void:
+	var s: Dictionary = saints[cell]
+	s.teeth = {}
+	var skin: Variant = Arena.Dressing.Stained.skins.get(s.kind)
+	if not skin:
+		return
+	Arena.Gore.later(Arena.Dressing.Stained.teeth.bind(skin, hash([arena.tower_seed, cell, "teeth"])), func(made: Dictionary) -> void:
+		if not is_instance_valid(self) or not is_inside_tree() or s.get("bare"):
+			return
+		var side: Vector3 = s.out.cross(Vector3.UP)
+		for name: String in made:
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[name])
+			var m := Arena.shown(mesh, Arena.Dressing.Stained.shard_paint())
+			m.transform = Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), arena.cell_center(cell.x, cell.y) + Vector3.UP * (2.0 if name != "lies" else 1.0))
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(m)
+			s.teeth[name] = m
+		if arena.shell == self:
+			teeth_go(cell, func(at: Vector3) -> bool: return arena.holes.is_gone(cell, to_global(at)), Vector3.ZERO))
+
+# The stone around a broken window has lost blocks, and the glass goes that hung on the blocks. gone: whether the block there is gone.
+func teeth_go(cell: Vector2i, gone: Callable, way: Vector3) -> void:
+	if cell not in saints:
+		return
+	var teeth: Dictionary = saints[cell].get("teeth", {})
+	var middle: Vector3 = arena.cell_center(cell.x, cell.y) + Vector3.UP * 2.0
+	var side: Vector3 = saints[cell].out.cross(Vector3.UP)
+	for name: String in teeth.keys():
+		var holds: Array = {left = [side * -0.6, side * -0.6 + Vector3.UP * 0.5, side * -0.6 - Vector3.UP * 0.6], right = [side * 0.6, side * 0.6 + Vector3.UP * 0.5, side * 0.6 - Vector3.UP * 0.6],
+			above = [Vector3.UP * 1.1, Vector3.UP * 0.9 + side * 0.4, Vector3.UP * 0.9 - side * 0.4], below = [Vector3.DOWN * 1.1, Vector3.DOWN * 1.1 + side * 0.35, Vector3.DOWN * 1.1 - side * 0.35],
+			lies = [-1, 1].map(func(k: int) -> Vector3: return Vector3.DOWN * 1.1 + saints[cell].out * 0.45 * k)}[name]
+		if not holds.any(func(at: Vector3) -> bool: return gone.call(middle + at)):
+			continue
+		var m: Node3D = teeth[name]
+		teeth.erase(name)
+		if way:
+			var at := to_global(middle + (holds[0] as Vector3) * 0.7)
+			arena.only_here(func() -> void:
+				var b = arena.burst(at, Color(Arena.Dressing.Stained.GLASS.values().pick_random()).lightened(0.15), 12, 0.06)
+				b.direction = way
+				b.fastest = 3.5
+				b.life = 1.2)
+		m.queue_free()
 
 # The hole a broken pane leaves, with the splinters that stay in the frame.
 func open_pane(p: Dictionary) -> void:
@@ -748,9 +791,39 @@ func left_hanging(at: Vector2i) -> int:
 	var k := hash([arena.tower_seed, number, at, "hinge"]) % 10
 	return k % 2 if k < 6 else -1
 
+# How far a torn leaf can swing to each side before wood meets stone, a saint or whatever else stands on the wall beside the door: [least, most], in radians. The leaf once swung right through
+# the wall and through the saint beside the door (the user, 2026-12-31).
+func room_for(d: Dictionary, i: int) -> Array:
+	var near := []
+	for what: String in ["walls", "crates"]:
+		for k in 9:
+			near.append_array(get_parent().get_meta(what, {}).get(d.cell + Vector2i(k % 3 - 1, k / 3 - 1), []))
+	var far := [0.0, 0.0]
+	for side in 2:
+		while far[side] < 1.8 and not meets_stone(d, i, (far[side] + 0.08) * (side * 2 - 1), near):
+			far[side] += 0.08
+	return [-maxf(far[0], 0.2), maxf(far[1], 0.2)]
+
+static func meets_stone(d: Dictionary, i: int, angle: float, near: Array) -> bool:
+	for tilt: float in [0.0, HANGS * 1.35]:
+		var leaf: Transform3D = d.node.transform * leaf_at(i, angle, tilt, DOOR.y - 0.35)
+		for k in 15: # not beside the hinge, where wood and stone always touch
+			var at: Vector3 = leaf * Vector3(DOOR.x / 2 * [0.5, 0.75, 1.0][k % 3], lerpf(0.9, DOOR.y - 0.05, k / 3 / 4.0), 0)
+			for b: Array in near:
+				var off: Vector3 = (b[0] as Transform3D).affine_inverse() * at
+				if absf(off.x) < b[1].x / 2 and absf(off.y) < b[1].y / 2 and absf(off.z) < b[1].z / 2:
+					return true
+	return false
+
 # A leaf on one hinge: swings out, back, and comes to rest crooked. A player or an enemy who pushes past sets the leaf swinging again.
 func dangles(d: Dictionary, delta: float) -> void:
 	var leaf: MeshInstance3D = d.leaves[d.hangs]
+	if d.room.is_empty():
+		if not get_parent().has_meta("dressed"):
+			return
+		d.room = room_for(d, d.hangs)
+		d.goal = clampf(d.goal, d.room[0] * 0.85, d.room[1] * 0.85)
+		d.rests = absf(d.goal - d.angle) < 0.01
 	if Engine.get_physics_frames() % 6 == 0:
 		var middle: Vector3 = leaf.global_transform * Vector3(DOOR.x / 4, 1.1, 0)
 		for who: Node3D in arena.near(middle, 0.9) + ([arena.player] if arena.player.position.distance_to(middle - Vector3.UP * 1.1) < 0.9 else []):
@@ -766,9 +839,9 @@ func dangles(d: Dictionary, delta: float) -> void:
 	d.leans += ((HANGS - d.tilt) * 34 - d.leans * 2.2) * delta
 	d.angle += d.turns * delta
 	d.tilt += d.leans * delta
-	if absf(d.angle) > 1.8: # against the frame
+	if d.angle < d.room[0] or d.angle > d.room[1]: # against the wall
 		arena.play("frame_bang", leaf.global_position + Vector3.UP, 0.92, lerpf(-16, 0, smoothstep(1.0, 8.0, absf(d.turns))))
-		d.angle = 1.8 * signf(d.angle)
+		d.angle = clampf(d.angle, d.room[0], d.room[1])
 		d.leans += absf(d.turns) * 0.12
 		d.turns *= -0.4
 	elif before * d.turns < 0 and absf(d.angle - d.goal) > 0.12: # at each end of the swing the hinge groans
@@ -782,8 +855,9 @@ func hangs_on(d: Dictionary, way: float) -> void:
 	d.hangs = left_hanging(d.cell)
 	if d.hangs >= 0:
 		d.leaves[d.hangs].mesh = torn_leaves[look.name]
-		d.goal = 1.2 * way
-		d.angle = d.angle + d.ajar
+		d.room = room_for(d, d.hangs)
+		d.goal = clampf(1.2 * way, d.room[0] * 0.85, d.room[1] * 0.85)
+		d.angle = clampf(d.angle + d.ajar, d.room[0], d.room[1])
 		d.turns = 11.0 * way
 		d.tilt = 0.0
 		d.leans = 0.0
@@ -1234,6 +1308,7 @@ func as_left(all: Array) -> void:
 		if c in saints:
 			saints[c].broken = true # before the glass is there (dress in builder.gd)
 			lets_through(saints[c])
+			puts_teeth(c)
 	for k in 3:
 		for c: Vector2i in all[2 + k]:
 			if c in veils: # before the cloth hangs there (dress in builder.gd)
@@ -1251,7 +1326,7 @@ func as_left(all: Array) -> void:
 			poses(d)
 			d.hangs = left_hanging(c) if k == 0 else -1
 			if d.hangs >= 0:
-				d.merge({goal = 1.2, angle = 1.2, tilt = HANGS, turns = 0.0, leans = 0.0, rests = true}, true)
+				d.merge({goal = 1.2, angle = 1.2, tilt = HANGS, turns = 0.0, leans = 0.0, rests = true, room = []}, true) # the walls are bare still, and say later how much room there is
 				d.leaves[d.hangs].transform = leaf_at(d.hangs, d.angle, d.tilt, DOOR.y - 0.35)
 				d.leaves[d.hangs].mesh = torn_leaves[look.name]
 				d.leaves[d.hangs].show()

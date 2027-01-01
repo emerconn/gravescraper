@@ -264,7 +264,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 				elif plan[at] == "#":
 					var before := d.boxes.size()
 					var sides := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].map(func(way: Vector2i) -> bool:
-						return plan[at + way] != "#" and taken.get(at + way) != -way) # nothing behind a shop
+						return plan[at + way] not in "#D" and taken.get(at + way) != -way) # nothing behind a shop, nor in a doorway: a saint once stood where the door swings
 					d.wall(middle, sides)
 					walls[at] = d.boxes.slice(before)
 					for i in 4: # no banner through a walkway along the wall (the user)
@@ -317,6 +317,8 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 	var glass := d.saints.values().filter(func(s: Dictionary) -> bool: return s.glass and not s.broken).map(func(s: Dictionary) -> Array: return s.glass)
 	if glass:
 		Arena.batch(root, glass)
+	if d.lives and root.has_node("bowels"):
+		root.get_node("bowels").comes_alive(d.lives)
 	if d.grates and not b.how.has("dark"):
 		var vents := Vents.new()
 		vents.name = "vents"

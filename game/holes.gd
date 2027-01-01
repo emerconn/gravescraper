@@ -292,12 +292,19 @@ func takes(cell: Vector2i, i: int) -> void:
 	if arena.coop: # one after the other, so that the others mostly have nothing to add
 		compares[cell] = Engine.get_physics_frames() + CALM + arena.coop.net.me * 20
 	bits[cell][i >> 1 & 3 | i >> 4 << 2 & 28 | i >> 8 << 5] &= ~(1 << bit_of(i))
-	blocks.set_pixelv(dot(cell, i), Color.WHITE)
+	marks(cell, i, Color.WHITE)
 	var corner := Vector3(i % N.x, i / N.x % N.y, i / (N.x * N.y))
 	if cell not in reach or not reach[cell].has_point(corner + Vector3.ONE / 2):
 		var block := AABB(corner, Vector3.ONE)
 		reach[cell] = reach.get(cell, block).merge(block)
 		wider[cell] = true
+
+# A sill is a little higher than the wall below. What reaches into the air over a block or under a block goes with that block: else the top of a sill hung over nothing like a shelf (the user, 2026-12-31).
+func marks(cell: Vector2i, i: int, as_: Color) -> void:
+	blocks.set_pixelv(dot(cell, i), as_)
+	for to: int in [N.x, -N.x]:
+		if clampi(i / N.x % N.y + signi(to), 0, N.y - 1) != i / N.x % N.y and gone[cell][i + to] == 2:
+			blocks.set_pixelv(dot(cell, i + to), as_)
 
 # Flesh grows together again (bowels.gd): one block is back.
 func mends(cell: Vector2i, i: int) -> void:
@@ -305,7 +312,7 @@ func mends(cell: Vector2i, i: int) -> void:
 	gone[cell][i] = 0
 	lumps[cell][l] += 1
 	bits[cell][l] |= 1 << bit_of(i)
-	blocks.set_pixelv(dot(cell, i), Color.BLACK)
+	marks(cell, i, Color.BLACK)
 	firm.erase(cell)
 	solid(cell)
 	bores(cell)
@@ -721,6 +728,12 @@ func solid(cell: Vector2i) -> void:
 	there.resize(left.size())
 	for i in there.size():
 		there[i] = int(left[i] * 2 >= maxi(most[i], 1) or frame and left[i] * 4 > most[i]) # a post is thin, so a lump of a post is solid as long as the lump holds anything up (`drops`)
+	if has_window(cell): # the opening stays as wide and as high as in a whole wall (SOLID_ROUND in shell.gd). The stones of the arch filled the lumps, and nobody fitted through a damaged window
+		var along_z: bool = arena.level.get_meta("saints")[cell].out.x != 0
+		for i in there.size():
+			var l := Vector3i(i % ROUGH.x, i / ROUGH.x % ROUGH.y, i / (ROUGH.x * ROUGH.y))
+			if (l.z if along_z else l.x) in [1, 2] and l.y > 1 and l.y < 6:
+				there[i] = 0
 	if cell in stood and stood[cell] == there or cell not in stood and there.count(1) == most.size() - most.count(0): # most shots take some blocks, but not half a lump
 		return
 	stood[cell] = there.duplicate()
