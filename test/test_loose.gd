@@ -602,6 +602,18 @@ func in_the_hand() -> void:
 	await tap("use")
 	await frames(30)
 	check(not p.lug.holds() and a.loose.things.values().any(func(b: Variant) -> bool: return is_instance_valid(b) and b.get_meta("thing") == "brick" and b.global_position.distance_to(p.position) < 2.5), "F puts the brick down again")
+	# The bell hangs from the handle, and F rings the bell (the user, 2026-12-31)
+	await picks_up(a, p, "bell")
+	var high: Vector3 = p.camera.global_transform.affine_inverse() * p.limbs.palm.global_position - p.camera.global_transform.affine_inverse() * p.lug.look.global_position
+	check(high.y > 0.08 and absf(high.x) < 0.06, "the left glove holds the bell by the handle, over the bell %s" % high)
+	var far = dummy(a, p.position + Vector3(4, 0, -17))
+	far.called = p.position + Vector3(20, 0, 0)
+	await tap("use")
+	await frames(4)
+	check(p.lug.kind == "bell" and p.lug.rang < 0.3 and far.pacing > 1.2 and far.called == Vector3.INF, "F rings the bell, the bell stays in the hand, and an enemy 17 m away hurries to the player")
+	far.queue_free()
+	p.lug.let_go()
+	await frames(4)
 	await picks_up(a, p, "sink")
 	before = p.weapon().ammo
 	await tap("shoot", 3)

@@ -36,6 +36,7 @@ The suites are `throws` (`test_loose.gd`) and, with a friend, `loose` (`test_coo
 
 - **`thing` is the last line in `grabs.gd`**, because things lie everywhere: an urn beside the warhead once took F away from the warhead.
 - **Two holds** in `holds.gd`: `lug` for the left hand, `load` for both hands with the gun away. V throws, with both hands full the trigger, too. F puts the thing down, so nothing is bought by accident with a sink in the hands.
+- **What has a handle hangs from the handle** (`grip` in `THINGS`, `grip_of`; the user, 2026-12-31): the bell and the lantern. F rings the bell (`rings`): every enemy within `RING.reach` hurries to the player, and enemies still to come come sooner. V throws the bell, as before.
 - **The weight** (`kg`) says how far the thing swings on the spring, how long the arm winds up, how fast the thing flies (`full_speed`), how slowly the player walks and how much breath a throw costs.
 - **The throw** goes to where the player looks, a little higher the further away that is, plus half of the player's run.
 

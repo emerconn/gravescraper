@@ -13,6 +13,7 @@ const COMES := 0.26 # seconds from the floor into the hand
 const WINDS := [0.15, 0.24] # seconds the arm goes back, with nothing and with fifteen kilos,
 const GOES := 0.07 # and then forward, until the thing leaves the hand
 const TEACHES := 3
+const RING := {again = 0.55, reach = 34.0, hurry = 1.5, lasts = 6.0} # seconds until the next ring, metres that the dead hear the bell in the player's hand, and how much faster the dead come for so many seconds
 
 var me: CharacterBody3D
 var arena: Node3D
@@ -26,6 +27,7 @@ var fists: Array = [] # both gloves, for a thing that takes both hands
 var from := Transform3D() # where the thing lay
 var t := 0.0
 var wind := -1.0 # seconds since the player began to throw
+var rang := 9.0 # seconds since the player rang the bell
 var swing: RefCounted # the weight of the thing on the arm
 var at := Transform3D() # where the thing is, in the world
 var speed := Vector3.ZERO # how fast the hand is, for a friend who sees the thing go
@@ -87,6 +89,9 @@ func let_go() -> void:
 func use() -> void:
 	if wanted(): # the place that the thing belongs to (skulls.gd)
 		arena.job.takes_use()
+	elif kind == "bell" and wind < 0:
+		if t > COMES and rang > RING.again:
+			rings()
 	elif t > 0.2 and wind < 0:
 		puts_down(me.velocity * 0.6 - me.basis.z * 0.9)
 
@@ -103,9 +108,27 @@ func wanted() -> String:
 func says() -> String:
 	if wanted():
 		return wanted()
+	if kind == "bell":
+		return "[F] Ring   [V] Throw" if t > 0.3 and arena.hud.learnt("tolled") < TEACHES else ""
 	if arena.hud.learnt("pitched") >= TEACHES or t < 0.3:
 		return ""
 	return "[V] Throw   [F] Put down"
+
+# F with the bell in the hand (the user, 2026-12-31): two strokes, and every enemy who hears the bell comes to the player, also the enemies who were still to come.
+func rings() -> void:
+	rang = 0.0
+	arena.hud.learn.call("tolled")
+	arena.play_for_all("hand_bell", at.origin, randf_range(0.97, 1.03), 2)
+	arena.noise.made(at.origin, RING.reach, arena.coop.net.me if arena.coop else -1)
+	for e: Node3D in arena.near(at.origin, RING.reach):
+		if arena.is_ours(e) and e.health > 0 and e.rising <= 0 and not e.parts and e.lives_here() and e.kind not in ["crow", "leech", "gargoyle", "floater"]:
+			if e.at_bell <= 0:
+				e.called = Vector3.INF
+			e.lost = 0.0
+			e.pacing = RING.hurry
+			e.pacing_left = RING.lasts
+	me.arms.speed += Vector3(0, -0.5, 0.2)
+	me.neck.speed.z += 0.25
 
 # --- Out of the hand ---
 
@@ -187,6 +210,9 @@ func step(delta: float) -> void:
 	if not holds():
 		return
 	t += delta
+	if rang < 0.26 and rang + delta >= 0.26: # the clapper comes back
+		arena.play_for_all("hand_bell", at.origin, randf_range(0.93, 0.98), 0)
+	rang += delta
 	var kg: float = Loose.about(kind).kg
 	if both and (Input.is_action_just_pressed("melee") or Input.is_action_just_pressed("shoot")) and not arena.over:
 		winds()
@@ -236,7 +262,11 @@ func show_at(_base: Vector3, _delta: float) -> void:
 		tilt = Vector3(-1.0, 0, 0) + tilt * 0.5
 	if wind >= 0 and not both:
 		tilt.x += 0.9 * smoothstep(0, 1, minf(wind / back(), 1))
-	at = Transform3D(eyes.basis * Basis.from_euler(tilt), eyes * pose())
+	var grip := grip_of()
+	if grip: # hangs from the fist, and swings around the fist
+		tilt = Vector3(tilt.x * 0.6, 0.35, tilt.z + 0.75 * sin(rang * 24.0) * exp(-rang * 4.5))
+	at = Transform3D(eyes.basis * Basis.from_euler(tilt), eyes * (pose() + Vector3.UP * grip))
+	at.origin -= at.basis.y * grip
 	var there := from.interpolate_with(at, smoothstep(0, COMES, t))
 	if t < COMES:
 		at = there
@@ -250,8 +280,15 @@ func show_at(_base: Vector3, _delta: float) -> void:
 			h.position = here.origin + Vector3(side * (minf(size.x, 0.62) / 2 + 0.035), 0.02, 0.05)
 			h.rotation = Vector3(0.5, side * 0.3, side * -0.35)
 
-# The left glove, under and beside the thing.
+# How far over the middle the handle of the thing is, 0 for a thing without a handle. The glove once held the bell from below like a brick (the user, 2026-12-31).
+func grip_of() -> float:
+	var about := Loose.about(kind)
+	return about.grip - Loose.size_of(kind).y / 2 if about.has("grip") else 0.0
+
+# The left glove: around the handle, or under and beside the thing.
 func fist() -> Transform3D:
+	if grip_of() and is_instance_valid(look):
+		return me.limbs.clenched(look.global_transform * Vector3(0, grip_of(), 0), -me.camera.global_basis.z)
 	var size := Loose.size_of(kind) if holds() else Vector3.ONE * 0.2
 	var eyes: Transform3D = me.camera.global_transform
 	var where: Vector3 = look.global_position if is_instance_valid(look) else eyes * HELD[0][0]
