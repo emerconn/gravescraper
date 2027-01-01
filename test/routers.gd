@@ -36,6 +36,7 @@ func _initialize() -> void:
 		Net.join(Net.writes("127.0.0.1:%d" % Host.us.port, "", Host.us.secret))
 		if args[2] == "upnp":
 			net = Net.us
+			check(await until(func() -> bool: return FileAccess.file_exists(args[1] + "/router.up"), 20), "the router is on") # on a busy machine the game asked before the router was there
 			Host.us.ask()
 			check(await until(func() -> bool: return ["code"] in news, 12) and Host.us.outside() == OUTSIDE + ":27415", "the router opens the next door, because another computer has the first door: %s %s" % [Host.us.outside(), Host.Door.why])
 		else:
@@ -266,6 +267,7 @@ func routes() -> void:
 		search.join_multicast_group("239.255.255.250", "lan")
 		web = TCPServer.new()
 		web.listen(5000)
+		FileAccess.open(OS.get_cmdline_user_args()[1] + "/router.up", FileAccess.WRITE).close()
 	while search.get_available_packet_count() > 0:
 		var q: String = search.get_packet().get_string_from_ascii()
 		if q.begins_with("M-SEARCH") and "InternetGatewayDevice:1" in q:

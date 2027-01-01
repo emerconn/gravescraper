@@ -163,7 +163,7 @@ func note(at: String) -> void:
 	var f := FileAccess.open(notes + "/%d.%s" % [who, at], FileAccess.WRITE)
 	var tags: Array = c.roll.keys()
 	tags.sort()
-	f.store_string(var_to_str({wave = a.wave, tower = a.tower_seed, tags = tags, health = tags.map(func(t: int) -> int: return c.roll[t].health), whose = tags.map(func(t: int) -> int: return c.roll[t].whose),
+	f.store_string(var_to_str({wave = a.wave, tower = a.tower_seed, tags = tags, health = tags.map(func(t: int) -> int: return c.roll[t].health), whose = tags.map(func(t: int) -> int: return c.roll[t].whose), turns = tags.map(func(t: int) -> int: return c.roll[t].turns), there = c.standing().keys(),
 		kinds = tags.map(func(t: int) -> String: return c.roll[t].kind), gone = tags.map(func(t: int) -> int: return c.gone_of(c.roll[t])), flies = tags.map(func(t: int) -> bool: return not c.roll[t].parts.is_empty() or c.roll[t].flags & c.LIMP != 0), places = tags.map(func(t: int) -> Vector3: return chest_of(c.roll[t])),
 		picked = a.Floors.picked, next = a.next != null, mates = c.mates.size(), left = -1 if a.goal else a.to_spawn, over = a.over}))
 	f.close()
@@ -217,12 +217,12 @@ func same(at: String, but := -1) -> void:
 		for k in 3:
 			var mine: Dictionary = await noted(who, "%s %d" % [at, k])
 			var from_friend: Dictionary = await noted(i, "%s %d" % [at, k])
-			var off := mine.keys().filter(func(key: String) -> bool: return key not in ["mates", "places", "flies"] and mine[key] != from_friend.get(key))
+			var off := mine.keys().filter(func(key: String) -> bool: return key not in ["mates", "places", "flies", "turns", "there"] and mine[key] != from_friend.get(key))
 			if not off and range(mine.places.size()).any(func(n: int) -> bool: return not mine.flies[n] and not from_friend.flies[n] and mine.places[n].y > a.floor_y(mine.wave) - 0.3 and mine.places[n].distance_to(from_friend.places[n]) > {"crow": 4.0, "boss": 2.4, "hurler": 2.4, "climber": 3.0, "wheel": 6.0}.get(mine.kinds[n], 1.2)): # zombies walk on, and one of the players sees a zombie move a little later
 				off = ["places"]
 			if k == 0 or off.size() < best[0].size():
 				best = [off, mine, from_friend]
-		check(best[0].is_empty(), "%s: sees the same as %s, %d zombies%s" % [at, ["ONE", "TWO", "THREE", "FOUR"][i], best[1].tags.size(), "".join(best[0].map(func(key: String) -> String: return "\n     %s: %s and %s" % [key, best[1][key], best[2].get(key)]))])
+		check(best[0].is_empty(), "%s: sees the same as %s, %d zombies%s" % [at, ["ONE", "TWO", "THREE", "FOUR"][i], best[1].tags.size(), "".join(best[0].map(func(key: String) -> String: return "\n     %s: %s and %s" % [key, best[1][key], best[2].get(key)] + ("" if key != "whose" else ", handed on %s and %s times, standing %s and %s" % [best[1].turns, best[2].get("turns"), best[1].there, best[2].get("there")])))])
 	await wait(0.3)
 	a.coop.think = 0.5
 	if a.timer == INF: # or another floor has begun

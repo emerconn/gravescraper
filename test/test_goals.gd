@@ -182,8 +182,11 @@ func wages() -> void:
 			died[e.tag] = true
 			a.slay(e)
 		check(a.score > first and g.purse == pays, "%s: a parasite and a raised zombie pay, and take the pay of no other enemy" % kind)
+		var purse: int = g.purse
 		for k in 60 * 200:
 			await physics_frame
+			paid += purse - g.purse # some die without the test: over the edge, or in fire
+			purse = g.purse
 			if k % 25 == 0:
 				for e in get_nodes_in_group("enemies"):
 					if e.tag not in died and e.tag not in g.marks and e.health > 0 and e.rising <= 0:
@@ -192,8 +195,9 @@ func wages() -> void:
 						var left: int = g.purse
 						a.slay(e)
 						kills += 1
-						paid += int(g.purse < left) # not what comes on top on any floor: a parasite and a raised zombie
+						paid += left - g.purse # not what comes on top on any floor: a parasite and a raised zombie
 						after = after + 1 if a.score == had else 0
+						purse = g.purse
 						break
 			if after > 25:
 				break

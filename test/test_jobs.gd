@@ -424,9 +424,9 @@ func plays_graves(a: Node3D, p: Node3D, job: Node3D) -> void:
 		await frames(2)
 		if i == 0: # a dead body, and F
 			a.slay(e)
-			for k in 60 * 4:
+			for k in 60 * 8:
 				await physics_frame
-				if not is_instance_valid(e): # the body burst, or rotted away: another one
+				if not is_instance_valid(e) or k % 90 == 89: # the body burst, rotted away or slid too far: another one
 					e = dummy(a, here + job.roots[i].basis * Vector3(-1.6, 0, 0))
 					a.slay(e)
 				stands_before(p, e.position, here + ((e.position - here) * Vector3(1, 0, 1)).normalized() * 2.7 + Vector3.UP * 0.05)

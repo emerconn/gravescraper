@@ -773,7 +773,7 @@ func free_again() -> bool:
 		order("throw")
 	if not await lives_again():
 		return false
-	while p.holds.now().any(func(h: String) -> bool: return h not in ["axe", "graft", "graft_right"]) or p.fall.how or p.edge.how or p.flight.how:
+	while p.holds.now().any(func(h: String) -> bool: return h not in ["axe", "graft", "graft_right", "handless"]) or p.fall.how or p.edge.how or p.flight.how:
 		await step()
 		if a.over:
 			return true
@@ -782,8 +782,9 @@ func free_again() -> bool:
 				for k in 5:
 					await tap_key("use", 2)
 					await steps(4)
-			elif p.holds.has("staff") or p.holds.has("doll"): # with no enemy left only R, or V kept down, puts the staff away
-				await tap_key("reload")
+			elif p.holds.has("staff") or p.holds.has("doll"): # with no enemy left only R, or V kept down, puts the staff away. With a pistol only V, because R reloads the pistol
+				var turn := (clock - from) / 20 % 2
+				await tap_key(["reload", "melee"][turn], [3, 50][turn])
 			elif p.holds.has("club"): # and V kept down drops the arm
 				await tap_key("melee", 50)
 			else:
@@ -953,6 +954,28 @@ func back_to_normal(also := false) -> void:
 		print("   MANY nodes in the game: ", a.game.get_child_count())
 	left_behind("after a minute")
 
+# The floor with the broken stairs: only the lift goes up (lift.gd), and the bot looked for stairs until the time was over.
+func rides_up(n: int) -> void:
+	var from := clock
+	while a.wave == n:
+		await step()
+		if a.over:
+			return
+		if dying():
+			await lives_again()
+			return
+		if a.lift and a.lift.mood == "waits" and (clock - from) % 30 == 0:
+			order("lift")
+		elif (clock - from) % 240 == 0: # a crowd makes the lift slow
+			a.slay_all()
+		if clock - from > 60 * 200:
+			wrong("the lift doesn't bring you up", "mood %s, %.1f m" % [a.lift.mood if a.lift else "none", a.lift.high if a.lift else 0.0])
+			order("floor %d" % (n + 1))
+			return
+	let_all_go()
+	climbed += 1
+	note("RODE UP to %d" % a.wave)
+
 # Whether the player stands free and has a way to the stairs, and only the bot doesn't get there.
 func wanders(n: int) -> bool:
 	var way: Array = a.path(p.position, stairs_foot(a, n))
@@ -964,6 +987,9 @@ func climbs() -> void:
 		return
 	var from := clock
 	var n: int = a.wave
+	if a.lift:
+		await rides_up(n)
+		return
 	on_stairs = false
 	var i := 0
 	var aside_until := 0
