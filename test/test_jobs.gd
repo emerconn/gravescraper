@@ -124,6 +124,14 @@ func stands_before(p: Node3D, there: Vector3, from: Vector3) -> void:
 	p.rotation.y = atan2(-off.x, -off.z)
 	p.camera.rotation.x = -0.2
 
+# Which way out of a place is free for so many metres.
+func free_side(a: Node3D, there: Vector3, far := 3.6, from := 1.3) -> Vector3:
+	for k in 16:
+		var way := Vector3.BACK.rotated(Vector3.UP, k * TAU / 16)
+		if not a.ray(there + Vector3.UP * 1.3 + way * from, there + Vector3.UP * 1.3 + way * far, a.SOLID) and a.map.get(a.cell_of(there + way * far), " ") in ".S":
+			return way
+	return Vector3.BACK
+
 # --- What a player does for each objective ---
 
 func plays_altars(a: Node3D, p: Node3D, job: Node3D) -> void:
@@ -154,3 +162,57 @@ func plays_altars(a: Node3D, p: Node3D, job: Node3D) -> void:
 			Input.action_release("use")
 			await frames(3)
 		check(job.burning() == i + 1 or job.done, "%d altars burn" % job.burning())
+
+# Shoots at a place from there, a little way off, until `until` says so.
+func shoots_at(a: Node3D, job: Node3D, there: Vector3, damage: float, until: Callable, most := 60) -> void:
+	for k in most:
+		if until.call():
+			return
+		var from := there + Vector3(0, 1, 3)
+		var found: Dictionary = a.player.shots.trace((there - from).normalized(), 0, from, 6.0)
+		if found.wall:
+			a.worm.shot(found.what, found.end, damage, (there - from).normalized())
+		await frames(3)
+
+func plays_roots(a: Node3D, p: Node3D, job: Node3D) -> void:
+	a.slay_all()
+	var b: Vector3 = job.to_global(job.at[0])
+	a.blaze.heat(b, 2.0) # fire alone does nothing to a wet root
+	await frames(30)
+	check(job.burnt[0] == 0 and job.whole(0) > 0.8 and job.line().begins_with("TOO WET"), "a wet root doesn't burn: %s" % job.line())
+	for k in 60 * 9: # and grows back
+		await physics_frame
+	check(job.whole(0) == 1, "the arms are whole again (%.2f)" % job.whole(0))
+	for i in job.at.size():
+		var here: Vector3 = job.to_global(job.at[i])
+		var drum: Vector3 = job.to_global(job.drums[i])
+		stands_before(p, drum, drum + Vector3(0, 0.05, 1.3))
+		await frames(5)
+		check(job.prompt() != "", "a torch at drum %d: %s" % [i, job.prompt()])
+		for tries in 4:
+			if p.lug.kind != "brand":
+				a.slay_all()
+				Input.action_press("use")
+				await frames(4)
+				Input.action_release("use")
+				await frames(10)
+		check(p.lug.kind == "brand", "the torch is in the player's hand (%s, %s)" % [p.grabs.what, p.holds.on.keys()])
+		await frames(30)
+		for arm in job.ARMS:
+			if i == 1 and arm < 6: # by hand
+				continue
+			await shoots_at(a, job, here + job.hulls[i].get_child(arm).position, 45.0, func() -> bool: return job.left[i][arm] <= 0.05, 20)
+		if i == 1:
+			for k in 14:
+				stands_before(p, here, here + free_side(a, here) * 1.6 + Vector3.UP * 0.05)
+				job.struck(2.5, k % 2 == 0)
+				await frames(4)
+		check(job.whole(i) < 0.3, "the arms of root %d are off (%.2f)" % [i, job.whole(i)])
+		stands_before(p, here, here + free_side(a, here) * 3.2 + Vector3.UP * 0.05)
+		p.camera.rotation.x = -0.35
+		await frames(2)
+		p.lug.winds()
+		await frames(60)
+		check(job.burnt[i] > 0, "the torch burns the stump")
+		await frames(int(60 * 7.8))
+		a.slay_all()

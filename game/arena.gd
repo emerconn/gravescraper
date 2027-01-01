@@ -1882,6 +1882,8 @@ func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") ->
 	worm.blasted(at, reach, damage)
 	if bowels:
 		bowels.blasted(at, reach, damage)
+	if job and not job.done:
+		job.blasted(at, reach, damage)
 	if damage >= 50:
 		shakes(at, reach)
 	if rush.bell and not rush.deafens and rush.bell.middle().distance_to(at) < reach and damage >= 50:

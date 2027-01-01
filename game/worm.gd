@@ -701,6 +701,9 @@ func shot(what: Variant, at: Vector3, damage: float, dir: Vector3) -> bool:
 	if is_instance_valid(what) and what is Node and what.has_meta("giant"): # flesh that is no enemy, too (colossus_hand.gd)
 		what.get_meta("giant").shot(what, at, damage, dir)
 		return true
+	if is_instance_valid(what) and what is Node and what.has_meta("job") and arena.job: # a part of the floor's objective (job.gd)
+		arena.job.shot(what, at, damage, dir)
+		return true
 	if arena.bowels and arena.bowels.shot(what, at, damage, dir): # flesh as well
 		return true
 	if not is_instance_valid(what) or not what is Node or not what.has_meta("worm"):

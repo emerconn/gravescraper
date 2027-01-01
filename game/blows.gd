@@ -163,6 +163,8 @@ func blow_lands() -> void:
 	me.body.speed.z -= 1.0
 	me.neck.speed += Vector3(-1.2, 0.5, -0.9)
 	arena.rush.swung(MELEE.reach)
+	if arena.job and not arena.job.done:
+		arena.job.struck(MELEE.reach, false)
 	if me.weapon().stats.has("bayonet"):
 		me.smith.stab(tired)
 		return
@@ -294,6 +296,8 @@ func reap(s: Dictionary, cut: int) -> void:
 	var way := me.camera.global_basis * sweep(cut)
 	var normal := (me.camera.global_basis * sweep(cut).cross(Vector3.FORWARD)).normalized()
 	arena.rush.swung(s.reach)
+	if arena.job and not arena.job.done:
+		arena.job.struck(s.reach, true)
 	arena.worm.beaten(s.reach + 0.6, s.damage)
 	arena.ropes.slashed(me.camera.global_position, -me.camera.global_basis.z, s.reach)
 	if arena.shell:

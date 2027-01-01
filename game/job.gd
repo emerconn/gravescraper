@@ -38,6 +38,10 @@ func prompt() -> String: return "" # what F does here, "[F] LIGHT THE CANDLES", 
 func use() -> void: pass # F went down while there was a prompt. For F kept down ask `holds_on()` in `runs`
 func does(_v: Array) -> void: pass # what a player did, on the machine that leads (`acts`). The values come from other computers: check each value
 func enemy_died(_e: Node3D) -> void: pass
+func shot(_what: Node, _at: Vector3, _damage: float, _dir: Vector3) -> void: pass # a shot, an arrow or the axe met a body with the meta "job" (`soft`), on the machine of the player who shot
+func blasted(_at: Vector3, _reach: float, _damage: int) -> void: pass # an explosion, on the machine that made the explosion
+func heated(_at: Vector3, _reach: float) -> void: pass # something hot: an explosion, a burning enemy, oil or petrol (`heat` in blaze.gd). May come on several machines
+func struck(_reach: float, _cuts: bool) -> void: pass # V lands, or the scythe (cuts)
 func ends() -> void: pass # the moment the objective is done: the big show, on every machine
 func after(_delta: float) -> void: pass # every step from then on
 func shown() -> bool: return since > 1.5 # after the end: whether the player has seen what there is to see, and the next floor may come
@@ -141,6 +145,13 @@ func holds_on() -> bool:
 func takes_use() -> void:
 	using = true
 	use()
+
+# What shots meet: [where, size] for each box. Shots at such a body arrive in `shot`. Nobody stands on the body, and nobody is stopped by the body.
+func soft(on: Node3D, all: Array) -> StaticBody3D:
+	var body := Arena.hard(on, all)
+	body.collision_layer = Arena.ENEMY
+	body.set_meta("job", true)
+	return body
 
 # Whether the player stands before a place and looks there. ahead: 1 is exactly where the player looks, 0 beside the player.
 func is_at(there: Vector3, near := 1.8, ahead := 0.6) -> bool:

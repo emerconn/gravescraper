@@ -10,6 +10,7 @@ const OWN := ["studio", "bowels", "rift", "shaft", "lift"] # plans with a big mo
 # The floor's name, or the plan's: [script, title, what the player does].
 const ALL := {
 	"THE CATHEDRAL": ["altars", "THREE ALTARS", "light the candles, and keep all three burning"],
+	"THE GARDENS": ["roots", "THREE ROOTS", "cut the roots short, then burn the stumps"],
 }
 
 static var off := false # for tests that are about something else: a floor is over once every enemy is dead
