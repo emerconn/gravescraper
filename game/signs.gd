@@ -95,7 +95,7 @@ const TEACHES := {
 	"Open the wings in the air": [10, 10.0],
 	"Beat the wings, and rise": [8, 5.0],
 	"Fly in through a lit window": [8, 6.0],
-	"Dive, and slam the floor": [8, 5.0],
+	"Dive and slam the floor": [8, 5.0],
 	"Keep V down: blow the enemies away": [12, 8.0],
 	"Put this one on instead": [4, 4.0],
 	"SHOVE YOUR HAND IN": [4, 6.0],

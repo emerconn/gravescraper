@@ -654,6 +654,7 @@ func touches(w: Facade, delta: float) -> bool:
 func falls_off(through := {}) -> void:
 	var here: Vector3 = me.camera.global_position
 	var fast := me.velocity
+	me.flight.level = arena.level # a player without wings comes here, too, from under the floor (arena.gd)
 	var r: Dictionary = me.flight.rim(12.0)
 	if not r:
 		var there: Array = me.edge.nearest()
@@ -852,7 +853,7 @@ func says() -> String:
 			return "Fly in through a lit window"
 		if left() > 0 and not knows.call("flapped"):
 			return "[SPACE] Beat the wings, and rise"
-		return "[C] Dive, and slam the floor" if Nails.has("dive") and not knows.call("dived") and arena.is_roof(me.position) else ""
+		return "[C] Dive and slam the floor" if Nails.has("dive") and not knows.call("dived") and arena.is_roof(me.position) else ""
 	if Nails.has("gust") and tired <= 0 and me.is_on_floor() and not knows.call("gusted") and arena.near(me.position, 5.0):
 		return "Keep V down: blow the enemies away"
 	return "[SPACE] Open the wings in the air" if not knows.call("glided") else ""

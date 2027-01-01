@@ -102,7 +102,10 @@ func rift() -> void:
 func jumps(a) -> void:
 	var r = a.rift
 	var p = a.player
-	await frames(60 * 8) # until the halves sway with all the might of the wind
+	p.edge.ends()
+	for i in 60 * 8: # until the halves sway with all the might of the wind. Nobody brings back a player who is left in the crack
+		beside(a, 1.0, 5.0)
+		await frames(1)
 	await until_gap(a, 2.2, 2.9)
 	beside(a, 1.0, 0.8)
 	await frames(3)
