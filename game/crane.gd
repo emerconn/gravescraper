@@ -75,6 +75,7 @@ var told_at := -9.0
 var leans := [] # the console: [which way, how far]
 var chains: Array[Dictionary] = []
 var falling := {} # a corner is down: {k, t}
+var warns := false # the winch on the floor is about to let a corner down (tipper.gd), and the player may hold on already
 var rails: Array[Dictionary] = []
 var posts: Array[Vector3] = [] # where your hand goes on each
 var corners := {} # the corners between cells where a post stands. The corner (7, 10) is where the cell (7, 10) begins
@@ -735,7 +736,7 @@ func gives(k: int) -> void:
 
 # A chain is about to go.
 func is_groaning() -> bool:
-	return chains.any(func(c: Dictionary) -> bool: return c.state == "groans")
+	return warns or chains.any(func(c: Dictionary) -> bool: return c.state == "groans")
 
 func groan(c: Dictionary, delta: float) -> void:
 	c.jig = maxf(c.jig - delta * 1.6, 1.0 if c.state == "groans" else 0.0)
@@ -760,22 +761,10 @@ func snap(k: int) -> void:
 	c.body.collision_layer = 0
 	if falling: # the other corner was still down: the floor goes over to this side
 		crooked += chains[falling.k].way * CROOKED
-	falling = {k = k, t = 0.0, ends = HANGS, tears = torn_by(c)}
-	let_go = 0
-	gone_down = 0
 	arena.hud.learn.call("chain")
-	hush_motor()
-	arena.lean.to(c.way, DROP, 13.0, 3.3)
-	arena.lean.speed += c.way * 0.6
+	drops(k)
 	var at: Vector3 = get_parent().position + c.at
 	arena.play("shackle_burst", at)
-	arena.play("corner_gives")
-	var me: CharacterBody3D = arena.player
-	me.rattle(1.7)
-	me.body.speed += me.basis.inverse() * c.way * 1.6 + Vector3.DOWN * 2.6
-	me.neck.speed += Vector3(-1.6, 0, 2.0 * signf(c.way.dot(me.basis.x)))
-	me.arms.speed += Vector3(0, 2.0, 0.6)
-	me.wrist.speed += Vector3(3, randf_range(-2, 2), randf_range(-2, 2))
 	breaks_off(c)
 	var dies := light.create_tween() # the lamp goes out, and comes back
 	for bright: float in [0.0, 2.2, 0.0, 0.4, 0.0, 3.2]:
@@ -784,6 +773,23 @@ func snap(k: int) -> void:
 		var sparks = arena.burst(at + c.line.normalized() * n, Color("ffd070"), 40, 0.05)
 		sparks.shine = 4.0
 		sparks.fastest = 14.0
+
+# The corner goes down with everybody on the corner. whole: the chain holds, and the winch only lets the corner down (tipper.gd). deeper: degrees.
+func drops(k: int, whole := false, deeper := 0.0) -> void:
+	var c := chains[k]
+	falling = {k = k, t = 0.0, ends = HANGS, tears = torn_by(c), whole = whole, deeper = deeper}
+	let_go = 0
+	gone_down = 0
+	hush_motor()
+	arena.lean.to(c.way, DROP + deeper, 13.0, 3.3)
+	arena.lean.speed += c.way * 0.6
+	arena.play("corner_gives")
+	var me: CharacterBody3D = arena.player
+	me.rattle(1.7)
+	me.body.speed += me.basis.inverse() * c.way * 1.6 + Vector3.DOWN * 2.6
+	me.neck.speed += Vector3(-1.6, 0, 2.0 * signf(c.way.dot(me.basis.x)))
+	me.arms.speed += Vector3(0, 2.0, 0.6)
+	me.wrist.speed += Vector3(3, randf_range(-2, 2), randf_range(-2, 2))
 	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies"):
 		if e.rope and e.rope.k == k and e.frozen > 0:
 			e.frozen = 0
@@ -805,12 +811,13 @@ func hang_down(delta: float) -> void:
 	if before < falling.ends and falling.t >= falling.ends:
 		arena.play("winch_horn", me.position + Vector3.UP * 14)
 		arena.play("girder", null, 0.8, 3)
-		crooked += c.way * CROOKED
+		if not falling.whole:
+			crooked += c.way * CROOKED
 	if before < falling.ends + SUMS and falling.t >= falling.ends + SUMS:
 		if gone_down > 0:
 			arena.hud.announce("%s WENT DOWN" % (["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN", "ELEVEN", "TWELVE"][gone_down - 1] if gone_down < 13 else str(gone_down)))
 		pays_up()
-	var deep := DROP + (FURTHER if falling.t > SLIPS else 0.0)
+	var deep: float = DROP + falling.deeper + (FURTHER if falling.t > SLIPS else 0.0)
 	if falling.t < falling.ends:
 		var sways := 1 + 0.07 * sin(falling.t * 2.6) * minf(falling.t, 1)
 		arena.lean.to(c.way, deep * sways, 13.0, 3.3)
@@ -1387,7 +1394,7 @@ func catch_up(v: Array) -> void:
 			chains[k].body.collision_layer = 0
 			breaks_off(chains[k])
 	if v[3] in range(4) and chains[v[3]].state == "gone":
-		falling = {k = v[3], t = v[4], ends = HANGS, tears = []}
+		falling = {k = v[3], t = v[4], ends = HANGS, tears = [], whole = false, deeper = 0.0}
 	crooked = v[5].limit_length(CROOKED * 2)
 	for i: Variant in v[6].slice(0, rails.size()):
 		if i is int and i in range(rails.size()):

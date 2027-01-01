@@ -788,10 +788,20 @@ func let_go() -> void:
 
 # F, while the player holds on: the player lets go. Not in the middle of the drop, or a player who hammers at F would fall.
 func use() -> void:
-	if not is_dire():
-		drop_hold()
+	if is_dire():
+		return
+	var pulls: bool = at_winch()
+	drop_hold()
+	if pulls:
+		arena.job.takes_use()
+
+# The player holds on to the winch of the floor's objective (tipper.gd): F is for the lever, and the hand comes back at once.
+func at_winch() -> bool:
+	return arena.job != null and not arena.job.done and arena.job.prompt() != ""
 
 func says() -> String:
+	if at_winch() and not is_dire():
+		return arena.job.prompt()
 	return "An enemy has you by the leg. Shoot, or kick with V" if clutch != null and arena.hud.learnt("leg") < 4 else ""
 
 # The player's fist round the handhold, with the arm stretched.

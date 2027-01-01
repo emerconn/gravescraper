@@ -10,8 +10,11 @@ const Jobs := preload("res://game/jobs.gd")
 const TELLS := 0.35 # seconds between two reports to friends
 const LONELY := 7.0 # seconds without any enemy until some more come
 const MORE := 2 # and how many
+const LONGEST := 9.0 # seconds after the end that the next floor waits for the show at most
 
 var arena: Node3D
+var more := MORE # an objective that needs enemies asks for more
+var longest := LONGEST
 var number := 0 # the floor
 var key := "" # in Jobs.ALL
 var rng := RandomNumberGenerator.new() # the same on every machine: only for `builds`
@@ -46,6 +49,7 @@ func shock(_at: Vector3, _reach: float, _share: float) -> void: pass # an explos
 func blasted(_at: Vector3, _reach: float, _damage: int) -> void: pass # an explosion, on the machine that made the explosion
 func heated(_at: Vector3, _reach: float) -> void: pass # something hot: an explosion, a burning enemy, oil or petrol (`heat` in blaze.gd). May come on several machines
 func struck(_reach: float, _cuts: bool) -> void: pass # V lands, or the scythe (cuts)
+func went_over(_e: Node3D) -> void: pass # an enemy of this machine has fallen off the edge alive (goes_over in deaths.gd)
 func ends() -> void: pass # the moment the objective is done: the big show, on every machine
 func after(_delta: float) -> void: pass # every step from then on
 func shown() -> bool: return since > 1.5 # after the end: whether the player has seen what there is to see, and the next floor may come
@@ -78,7 +82,7 @@ func was_over() -> void:
 	is_over()
 
 func lets_go() -> bool:
-	return done and (since > 9.0 or shown())
+	return done and (since > longest or shown())
 
 func _physics_process(delta: float) -> void:
 	if arena.job != self or arena.over or old or arena.wave != number or arena.collapse:
@@ -107,12 +111,16 @@ func _physics_process(delta: float) -> void:
 	if arena.coop and told <= 0:
 		told = TELLS
 		tells("state", about())
-	alone = alone + delta if arena.alive <= 0 and arena.to_spawn <= 0 and not arena.next else 0.0
+	alone = alone + delta if arena.alive <= 0 and arena.to_spawn <= 0 and not arena.is_cleared() else 0.0 # the crane may be on the way home already
 	if alone > LONELY: # or the player would do the rest of the job on an empty floor
 		alone = 0.0
-		arena.worthless += MORE
-		arena.to_spawn = MORE
-		arena.waking = MORE
+		brings(more)
+
+# So many enemies come out of the graves now, and pay nothing.
+func brings(many: int) -> void:
+	arena.worthless += many
+	arena.to_spawn += many
+	arena.waking += many
 
 # --- For the objectives ---
 
@@ -176,11 +184,12 @@ func is_at(there: Vector3, near := 1.8, ahead := 0.6) -> bool:
 	return not me.down and absf(there.y - me.global_position.y) < 2.2 and off.length() < near and (off.length() < 0.3 or off.normalized().dot(-me.basis.z) > ahead)
 
 # Enemies of this machine go to that noise first, and forget the noise a second after the last call, or the floor would wait for good. Call twice a second as long as there is the noise.
-func lures(there: Vector3, reach: float, hurry := 1.0) -> void:
+# spread: how far the places lie apart that the enemies run to.
+func lures(there: Vector3, reach: float, hurry := 1.0, spread := Vector3.ZERO) -> void:
 	for e: Arena.Enemy in arena.near(there, reach):
 		if e.health <= 0 or e.boss or e.giant or e.rising > 0 or e.parts or not e.lives_here() or not arena.is_ours(e) or e.kind in ["crow", "leech", "gargoyle", "floater"] or e.called != Vector3.INF and e.get_instance_id() not in lured:
 			continue
-		e.called = there * Vector3(1, 0, 1) + Vector3.UP * e.position.y
+		e.called = (there + spread * ((e.tag % 9) / 4.0 - 1)) * Vector3(1, 0, 1) + Vector3.UP * e.position.y
 		lured[e.get_instance_id()] = clock + 1.0
 		if hurry > 1:
 			e.pacing = hurry

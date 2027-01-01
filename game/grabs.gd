@@ -213,7 +213,7 @@ func more_warhead(w: Node3D) -> Array[String]:
 	return ["one shot, and the whole city burns", "V kicks the warhead. Over the edge the warhead goes off in the street"]
 func take_warhead(w: Node3D) -> void: arena.carriers.kick_bomb(w, false)
 
-func find_rail() -> Variant: return arena.crane if arena.crane and arena.lean.may_grab() != null else null
+func find_rail() -> Variant: return arena.crane if arena.crane and arena.lean.may_grab() != null and (arena.lean.is_dire() or not arena.lean.at_winch()) else null
 func says_rail(_crane: Node3D) -> String: return "[F] Hold on"
 func take_rail(_crane: Node3D) -> void: arena.lean.take(arena.lean.may_grab())
 

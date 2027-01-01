@@ -246,7 +246,7 @@ func use() -> void:
 	arena.player.lug.takes(arena.loose.throws(number, "files", 0, box.global_transform, Vector3.ZERO, Vector3.ZERO, true))
 	dust(box.global_position)
 
-func shot(what: Object, _at: Vector3, _damage: float) -> void:
+func met(what: Object, _at: Vector3, _damage: float) -> void:
 	if is_instance_valid(what) and what.has_meta("phone") and phones.any(func(p: Dictionary) -> bool: return what.get_parent() == p.body):
 		acts(["breaks", what.get_meta("phone")])
 
@@ -290,12 +290,15 @@ func runs(delta: float) -> void:
 	turns(delta)
 	for i in phones.size():
 		shows(i)
+	if Engine.get_physics_frames() % 30 == 0: # on every machine, because every machine moves other enemies
+		if rings >= 0:
+			lures(phones[rings].calls.global_position, HEARD, 1.5)
+		elif runs_on > 0: # everybody hears the shredder
+			lures(mouth() + front * 1.4, HEARD)
 	if leads():
 		calls(delta)
 		finds_lost(delta)
 		tears_up()
-		if runs_on > 0 and Engine.get_physics_frames() % 30 == 0: # everybody hears the machine
-			lures(mouth() + front * 1.4, HEARD)
 		if eaten >= MANY:
 			finish()
 
@@ -352,8 +355,6 @@ func tears_up() -> void:
 
 func calls(delta: float) -> void:
 	if rings >= 0:
-		if Engine.get_physics_frames() % 30 == 0:
-			lures(phones[rings].calls.global_position, HEARD, 1.5)
 		return
 	quiet -= delta
 	if quiet > 0:
@@ -473,8 +474,7 @@ func after(delta: float) -> void:
 		flies(mouth(), Vector3.UP * 2 + front * 0.5, 16, 7.5, 2.4)
 	if int(since * 1.5) != int((since - delta) * 1.5):
 		arena.play("red_bell", mouth(), 1.2)
-		if leads():
-			lures(mouth() + front * 1.4, HEARD, 1.3)
+		lures(mouth() + front * 1.4, HEARD, 1.3)
 	if victim != null:
 		pulls(delta)
 	elif leads():

@@ -109,6 +109,8 @@ static func goes_over(e: Enemy) -> void:
 		if not e.unpaid:
 			if e.arena.crane:
 				e.arena.crane.goes_down()
+			if e.arena.job and not e.arena.job.done and e.arena.is_ours(e):
+				e.arena.job.went_over(e)
 			if e.arena.has("chute"):
 				e.arena.player.knacks.loads()
 			if evicted:

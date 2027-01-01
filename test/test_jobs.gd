@@ -84,6 +84,7 @@ func whole(script: String) -> void:
 		check(job.done, "the player does the objective in %.0f s" % ((Engine.get_physics_frames() - secs) / 60.0))
 		for k in 60 * 90:
 		for k in 60 * 60:
+		for k in 60 * 90: # the crane alone takes half a minute to put the floor back
 			await physics_frame
 			if k % 20 == 0:
 				a.slay_all()
@@ -92,6 +93,8 @@ func whole(script: String) -> void:
 		check(a.next != null and a.hud.goal_text == "", "and once the enemies are dead the next floor comes%s" % ("" if a.next else " (%d alive, %d to come, strays %s, falls back %s)" % [a.alive, a.still_to_come(), a.rest.unfinished(), a.debt.phase]))
 		check(a.next != null and a.hud.goal_text == "", "and once the enemies are dead the next floor comes")
 		if not a.next:
+			if a.crane:
+				print("  the crane: %s %.1f, falling %s, home %s" % [a.crane.mood, a.crane.t, a.crane.falling, a.crane.homeward])
 			print("  what holds the floor back: alive %d, to come %d, awe %.1f, carriers %s, free fall %s, objective %s, rest %s, player %s, worm %s, enemies %s" % [a.alive, a.to_spawn, a.awe, a.carriers.busy(), a.freefall.how, job.lets_go(), a.rest.unfinished(), p.last.how, a.worm.get("mood"), get_nodes_in_group("enemies").map(func(e) -> Array: return [e.kind, e.health, e.rising, e.parts.size(), e.held, a.cell_of(e.position)])])
 	# The player falls down in the middle of the objective, and comes back: nothing is forgotten (last.gd)
 	var place := found(a, key, 3)
@@ -99,8 +102,13 @@ func whole(script: String) -> void:
 	a.go_to_floor(place[1])
 	await frames(60 * 3)
 	a.hud.console.run("clear")
-	await frames(60 * 8)
+	for k in 60 * 40: # a crane takes a while
+		await physics_frame
+		if a.next and k > 60 * 8:
+			break
 	check(a.job.done and a.next != null, "the console clears the floor, objective and all")
+	if a.crane and not a.next:
+		print("  the crane: %s %.1f, falling %s, home %s, enemies %d + %d, winch clear %s" % [a.crane.mood, a.crane.t, a.crane.falling, a.crane.homeward, a.alive, a.to_spawn, a.crane.mast.winch.is_clear() if is_instance_valid(a.crane.mast) and a.crane.mast.winch else null])
 	a.free()
 	a = null
 	await frames(2)
@@ -115,7 +123,7 @@ func walks_all(a: Node3D, n: int) -> bool:
 	while queue:
 		var c: Vector2i = queue.pop_back()
 		for way: Vector2i in a.Floors.WAYS:
-			if c + way not in seen and a.map.get(c + way, " ") in ".SDP" and not a.grid.is_point_solid(c + way):
+			if c + way not in seen and a.map.get(c + way, " ") in ".SDPT" and not a.grid.is_point_solid(c + way):
 				seen[c + way] = true
 				queue.append(c + way)
 	var lost := all.filter(func(c: Vector2i) -> bool: return c not in seen)
@@ -689,3 +697,85 @@ func plays_shredder(a: Node3D, p: Node3D, job: Node3D) -> void:
 		var was: int = job.eaten
 		await press.call(3.6)
 		check(job.eaten == was + 1 and not job.carries(), "%d boxes are eaten" % job.eaten)
+
+# The lever calls the train, the horn calls real enemies onto the rails, and a crowd on the rails counts.
+func plays_railway(a: Node3D, p: Node3D, job: Node3D) -> void:
+	var gone := func(secs: float) -> void: # until no train is there and the lever moves again
+		for k in int(60 * secs):
+			await physics_frame
+			if job.can_call() or job.done:
+				return
+	for go in 4:
+		await gone.call(40.0)
+		if job.done:
+			break
+		a.slay_all()
+		a.to_spawn = 0
+		var post: Vector3 = job.to_global(job.signal_at)
+		stands_before(p, post, post + Vector3(0, 0.05, job.side * 1.3))
+		await frames(3)
+		check("CALL" in job.prompt(), "at the signal: %s%s" % [job.prompt(), "" if job.prompt() else " %s from the signal, %s, %s, %s" % [p.position - post, p.last.how, p.holds.now(), job.rested]])
+		Input.action_press("use")
+		await frames(4)
+		Input.action_release("use")
+		check(job.on_way() and a.train.t > -job.EARLY - 0.1, "the lever calls the train")
+		if go == 0: # enemies hear the horn, and want to stand on the rails
+			job.brings(4)
+			await frames(60 * 4)
+			var horn: Vector3 = job.to_global(job.horn_at)
+			stands_before(p, horn, horn + Vector3(0, 0.05, job.side * 1.3))
+			await frames(3)
+			check("HORN" in job.prompt(), "at the horn: %s" % job.prompt())
+			Input.action_press("use")
+			for k in 60 * 2:
+				await physics_frame
+				p.velocity = Vector3.ZERO
+			var coming := get_nodes_in_group("enemies").filter(func(e) -> bool: return e.called != Vector3.INF and a.map[a.cell_of(e.called)] == "T")
+			check(job.air < 0.9 and coming.size() > 0, "%d enemies run onto the rails, and the tank has %.1f left" % [coming.size(), job.air])
+			for k in 60 * 7:
+				await physics_frame
+				p.velocity = Vector3.ZERO
+			check(job.air < 0.15 or a.train.t > 0, "the tank runs empty")
+			Input.action_release("use")
+			p.position.z += job.side * 4
+			continue
+		for k in 9:
+			dummy(a, Vector3(job.to_global(job.horn_at).x + k - 4, a.level.position.y + 0.05, a.train.global_position.z + 0.3 * (k % 3 - 1))).health = 50
+		var was: int = job.eaten
+		await gone.call(40.0)
+		check(job.eaten >= was + 7 or job.done, "the train has run over %d" % job.eaten)
+	check(job.done and job.eaten >= job.MANY, "the train is fed")
+
+# The winch lets down the corner with the crowd, the player holds on, and an enemy thrown off the edge counts as well.
+func plays_tipper(a: Node3D, p: Node3D, job: Node3D) -> void:
+	for k in 60 * 20:
+		await physics_frame
+		if a.crane.is_out():
+			break
+	check(a.crane.is_out() and job.is_ready(), "the floor hangs out there, and the winch is ready")
+	for go in 5:
+		if job.done:
+			break
+		var c: Dictionary = a.crane.chains[go % 4]
+		var corner: Vector3 = a.level.position + c.at - c.way * 3.0
+		for k in 7:
+			zombie_at(a, "walker", corner + Vector3(k % 3 - 1, 0, k / 3 - 1) * 1.1)
+		if p.holds.has("edge"): # the floor leaned, and nobody was at the keys
+			p.holds.drop("edge")
+		var here: Vector3 = job.to_global(job.at)
+		stands_before(p, here + c.way * 6, here + job.front * 1.25 + Vector3.UP * 0.05)
+		await frames(3)
+		check("CORNER" in job.prompt(), "at the winch: %s" % job.prompt())
+		var was: int = job.gone
+		Input.action_press("use")
+		await frames(4)
+		Input.action_release("use")
+		check(job.goes == go % 4 and a.crane.is_groaning() and a.lean.grip != null, "the corner that the player looks at is about to go (%d), and the player holds on (%s)" % [job.goes, p.holds.now()])
+		await frames(60 * 3)
+		check(not a.crane.falling.is_empty() and a.lean.far > 20, "the corner is down (%.0f degrees)" % a.lean.far)
+		for k in 60 * 22:
+			await physics_frame
+			if job.is_ready() or job.done:
+				break
+		check(job.gone > was + 2 or job.done, "%d enemies are over the edge" % job.gone)
+		check(p.position.y > a.level.position.y - 1, "and the player is still on the floor")

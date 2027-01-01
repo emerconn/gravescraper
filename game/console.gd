@@ -770,6 +770,11 @@ func places(what: String) -> Array:
 			for t: Node in arena.level.get_children():
 				if t.name.begins_with("target"):
 					all.append([t.global_position, t.global_basis.z, 3.4])
+		"job": # where the arrow of the floor's objective points (job.gd)
+			var goal: Variant = arena.job.next_place() if arena.job and not arena.job.done else null
+			for way: Vector2i in arena.Floors.WAYS if goal else []:
+				if range(1, 3).all(func(k: int) -> bool: return arena.map.get(arena.cell_of(goal[0]) + way * k, " ") == "."):
+					all.append([ground.call(goal[0]), Vector3(way.x, 0, way.y), 3.4, 1.3])
 		"generator":
 			for spot: Vector3 in arena.goal.spots if arena.goal else []:
 				all.append([ground.call(spot), inside.call(spot, Vector3.RIGHT), 1.7, 1.2])
