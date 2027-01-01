@@ -8,6 +8,7 @@ const WANTED := 5 # enemies
 const HALF := 0.74 # half of the trapdoor, in metres
 const DEEP := 1.3 # less than the player jumps
 const TALL := [3.35, 2.7] # the beam in the open, and under a walkway
+const SHORT := 0.85 # metres of rope between the beam and the neck
 const ON := 0.98 # metres from the middle of the trapdoor in which an enemy stands on the trapdoor
 const TIES := 0.1 # seconds after the lever until the rope jerks,
 const COUNTS := 0.7 # the enemy counts,
@@ -290,6 +291,7 @@ func ties(i: int, e: Node3D) -> void:
 		return
 	var neck := 1 if not e.pieces[1].has("gone") else 0
 	var rope = arena.ropes.strings([e, neck], {collider = beams[i], normal = Vector3.DOWN, position = roots[i].to_global(Vector3(0, high[i] - 0.13, 0))}, 0.0)
+	rope.least = SHORT
 	rope.stats.slams = 1 # the enemy lives through the jerk, and fights
 	hanged[i][1] = rope
 	e.health = maxi(e.health, int(e.max_health * 0.7))

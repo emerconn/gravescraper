@@ -10,7 +10,7 @@ paths:
 
 # Three objectives: graves, skulls and gallows
 
-Objectives of three floor types, on the frame in `job.gd` and `jobs.gd`. The user (2026-12-31): "ever level type should have an objective unique and immersive to it", and "i want objectives to be required to move on to the next floor, every floor". The measure is "real and immersive": real holes, real weight, nothing that floats.
+Objectives of three floor types, on the frame in `job.gd` and `jobs.gd`. The user (2026-12-31): every level type gets an objective that is unique to the level type and immersive, and "i want objectives to be required to move on to the next floor, every floor". The measure is "real and immersive": real holes, real weight, nothing that floats.
 
 To try, each with the tower as seed: tower 11 `floor 11;go 12 6 90`, tower 7 `floor 2;go 10 15 90`, tower 8 `floor 3;go 17 8 -180`.
 
@@ -40,14 +40,14 @@ The suite is `jobs`: `test/test_jobs.gd -- graves`, `-- skulls`, `-- nooses`.
 ## The skulls
 
 - **The skulls are things** (`relic` in `loose.gd`), never break, and can be thrown at enemies. The first two have the numbers 900 and 901 on every machine, because friends tell each other about things by number.
-- **The third sits over the head of an enemy** (`wears`). The skull falls when the enemy dies or the head goes. When nobody can wear the skull, the enemies who come to an empty floor bring somebody who can.
+- **The third sits over the head of an enemy** (`wears`). The skull falls when the enemy dies or the head goes. When nobody can wear the skull, the enemies who come to an empty floor bring a walker who can.
 - **No skull is ever lost:** the machine that leads counts the skulls in the wall, on the floor and in hands. When one is missing for `GONE` seconds, or lies in a wall or on a sill where nobody can go, a skull lies in an old place again.
 - **F with a skull in the hand** belongs to the hole in the wall first (`wanted` in `lug.gd`), and otherwise puts the skull down.
 - **The eyes are one multimesh**, sorted by the way to the hole that was filled last (`sorts`), and only `visible_instance_count` changes. All jaws are one node, which goes up and down while the wall laughs.
 
 ## The gallows
 
-- **The rope is a rope of the HANGMAN'S ROPE** (`strings` in `ropes.gd`, [rope](rope.md)) from the neck to the beam, so the jerk, the struggle, the friends' picture and the gasps are all there already. Only the blow at the top is small (`slams`), or a weak enemy would be dead at once.
+- **The rope is a rope of the HANGMAN'S ROPE** (`strings` in `ropes.gd`, [rope](rope.md)) from the neck to the beam, so the jerk, the struggle, the friends' picture and the gasps are all there already. Only the blow at the top is small (`slams`), or a weak enemy would be dead at once, and the rope is shorter (`SHORT`): with the usual length the feet swung over the floor beside the trapdoor, and the enemy rowed as if dragged.
 - **The beam is 3.35 m high, and 2.7 m under a walkway.** The gallows stand in the open as long as there is room.
 - **A trapdoor works again** after some ten seconds: the enemy is dead at `HANGS`, the rope lets go at `DROPS`, the body falls into the pit, and the trapdoor shuts. An enemy who only fell into the pit comes back out of a grave. An empty trapdoor shuts after two seconds.
 - **A shot at the lever** comes through `wears_down` in `arena.gd`, which tells every objective what a shot, a blade or a thrown thing has met (`shot` in `job.gd`).
