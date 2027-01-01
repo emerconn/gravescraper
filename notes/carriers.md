@@ -4,6 +4,7 @@ paths:
   - "game/gear.gd"
   - "game/warhead.gd"
   - "game/belts.gd"
+  - "game/gold.gd"
 ---
 
 # Carriers: zombies who wear what the player wants, the warhead and the ammo belts
@@ -20,8 +21,11 @@ To try: `carry bomb`, `carry ammo` or `carry axe` in the console.
 | `game/gear.gd` | What each carrier wears while alive: the pieces the gear is made of, what the carrier does with the gear (the convict's dive), what a hit or fire does to the gear. |
 | `game/warhead.gd` | The warhead: on a back, rolling about, taking off, going over the edge, and the fire that comes up from the street. |
 | `game/belts.gd` | The dead soldier's belts and crate, the heap the belts make on the floor, and two seconds of belts going off. |
+| `game/gold.gd` | The golden skull on the floor: double money for `LASTS` seconds. |
 
 ## The rules here
+
+- **Double money** (`gold.gd`, `double`; the user, 2026-12-31: "we need a floor drop for double points"): one in `ONE_IN` dead enemies leaves a golden skull, never two within `APART` seconds. The player walks over the skull, and everything pays twice, for all friends. `carry gold` in the console.
 
 - **A new carrier needs** a guise (`GUISES` in `bodies.gd`), a line in `ALL` and `WHO` in `gear.gd`, a branch in each function of `gear.gd`, and what the gear becomes in `lays`.
 - **With friends** whatever takes the gear off the carrier has to use the carrier's tag and tell which pieces are gone (`unload` in `coop.gd`), or there's a second copy left on the dead carrier, and the copy goes off.

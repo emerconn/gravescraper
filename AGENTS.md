@@ -113,7 +113,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **soul**: dead friends. `soul`
 - **strays**: loose limbs crawl. `rest`
 - **heap**: out of the grave. `heap`
-- **carriers**: warhead, belts. `carrier` `gear` `warhead` `belts`
+- **carriers**: warhead, belts. `carrier` `gear` `warhead` `belts` `gold`
 - **rodeo**: `rodeo`
 - **axe**: the axe, the weapon in a boss. `axe` `prize`
 - **bosses**: `boss` `ram` `hurler` `wheel` `giants` `scars` `wreck` `redrain`
@@ -121,7 +121,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **tailor**: a tiny player. `tailor` `tiny`
 
 **Fights**
-- **fights**: tides, the last enemy, how hard. `rush` `stage` `danger` `astray`
+- **fights**: tides, last enemy. `rush` `stage` `danger` `astray`
 - **bell**: the bell, enemies upstairs. `bell` `above`
 - **horde**: `horde`
 - **collector**: `collector` `collector_body`

@@ -20,7 +20,7 @@ tree                to the dead tree in your cemetery
 tree <all, bare, real, a number, or a name>   all: everything hangs there, tree 50: 50 coffin nails, tree digger: only that, bare: nothing. Nothing is saved then. real: your own tree again
 box [rag, rounds, steel, wonder, machine, hair, wet, warm, breath or whole]
                     to the mystery box. The next player who reaches in finds that
-carry <what>        an enemy comes who wears a bomb, ammo or an axe
+carry <what>        an enemy comes who wears a bomb, ammo or an axe. gold: a golden skull, for double money
 drop <what>         puts loot in front of you: nuke (the warhead), ammo or axe
 spawn <enemy> [how many]   spawn heap 14: one, made of 14 pieces. crawler: a walker without legs
 arm <whose>         an arm that came off, in front of you: arm brute, arm runner. arm necromancer: the necromancer's staff. arm both: a brute's arm on each side
@@ -499,9 +499,12 @@ func do_drop(arg: String) -> String:
 	return DROPS[id].name + ", in front of you"
 
 func do_carry(arg: String) -> String:
+	if arg == "gold":
+		arena.carriers.lays("gold", Transform3D(Basis(), arena.player.position - arena.player.basis.z * 3 + Vector3.UP * 1.5), Vector3.ZERO)
+		return "A golden skull lies before you"
 	var id := find(arg, arena.Carrier.WHO)
 	if not id:
-		return "Who should come? " + ", ".join(arena.Carrier.ALL)
+		return "Who should come? " + ", ".join(arena.Carrier.ALL + ["gold"])
 	if arena.next:
 		return "Not while the stairs are open"
 	arena.carriers.asked = id

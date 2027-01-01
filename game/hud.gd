@@ -1019,8 +1019,11 @@ func paint_floor() -> void:
 func paint_money() -> void:
 	if arena.wave < 1:
 		return
-	var seen := see("cash", earned_for < 2.2 or arena.next != null or arena.shop != null, ago)
+	var seen := see("cash", earned_for < 2.2 or arena.carriers.double > 0 or arena.next != null or arena.shop != null, ago)
 	var wide := text(Vector2(24, 52), "$" + thousands(arena.cash), 38, Color(AMBER if not arena.goal or arena.goal.purse > 0 or arena.next else ASH, lerpf(0.92, 1.0, seen))) # gray while the floor pays for no enemy
+	var double: float = arena.carriers.double
+	if double > 0 and (double > 5 or fmod(double, 0.5) < 0.32): # twice the money, and the last five seconds blink
+		wide += 12 + text(Vector2(36 + wide, 52), "x2", 38, Color("fff0a0"))
 	signs.takes("money", Rect2(20, 18, wide + 8, 40))
 
 # What the player tries right now (trials.gd), or learns (lessons.gd), small under the money: the title, what to look for or to know, and a key for what comes next.

@@ -730,6 +730,33 @@ func wares() -> void:
 		p.head.rotation = Vector3.ZERO
 		p.kick.at = Vector3.ZERO
 		aim(p, e.pieces[1].mesh.global_position)
+	# A golden skull: every kill pays double, for a while (the user, 2026-12-31)
+	fresh.call([])
+	a.carriers.luck = 1.0
+	a.carriers.gilded = -INF
+	var rich = dummy(a, Vector3(18, 0, 9))
+	rich.health = 10
+	await frames(3)
+	rich.hurt(50)
+	await frames(90)
+	var golden: Array = a.carriers.loose.values().filter(func(l: Variant) -> bool: return is_instance_valid(l) and l is Node3D and l.has_method("bursts"))
+	check(golden.size() == 1 and golden[0].still and absf(golden[0].position.y - a.level.position.y) < 0.4, "a dead enemy leaves a golden skull, and the skull lies on the floor")
+	a.carriers.luck = 0.0
+	var purse: int = a.cash
+	a.earn(100)
+	var once: int = a.cash - purse
+	p.position = golden[0].position * Vector3(1, 0, 1) + Vector3.UP * (a.level.position.y + 0.05)
+	await frames(5)
+	check(a.carriers.double > 29 and a.carriers.loose.is_empty(), "the player walks over the skull: double money for %.0f seconds" % a.carriers.double)
+	purse = a.cash
+	a.earn(100)
+	check(a.cash - purse == once * 2, "and everything pays twice (%d instead of %d)" % [a.cash - purse, once])
+	a.carriers.double = 0.02
+	await frames(5)
+	purse = a.cash
+	a.earn(100)
+	check(a.cash - purse == once, "and later as before")
+	a.carriers.luck = 1 / a.Carrier.ONE_IN
 	fresh.call(["kin", "steady"])
 	var row := []
 	for i in 4:

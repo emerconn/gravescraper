@@ -1771,6 +1771,8 @@ func earn(points: int, promised := false) -> void:
 		return
 	if twist() == "crowd" and not next:
 		points *= 2
+	if carriers.double > 0: # a golden skull (gold.gd)
+		points *= 2
 	var got := roundi(points * (1.5 if has("goods") else 1.0) * (minf(float(RICH) / maxi(wave, 1), 1) if not promised else 1.0))
 	if not next and (twist() == "charity" or wave == 1 and Nails.worn == "bearer"):
 		got = 0

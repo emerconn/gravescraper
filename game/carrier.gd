@@ -15,6 +15,7 @@ const Belts := preload("res://game/belts.gd")
 const Axe := preload("res://game/axe.gd")
 const Prize := preload("res://game/prize.gd")
 const Gear := preload("res://game/gear.gd")
+const Gold := preload("res://game/gold.gd")
 const Rodeo := preload("res://game/rodeo.gd")
 const ALL := Gear.ALL
 const WHO := Gear.WHO
@@ -24,6 +25,8 @@ const GENTLE := 4 # floors on which a player who has never met a carrier gets to
 const DRY := 0.3 # share of all the player's bullets still left
 const AGAIN := 28.0 # seconds from one who helps you out to the next
 const BEHIND := 5 # and the carrier comes after so many zombies, or the player would meet the carrier alone
+const ONE_IN := 40.0 # so many dead enemies leave a golden skull (gold.gd),
+const APART := 50.0 # and never two within so many seconds
 const HEAD := 2 # so many of a tide walk before the carrier with the warhead. The rest come around and behind the carrier
 
 var arena: Node3D
@@ -39,6 +42,9 @@ var asked := "" # by the console
 var prize: Prize # what sticks in the boss, or lies on the roof
 var cooking := {} # who or what is going off
 var unpaid := 0.0 # seconds in which nobody's death earns you anything
+var double := 0.0 # seconds that everything still pays double
+var luck := 1 / ONE_IN # tests change the number
+var gilded := -INF # when an enemy last left a golden skull
 var skulls := {} # which player has the axe out of which executioner, by the executioner's tag
 
 func _init() -> void:
@@ -181,6 +187,10 @@ func lays(what: String, at: Transform3D, speed: Vector3, much := 0, id := 0, tol
 			loot.bites = clampi(much, 0, Axe.LASTS - 1)
 			loot.transform = at
 			loot.speed = speed
+		"gold":
+			loot = Gold.new()
+			loot.position = at.origin
+			loot.speed = speed
 		"ammo", "heap":
 			loot = Belts.new()
 			loot.share = 1.0 if much == 0 else 0.5
@@ -198,6 +208,14 @@ func lays(what: String, at: Transform3D, speed: Vector3, much := 0, id := 0, tol
 		tell(["lies", what, id, at, speed, much])
 	return loot
 
+# A player has walked over the golden skull.
+func gilt(skull: Node3D) -> void:
+	double = Gold.LASTS
+	skull.bursts()
+	gone(skull)
+	skull.queue_free()
+	arena.hud.announce("DOUBLE MONEY\n%d seconds" % Gold.LASTS)
+
 func gone(loot: Node3D) -> void:
 	loose.erase(loot.id)
 
@@ -214,6 +232,9 @@ func died(e: Node3D) -> void:
 			var at: Vector3 = e.position if arena.is_roof(e.position) and not e.giant else spot_near(arena.player.position)
 			lays("heap", Transform3D(Basis(), Vector3(at.x, arena.floor_y(arena.wave) + (0.6 if not e.giant else 5.0), at.z)), Vector3.ZERO, 0, e.tag)
 		return
+	if not arena.quiet and arena.wave > 0 and not arena.next and not arena.collapse and e.kind in Arena.Enemy.COMMON and not e.giant and Time.get_ticks_msec() / 1000.0 - gilded > APART and randf() < luck and arena.is_roof(e.position):
+		gilded = Time.get_ticks_msec() / 1000.0
+		lays("gold", Transform3D(Basis(), e.position + Vector3.UP * 1.0), Vector3(randfn(0, 0.8), 3.0, randfn(0, 0.8)))
 	if e.gear == null or arena.quiet:
 		return
 	arena.hud.learn.call("carrier")
@@ -379,6 +400,7 @@ func kick_bomb(w: Warhead, hard: bool) -> void:
 
 func _physics_process(delta: float) -> void:
 	unpaid -= delta
+	double = maxf(double - delta, 0)
 	for g: Gear in worn.duplicate():
 		if not is_instance_valid(g.e) or g.e.is_queued_for_deletion():
 			worn.erase(g)
@@ -539,7 +561,7 @@ func hear(from: int, v: Array) -> void:
 	var rest := v.slice(1)
 	match v[0]:
 		"lies":
-			if rest.size() == 5 and rest[0] in ["bomb", "axe", "ammo", "heap"] and rest[1] is int and is_place(rest[2]) and fits.call([rest[3], rest[4]], [TYPE_VECTOR3, TYPE_INT]) and loose.size() < 30:
+			if rest.size() == 5 and rest[0] in ["bomb", "axe", "ammo", "heap", "gold"] and rest[1] is int and is_place(rest[2]) and fits.call([rest[3], rest[4]], [TYPE_VECTOR3, TYPE_INT]) and loose.size() < 30:
 				var e: Node3D = arena.coop.anyone(rest[1])
 				if e and e.gear:
 					e.gear.takes_off()
@@ -574,6 +596,10 @@ func hear(from: int, v: Array) -> void:
 						gone(w)
 						w.queue_free()
 				Rodeo.lands(arena, rest[1], (rest[2] * Vector3(1, 0, 1)).normalized())
+		"gilt":
+			var skull: Variant = loose.get(rest[0]) if fits.call(rest, [TYPE_INT]) else null
+			if is_instance_valid(skull) and skull is Gold:
+				gilt(skull)
 		"cooks":
 			if fits.call(rest, [TYPE_INT, TYPE_VECTOR3]):
 				var e: Node3D = arena.coop.anyone(rest[0])
@@ -636,7 +662,7 @@ func list() -> Array:
 	for id: int in loose:
 		var loot: Variant = loose[id]
 		if is_instance_valid(loot):
-			all.append(["bomb" if loot is Warhead else "axe" if loot is Axe.Lying else "heap" if loot.swallowed else "ammo", id, loot.global_transform if not loot is Belts else Transform3D(Basis(), loot.middle_of()), Vector3.ZERO, loot.bites if loot is Axe.Lying else state(loot.split, loot.fuse) if loot is Warhead else int(loot.share < 1)])
+			all.append(["gold", id, loot.global_transform, Vector3.ZERO, 0] if loot is Gold else ["bomb" if loot is Warhead else "axe" if loot is Axe.Lying else "heap" if loot.swallowed else "ammo", id, loot.global_transform if not loot is Belts else Transform3D(Basis(), loot.middle_of()), Vector3.ZERO, loot.bites if loot is Axe.Lying else state(loot.split, loot.fuse) if loot is Warhead else int(loot.share < 1)])
 	if is_instance_valid(prize):
 		var g: Dictionary = prize.gun
 		all.append(["prize", prize.id, prize.global_transform, prize.global_position, prize.weapon] if not g else ["stands", prize.id, prize.global_transform, Vector3.ZERO, [g.id, g.level, g.get("fit", ""), g.ammo, g.reserve, g.get("extras", {}).values()]])
@@ -657,7 +683,7 @@ func again(d: Variant) -> void:
 			prize.lies(d[2].origin)
 	elif d[0] == "stands" and d[4] is Array:
 		hear(0, ["stands", d[1], d[2]] + d[4])
-	elif d[4] is int and d[0] in ["bomb", "axe", "ammo", "heap"]:
+	elif d[4] is int and d[0] in ["bomb", "axe", "ammo", "heap", "gold"]:
 		lays(d[0], d[2], Vector3.ZERO, d[4], d[1], true)
 
 # --- Your boots ---
@@ -702,6 +728,7 @@ static func samples() -> Array[Node3D]:
 		var m := MeshInstance3D.new()
 		m.mesh = Belts.thing(name)
 		all.append(m)
+	all.append(Arena.shown(Gold.skull(), Gold.Armory.spotless()))
 	all.append(Warhead.cracks())
 	all.append(Bodies.prop("chains", Gear.chains()))
 	all.append(Bodies.prop("hoops", Gear.hoops()))
