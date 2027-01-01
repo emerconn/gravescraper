@@ -230,7 +230,7 @@ func runs(delta: float) -> void:
 				arena.only_here(gas.bind(here, 8))
 		if open[i] >= 1 and not was_open[i]:
 			was_open[i] = true
-			opens(i)
+			turns(i)
 	for k in signs.size(): # with gas the lamps at the burner and the pilot flash
 		signs[k].visible = has_gas() and fmod(clock, 0.6) < 0.38
 	if has_gas():
@@ -253,7 +253,7 @@ func gas(at: Vector3, many: int) -> void:
 	cloud.gravity = 0.8
 	cloud.life = 1.0
 
-func opens(i: int) -> void:
+func turns(i: int) -> void:
 	var here := to_global(spots[i]) + Vector3.UP * 1.9
 	rigs[i].get_node("dial").material_override = Arena.glow(Color("60ff70"), 1.4)
 	arena.play("valve_stop", here)
