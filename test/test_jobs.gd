@@ -11,8 +11,8 @@ func _initialize() -> void:
 	await finish()
 
 # The first tower and floor with that objective.
-static func found(a: Node3D, key: String, from := 2) -> Array:
-	for tower in range(1, 400):
+static func found(a: Node3D, key: String, from := 2, first := 1) -> Array:
+	for tower in range(first, 400):
 		for n in range(from, 30):
 			if a.Jobs.of(tower, n) == key:
 				return [tower, n]
@@ -47,7 +47,7 @@ func whole(script: String) -> void:
 	p.god = true
 	a.Floors.picked.clear()
 	for go in 2: # two towers, so that two different maps are tried
-		var there := found(a, key, 2 if go == 0 else 8)
+		var there := found(a, key, 2 if go == 0 else 8, 1 + go * 30)
 		a.tower_seed = there[0]
 		var n: int = there[1]
 		a.go_to_floor(n)
@@ -514,3 +514,49 @@ func plays_scaffold(a: Node3D, p: Node3D, job: Node3D) -> void:
 	p.god = true
 	await frames(60)
 	check((not is_instance_valid(e) or e.health <= 0) and is_instance_valid(far) and far.health > 0, "the scaffold kills who stands below (%s), and nobody else (%s)" % [e.health if is_instance_valid(e) else 0, far.health if is_instance_valid(far) else "gone"])
+
+# One boiler after the other: the valve with F, then away. Enemies beside the boiler die.
+func plays_boilers(a: Node3D, p: Node3D, job: Node3D) -> void:
+	for i in job.MANY:
+		var here: Vector3 = job.to_global(job.at[i])
+		for k in 60 * 6: # the last burst knocked the player down
+			await physics_frame
+			if p.fall.how == "":
+				break
+		stands_before(p, here, here + job.fronts[i] * 1.6 + Vector3.UP * 0.05)
+		await frames(5)
+		check(job.prompt() != "" and job.next_place() != null, "boiler %d: %s" % [i, job.prompt()])
+		Input.action_press("use")
+		for k in 60 * 8:
+			await physics_frame
+			p.velocity = Vector3.ZERO
+			if k % 10 == 0:
+				a.slay_all()
+			if i == 0 and k == 60: # a player who lets go loses pressure
+				Input.action_release("use")
+				await frames(70)
+				var was: float = job.heat[0]
+				await frames(60)
+				check(was > 0.1 and job.heat[0] < was and job.heat[0] > 0, "an open valve that nobody holds lets the boiler cool down (%.2f to %.2f)" % [was, job.heat[0]])
+				Input.action_press("use")
+			if job.heat[i] >= 1:
+				break
+		Input.action_release("use")
+		await frames(3)
+		check(job.heat[i] >= 1 and job.heat[i] < 1.1 and "GET AWAY" in job.line(), "the needle is in the red: %s" % job.line())
+		a.slay_all()
+		var e = dummy(a, here + job.fronts[i] * 2.2)
+		await frames(60 * 3)
+		check(not job.all[i].gone, "and there are some seconds to get away")
+		p.god = false
+		p.health = 100
+		e.position = here + job.fronts[i] * 2.2
+		for k in 60 * 4:
+			await physics_frame
+			if job.all[i].gone:
+				break
+		await frames(2)
+		check(p.health < 100 and p.health > 0, "the burst hurts a player who stays, and never kills the player (%d)" % p.health)
+		p.god = true
+		await frames(20)
+		check(job.gone() == i + 1 and (not is_instance_valid(e) or e.health <= 0), "%d boilers are gone, and the enemy beside the boiler is dead (health %s, %s m away)" % [job.gone(), e.health if is_instance_valid(e) else 0, snappedf(e.position.distance_to(here), 0.1) if is_instance_valid(e) else "-"])
