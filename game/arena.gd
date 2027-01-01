@@ -453,7 +453,7 @@ func hits_wall(shot: Dictionary, damage: float, dir: Vector3, chain := false, wa
 # What the player aims or strikes has met something that wears down: a chain of the crane, a lock of the slab, a gas pipe on the bridge.
 func wears_down(what: Object, at: Vector3, damage: float) -> void:
 	if job and not job.done and not quiet:
-		job.met(what, at)
+		job.met(what, at, damage)
 	if studio and studio.live and not quiet:
 		studio.live.shot(at)
 	if slab:
@@ -467,6 +467,8 @@ func wears_down(what: Object, at: Vector3, damage: float) -> void:
 func shakes(at: Vector3, reach: float, share := 1.0) -> void:
 	if studio and studio.live:
 		studio.live.blasted(at, reach)
+	if job and not job.done and not quiet:
+		job.shock(at, reach, share)
 	if slab:
 		slab.shock(at, reach, share)
 	if crane:

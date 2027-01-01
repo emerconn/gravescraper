@@ -160,7 +160,7 @@ static func halves_of(b: Array, from: Vector3, to: Vector3) -> Array:
 	return [[Transform3D(turned(knee - from), (from + knee) / 2), Vector3(b[2], b[2], from.distance_to(knee))], [Transform3D(turned(to - knee), (knee + to) / 2), Vector3(b[2], b[2], knee.distance_to(to))]]
 
 # A dial four metres wide, from green to red, and a needle.
-func gauge() -> Node3D:
+static func gauge() -> Node3D:
 	if not gauge_look:
 		for k in 4:
 			gauge_look.append([Transform3D(Basis(Vector3.BACK, k * PI / 4), Vector3.ZERO), Vector3(3.2, 1.33, 0.16 + k * 0.004), Arena.matte(Color("15181a"))])

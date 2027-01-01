@@ -53,6 +53,7 @@ func whole(script: String) -> void:
 		a.go_to_floor(n)
 		await frames(60 * 4)
 		var job = a.job
+		a.rest.risen = true # or the limbs of so many dead crawl together and come up once more (heap.gd)
 		check(job != null and job.key == key and job.number == n and job.line() != "" and not job.done, "tower %d, floor %d: %s (%s)" % [there[0], n, a.Jobs.ALL[key][1], job.line() if job else "nothing"])
 		check(job.solid.all(func(c: Vector2i) -> bool: return a.grid.is_point_solid(c)) and walks_all(a, n), "enemies still get everywhere")
 		# Killing everybody is not enough
@@ -87,7 +88,7 @@ func whole(script: String) -> void:
 				a.slay_all()
 			if a.next:
 				break
-		check(a.next != null and a.hud.goal_text == "", "and once the enemies are dead the next floor comes")
+		check(a.next != null and a.hud.goal_text == "", "and once the enemies are dead the next floor comes%s" % ("" if a.next else " (%d alive, %d to come, strays %s, falls back %s)" % [a.alive, a.still_to_come(), a.rest.unfinished(), a.debt.phase]))
 	# The player falls down in the middle of the objective, and comes back: nothing is forgotten (last.gd)
 	var place := found(a, key, 3)
 	a.tower_seed = place[0]
@@ -466,3 +467,48 @@ func plays_nooses(a: Node3D, p: Node3D, job: Node3D) -> void:
 			if job.t[i] < 0:
 				break
 	check(job.t.all(func(s: float) -> bool: return s < 0), "and every trapdoor is shut again")
+# Two supports with a blow and shots, and the last one when enemies stand below. The player stands aside.
+func plays_scaffold(a: Node3D, p: Node3D, job: Node3D) -> void:
+	var before: float = job.share()
+	p.position = job.to_global(job.foot) + job.falls * 1.0 + Vector3.UP * 0.05
+	a.shakes(job.props[0].root.global_position + job.falls * 0.3 + Vector3.UP, 1.0, 0.12)
+	await frames(3)
+	check(job.share() > before and job.broken[0] < 0.3, "a blow bends a support (%.2f)" % job.broken[0])
+	a.blast(job.props[0].root.global_position + job.falls + Vector3.UP, 2.5, 200)
+	await frames(5)
+	check(job.broken[0] >= 1, "an explosion breaks the support")
+	for i in range(1, job.bays):
+		var body: Node = job.props[i].root.find_children("*", "StaticBody3D", true, false)[0]
+		for k in 40:
+			a.wears_down(body, body.global_position, 60)
+			if job.broken[i] >= 1:
+				break
+		await frames(5)
+	check(job.gone() == job.bays and not job.done, "with one support left the scaffold stands")
+	await frames(60)
+	check(job.lean > 0.05, "and leans (%.2f)" % job.lean)
+	a.slay_all()
+	await frames(5)
+	var e = dummy(a, job.to_global(job.foot) + job.falls * 3 + job.along * 1.5)
+	var aside: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "." and not job.is_under(job.to_global(a.cell_center(c.x, c.y)), 2.0))
+	var far = dummy(a, job.to_global(a.cell_center(aside[0].x, aside[0].y)))
+	await frames(12)
+	check(job.below >= 1 and "BELOW" in job.line(), "the display counts who stands below: %s" % job.line())
+	p.position = job.to_global(job.foot) + job.falls * 5 + job.along * 2 + Vector3.UP * 0.05
+	a.blast(job.props[job.bays].root.global_position + job.falls + Vector3.UP, 2.2, 200)
+	await frames(60)
+	check(job.done and not job.shown() and is_instance_valid(e) and e.health > 0, "the last support is gone, and there is time to get away")
+	while job.t < job.FALLS - 0.2:
+		await physics_frame
+	var since := Time.get_ticks_usec()
+	for k in 20:
+		job.settle()
+	print("  a step of the fall takes %d us for %d poles and planks" % [(Time.get_ticks_usec() - since) / 20, job.parts.size()])
+	p.god = false
+	p.health = 100
+	while job.t < job.FALLS + 0.6:
+		await physics_frame
+	check(p.health < 100 and p.health > 0, "the steel hurts the player, and never kills the player (%d)" % p.health)
+	p.god = true
+	await frames(60)
+	check((not is_instance_valid(e) or e.health <= 0) and is_instance_valid(far) and far.health > 0, "the scaffold kills who stands below (%s), and nobody else (%s)" % [e.health if is_instance_valid(e) else 0, far.health if is_instance_valid(far) else "gone"])

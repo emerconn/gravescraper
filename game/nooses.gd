@@ -196,7 +196,7 @@ func use() -> void:
 		acts([at_lever()])
 
 # A bullet or a thrown thing meets the lever (wears_down in arena.gd).
-func met(_what: Object, where: Vector3) -> void:
+func met(_what: Object, where: Vector3, _damage: float) -> void:
 	for i in at.size():
 		if t[i] < 0 and where.distance_to(lever_at(i) + Vector3.UP * 0.2) < 0.75:
 			arena.play("ricochet", where, 0.8)

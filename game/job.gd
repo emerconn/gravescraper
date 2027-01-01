@@ -39,7 +39,8 @@ func use() -> void: pass # F went down while there was a prompt. For F kept down
 func does(_v: Array) -> void: pass # what a player did, on the machine that leads (`acts`). The values come from other computers: check each value
 func enemy_died(_e: Node3D) -> void: pass
 func shot(_what: Node, _at: Vector3, _damage: float, _dir: Vector3) -> void: pass # a shot, an arrow or the axe met a body with the meta "job" (`soft`), on the machine of the player who shot
-func met(_what: Object, _at: Vector3) -> void: pass # a bullet, a blade or a thrown thing has met something solid there (a wall, a lever), on the machine of the player who did that
+func met(_what: Object, _at: Vector3, _damage: float) -> void: pass # a bullet, a blade or a thrown thing has met something solid there (a wall, a lever), on the machine of the player who did that
+func shock(_at: Vector3, _reach: float, _share: float) -> void: pass # an explosion (share 1) or a blow (0.1 to 0.3) shakes what is fixed there, on the machine of the player who did that
 func blasted(_at: Vector3, _reach: float, _damage: int) -> void: pass # an explosion, on the machine that made the explosion
 func heated(_at: Vector3, _reach: float) -> void: pass # something hot: an explosion, a burning enemy, oil or petrol (`heat` in blaze.gd). May come on several machines
 func struck(_reach: float, _cuts: bool) -> void: pass # V lands, or the scythe (cuts)

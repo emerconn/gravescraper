@@ -302,6 +302,7 @@ func reap(s: Dictionary, cut: int) -> void:
 	arena.ropes.slashed(me.camera.global_position, -me.camera.global_basis.z, s.reach)
 	if arena.shell:
 		arena.shell.struck(me.position + Vector3.UP * 1.35, -me.basis.z, -me.camera.global_basis.z, minf(s.reach, 3.8))
+	arena.shakes(me.position - me.basis.z * 1.3 + Vector3.UP * 1.1, 1.2, 0.3)
 	var targets := in_front("enemies", s.reach) + in_front("bodies", s.reach)
 	targets.sort_custom(func(a, b) -> bool: return a.position.dot(way) < b.position.dot(way))
 	for b: RigidBody3D in in_front("gibs", s.reach): # before there are new gibs
