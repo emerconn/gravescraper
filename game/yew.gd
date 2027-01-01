@@ -31,7 +31,7 @@ const HANGS := {
 	slam = Vector2(-2.5, 3.4), chute = Vector2(-3.9, 3.45), missile = Vector2(-5.3, 3.25),
 	shovel = Vector2(-1.95, 4.65), peace = Vector2(-3.3, 4.8), fourth = Vector2(-4.65, 4.65),
 	silence = Vector2(-0.95, 5.75), rites = Vector2(-2.3, 6.15),
-	shoulder = Vector2(0.95, 5.75), ice = Vector2(2.3, 6.15), pick = Vector2(3.6, 5.9),
+	shoulder = Vector2(0.95, 6.02), ice = Vector2(2.3, 6.15), pick = Vector2(3.6, 5.9),
 	heir = Vector2(1.95, 4.65), trade = Vector2(3.3, 4.75), surprise = Vector2(4.65, 4.6),
 	happy = Vector2(2.1, 3.3), encore = Vector2(3.1, 3.4), breather = Vector2(4.1, 3.4), stubborn = Vector2(5.1, 3.3), sleight = Vector2(6.1, 3.1),
 	march = Vector2(2.4, 2.1), charity = Vector2(3.5, 2.0), glass = Vector2(4.6, 2.05), gas = Vector2(5.7, 1.9),
@@ -53,6 +53,7 @@ var hud: CanvasLayer
 var wants := false # whether the player wants to be here
 var up := 0.0 # 0 in the grave, 1 before the tree
 var clock := 0.0
+var planks := {} # the names of the branches: the wood. Nothing that hangs there may be behind a plank
 var things := {} # id: {on: what swings, own: in colour, dark: the shape in moonlight, tag: the price, swing, speed, warm, at}
 var stones: Array[Dictionary] = [] # {on, of: the climb, at, rises}
 var over := "" # what the mouse is on: an id, "axe", "stone 3", or nothing
@@ -194,7 +195,8 @@ func plank(at: Vector3, text: String, color: Color) -> void:
 	name.position = at + Vector3(0, 0, 0.035)
 	add_child(name)
 	var wide: float = Letters.heavy.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x * name.pixel_size + 0.18
-	add_child(Arena.mesh_box(Vector3(wide, 0.24, 0.05), Arena.matte(Color("3a2a1c")), at))
+	planks[text] = Arena.mesh_box(Vector3(wide, 0.24, 0.05), Arena.matte(Color("3a2a1c")), at)
+	add_child(planks[text])
 	for x: float in [-wide * 0.42, wide * 0.42]:
 		add_child(Arena.mesh_box(Vector3(0.03, 0.03, 0.02), Arena.matte(Color("8a8f92")), at + Vector3(x, 0.07, 0.03)))
 	add_child(Arena.mesh_box(Vector3(0.08, 0.3 if text != "KITS" else 1.0, 0.34 if text != "KITS" else 0.06), Arena.matte(Color("241b14")), at - Vector3(0, 0.0 if text != "KITS" else 0.5, 0.19 if text != "KITS" else 0.05))) # what holds the plank
