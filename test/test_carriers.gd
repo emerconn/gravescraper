@@ -545,6 +545,8 @@ func blown(a, p) -> void:
 
 func axes(a, p) -> void:
 	fresh(a, p)
+	var steel := range(a.carriers.Axe.LASTS + 1).map(func(n: int) -> Dictionary: return a.carriers.Axe.steel(n))
+	check(steel.all(func(s: Dictionary) -> bool: return not a.Gore.loose(s).has(1)) and steel[-1].cells.count(1) > 20, "no block hangs in the air under a worn blade (%s blocks left)" % [steel.map(func(s: Dictionary) -> int: return s.cells.count(1))])
 	p.guns.assign([a.Guns.make("rifle")])
 	p.loadout.equip(0)
 	var e = carrier(a, Vector3(18, 0, 4.9), "axe")

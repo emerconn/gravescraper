@@ -1127,7 +1127,11 @@ func wear(dir: Vector3, much := 1.0) -> void:
 			var i: int = arm.meat[k].pop_back()
 			piece.cells[i] = 0
 			off[i] = 1
-		Gore.measure(piece)
+		var fell := Gore.loose(piece) # flesh that hangs on nothing any more
+		if fell:
+			for i: int in arm.meat[k]:
+				off[i] = maxi(off[i], fell[i])
+			arm.meat[k] = arm.meat[k].filter(func(i: int) -> bool: return not fell[i])
 		Gore.dress(piece.mesh, piece, piece.cells)
 		if gone_from[k] > 2:
 			arena.add_gib(piece, off, dir * randf_range(2, 6) + Vector3(randfn(0, 1.5), randf_range(1.5, 4), randfn(0, 1.5)))

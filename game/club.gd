@@ -108,7 +108,11 @@ static func dress(on: Node3D, name: String, number: int) -> Node3D:
 				cells[i] = 0
 			elif g.core[i]:
 				cells[i] = 1
-		made[key] = Gore.mesh_of(Gore.arrays(Gore.snapshot(model, cells)))
+		var left := model.duplicate()
+		left.cells = cells
+		if worn: # flesh that hangs on nothing any more
+			Gore.loose(left)
+		made[key] = Gore.mesh_of(Gore.arrays(Gore.snapshot(model, left.cells)))
 	var m := Arena.shown(made[key], Arena.flesh)
 	on.add_child(m)
 	if name == "head":

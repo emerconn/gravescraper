@@ -239,6 +239,7 @@ func fists(a, p) -> void:
 		await wears(a, p, kind)
 		var blows := 0
 		var meat := []
+		var floats := false
 		while p.graft.how == "on" and blows < 40:
 			clear(a)
 			a.alive = 50
@@ -250,7 +251,11 @@ func fists(a, p) -> void:
 			await frames(56)
 			blows += 1
 			meat.append(p.graft.meat() if p.graft.how else -1)
+			if p.graft.how:
+				for part: Dictionary in [p.graft.arm.lower, p.graft.arm.upper]:
+					floats = floats or a.Gore.loose(part.duplicate()).has(1)
 		var lasts: int = p.graft.WAYS[kind].blows
+		check(not floats, "and no flesh of a worn arm hangs in the air")
 		check(absi(blows - lasts) <= 1, "a %s's lasts %d blows %s" % [kind, blows, meat])
 		check(p.graft.how == "" and not p.graft.look and not p.holds.has("graft"), "and then the arm is gone")
 	await frames(30)

@@ -75,27 +75,32 @@ static func blade() -> Dictionary:
 # What's left of the blade after so many bodies, and what's on the blade.
 static func worn(bitten: int) -> Mesh:
 	if bitten not in shapes:
-		var whole := blade()
-		var piece := whole.duplicate()
-		piece.cells = whole.solid.duplicate()
-		piece.paint = whole.paint.duplicate()
-		var d: Vector3i = piece.dims
-		var rng := Arena.seeded(77)
-		for k in bitten:
-			var row := rng.randi_range(1, d.y - 2)
-			var first := 0
-			while first < d.z - 2 and not piece.cells[Gore.index(d, Vector3i(0, row, first))]:
-				first += 1
-			for y in range(maxi(row - 1, 0), mini(row + 2, d.y)):
-				for z in range(0, mini(first + (4 if y == row else 2), d.z - 1)):
-					for x in d.x:
-						piece.cells[Gore.index(d, Vector3i(x, y, z))] = 0
-		for i in piece.paint.size():
-			var z: int = i / (d.x * d.y)
-			if rng.randf() < minf(0.16 + bitten * 0.09, 0.8) * (1 - z / 13.0) and bitten or z > 8 and rng.randf() < 0.2:
-				piece.paint[i] = Color("6e0c0a") * rng.randf_range(0.6, 1.3)
+		var piece := steel(bitten)
 		shapes[bitten] = Gore.mesh_of(Gore.arrays(Gore.snapshot(piece, piece.cells)))
 	return shapes[bitten]
+
+static func steel(bitten: int) -> Dictionary:
+	var whole := blade()
+	var piece := whole.duplicate()
+	piece.cells = whole.solid.duplicate()
+	piece.paint = whole.paint.duplicate()
+	var d: Vector3i = piece.dims
+	var rng := Arena.seeded(77)
+	for k in bitten:
+		var row := rng.randi_range(1, d.y - 2)
+		var first := 0
+		while first < d.z - 2 and not piece.cells[Gore.index(d, Vector3i(0, row, first))]:
+			first += 1
+		for y in range(maxi(row - 1, 0), mini(row + 2, d.y)):
+			for z in range(0, mini(first + (4 if y == row else 2), d.z - 1)):
+				for x in d.x:
+					piece.cells[Gore.index(d, Vector3i(x, y, z))] = 0
+		Gore.loose(piece) # what hangs on nothing any more goes along: one block once floated under the blade
+	for i in piece.paint.size():
+		var z: int = i / (d.x * d.y)
+		if rng.randf() < minf(0.16 + bitten * 0.09, 0.8) * (1 - z / 13.0) and bitten or z > 8 and rng.randf() < 0.2:
+			piece.paint[i] = Color("6e0c0a") * rng.randf_range(0.6, 1.3)
+	return piece
 
 static func haft() -> Mesh:
 	if "haft" not in shapes:
