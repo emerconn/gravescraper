@@ -438,7 +438,7 @@ func ends() -> void:
 	arena.play("uproot", null, 0.7)
 	arena.player.rattle(1.0)
 	arena.city.bolt.glow(0.6)
-	for e: Node3D in get_tree().get_nodes_in_group("enemies") if leads() else []: # whoever stands on a root when the fire runs by
+	for e: Node3D in get_tree().get_nodes_in_group("enemies") if leads() else []: # enemies who stand on a root when the fire runs by
 		if e.health > 0 and e.rising <= 0 and not e.boss and runs_along.any(func(all: Array) -> bool: return all.any(func(p: Vector3) -> bool: return to_global(p).distance_to(e.position) < 1.2)):
 			arena.player.smith.light(e, 5.0, int(40 * sqrt(Arena.Enemy.toughness(number))))
 

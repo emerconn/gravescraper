@@ -216,3 +216,44 @@ func plays_roots(a: Node3D, p: Node3D, job: Node3D) -> void:
 		check(job.burnt[i] > 0, "the torch burns the stump")
 		await frames(int(60 * 7.8))
 		a.slay_all()
+
+func plays_flytrap(a: Node3D, p: Node3D, job: Node3D) -> void:
+	var here: Vector3 = job.to_global(job.at)
+	var open: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "." and not a.grid.is_point_solid(c) and absf(a.cell_center(c.x, c.y).distance_to(job.at) - 7.0) < 1.6)
+	p.position = job.to_global(a.cell_center(open[0].x, open[0].y)) + Vector3.UP * 0.05
+	a.slay_all()
+	await frames(60 * 8) # the plant clears the floor around the plant
+	for i in 4:
+		job.hp[i] = 1.0
+		job.turns(i, job.RESTS)
+	job.does(["hit", 0, 100.0])
+	check(job.hp[0] > 0.9, "a shut head hardly feels a shot (%.2f)" % job.hp[0])
+	for i in 4:
+		job.hurts(i, 0.5)
+	var before: int = job.eaten
+	var e = dummy(a, here + free_side(a, here, 3.4, 1.2) * 2.9) # an enemy too near, or a body, goes down
+	for k in 60 * 25:
+		await physics_frame
+		if job.eaten > before and not is_instance_valid(e):
+			break
+	check(job.eaten > before and (not is_instance_valid(e) or e.is_queued_for_deletion()), "the plant eats an enemy")
+	check(job.hp[0] > 0.55, "and heals (%.2f)" % job.hp[0])
+	check(a.loose.things.has(job.BOTTLE), "gas bottles stand at the heaters")
+	job.turns(1, job.GAPES)
+	await frames(30)
+	var b = a.loose.throws(job.BOTTLE + 50, "propane", 0, Transform3D(Basis(), job.mouth(1) + Vector3(0, 0.3, 0)), Vector3.DOWN, Vector3.ZERO, true)
+	await frames(6)
+	check(not is_instance_valid(b) or b.is_queued_for_deletion(), "an open mouth swallows a gas bottle")
+	await frames(90)
+	check(job.hp[1] == 0, "and the bottle goes off inside")
+	for i in job.HEADS:
+		for k in 60 * 20:
+			if job.hp[i] <= 0:
+				break
+			if k % 10 == 0:
+				a.slay_all()
+			if job.mood[i] in job.OPEN and k % 6 == 0:
+				job.shot(job.hulls[i], job.mouth(i), 60.0, Vector3.DOWN)
+			await physics_frame
+		check(job.hp[i] <= 0, "head %d is dead" % i)
+	await frames(10)

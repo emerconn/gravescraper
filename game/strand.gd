@@ -1,5 +1,5 @@
 extends MultiMeshInstance3D
-# Arms that bend: the roots in the gardens (roots.gd) and the stems of the plant in the greenhouse (maw_plant.gd). Every arm is a row of blocks along a curve from the foot over a bend to the tip,
+# Arms that bend: the roots in the gardens (roots.gd) and the stems of the plant in the greenhouse (flytrap.gd). Every arm is a row of blocks along a curve from the foot over a bend to the tip,
 # thick at the foot and thin at the tip, and all arms of one plant are drawn at once. No arm throws a shadow, or all lamps around would draw all shadows anew in every frame.
 
 const Arena := preload("res://game/arena.gd")

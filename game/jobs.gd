@@ -10,6 +10,7 @@ const OWN := ["studio", "bowels", "rift", "shaft", "lift"] # plans with a big mo
 # The floor's name, or the plan's: [script, title, what the player does].
 const ALL := {
 	"THE CATHEDRAL": ["altars", "THREE ALTARS", "light the candles, and keep all three burning"],
+	"THE GREENHOUSE": ["flytrap", "THE PLANT EATS THE DEAD", "shoot the open heads, and keep the dead away"],
 	"THE GARDENS": ["roots", "THREE ROOTS", "cut the roots short, then burn the stumps"],
 }
 
