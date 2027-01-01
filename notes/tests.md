@@ -30,6 +30,8 @@ Which suite checks what is in [suites](suites.md). Pictures and frame rates are 
 ## What the output means
 
 - **`ONCE, so X runs again`:** zombies are random, so only a second failure counts. Make the named test less strict, or fix what the test found.
+- **Why suites turned red by chance** (all red runs of two days, 2027-01-01): one body shot in four that would kill only takes the legs (`CLING`), so an enemy that has to die of a shot in a test gets `crawling = true`. An enemy right beside the player is in the way, gets torn apart by the iron coffin, or is a summoner that attacks instead of casting: put player and enemy back in place right before the check. Enemies of a tide hang at the edge before the tide comes, so count `to_spawn` and `alive` together.
+- **With friends, every machine looks at the same moment:** first `all_at`, then write the number down. What one machine sets (`to_spawn`) the other machine may overwrite with a message that was still on the way, so set the number once more when all clocks stand (`empty_floor`).
 - **`SCRIPT ERROR` fails at once:** the tests go on after the error, but the real app may crash there.
 - **`FAIL X hangs`:** no end after 300 seconds on GitHub, 900 in Docker. The log also says after which check, and in which line (`GDScript backtrace`).
 - **Leak lines at the end:** a node was made and never added to the scene, or a test quit without freeing the game. `free` every such node.

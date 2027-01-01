@@ -81,6 +81,8 @@ func lift() -> void:
 		check(early == "", "no next floor comes down and no coffin rises on the way up, also when nobody is left aboard (%s)" % early)
 		check(most > 1.5 and least < 1.0, "alone the lift goes fast (%.1f m/s), and slowly with a crowd (%.1f)" % [most, least])
 		check(l.on_deck(p.position) and a.city.outside.origin == Vector3.ZERO and a.floor_y(a.wave) - p.position.y < 0.2, "the player is on the deck, one floor higher")
+		a.slay_all() # nobody who came aboard stands in the way
+		await frames(20)
 		p.rotation.y = atan2(l.out.x, l.out.z)
 		Input.action_press("forward")
 		await frames(200)

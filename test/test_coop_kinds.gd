@@ -104,7 +104,10 @@ func kinds() -> void:
 	await all_at("and dead")
 	if who == 0:
 		put("summoner", Vector3(14, 0, 24), 1)
-	check(await until(func() -> bool: return a.coop.roll.values().any(func(e) -> bool: return e.kind == "summoner" and e.casting > 1), 30), "the summoner's ritual shows") # the ram is in the same room, and a blow of the ram stops the ritual
+	var casts := func() -> bool:
+		p.position = Vector3(10 + who * 14, 0.05, 16) # the ram pushes a player about, and a summoner with a player right beside never casts, but attacks
+		return a.coop.roll.values().any(func(e) -> bool: return e.kind == "summoner" and e.casting > 1)
+	check(await until(casts, 30), "the summoner's ritual shows") # the ram is in the same room, and a blow of the ram stops the ritual
 	await wait(1)
 	check(a.coop.roll.values().filter(func(e) -> bool: return e.frenzy > 0).size() >= 7, "and drives all the zombies mad (%d)" % a.coop.roll.values().filter(func(e) -> bool: return e.frenzy > 0).size())
 	await all_at("mad")

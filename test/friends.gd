@@ -140,21 +140,26 @@ func guests() -> int:
 func joins() -> String:
 	if not await sees(func(_a) -> bool: return true, 240):
 		return "the game never got ready"
-	var alone := game().get_instance_id()
-	say("presses JOIN")
-	if not await press("JOIN WITH A COPIED CODE", option("code")):
-		return "no button to join with"
-	var tries := {line = null, how = ""} # the line to the host, and how far the search came: after a refusal the game forgets both
-	var there := await sees(func(a) -> bool:
-		if a.get_instance_id() == alone:
-			return false
-		if a.coop:
-			tries.line = a.coop.net
-			tries.how = search(a.coop.net.get("seeker"), tries.how)
-			return a.coop.net.is_in() and not a.coop.waiting and a.coop.mates.size() > 0
-		return tries.line != null, 240) # the player goes on alone
-	if not there or not game().coop:
-		return "not in the room: %s%s" % [tries.line.refused if tries.line and tries.line.refused else "no answer", tries.how]
+	for turn in 2: # a host without a graphics chip stands still for seconds while others come in, and a player whose knocks nobody answers presses JOIN once more
+		var alone := game().get_instance_id()
+		say("presses JOIN" if turn == 0 else "presses JOIN once more")
+		if not await press("JOIN WITH A COPIED CODE", option("code")):
+			return "no button to join with"
+		var tries := {line = null, how = ""} # the line to the host, and how far the search came: after a refusal the game forgets both
+		var there := await sees(func(a) -> bool:
+			if a.get_instance_id() == alone:
+				return false
+			if a.coop:
+				tries.line = a.coop.net
+				tries.how = search(a.coop.net.get("seeker"), tries.how)
+				return a.coop.net.is_in() and not a.coop.waiting and a.coop.mates.size() > 0
+			return tries.line != null, 240) # the player goes on alone
+		if there and game().coop:
+			break
+		var why := "not in the room: %s%s" % [tries.line.refused if tries.line and tries.line.refused else "no answer", tries.how]
+		if turn == 1:
+			return why
+		say(why)
 	say("is in the room" + (", over a relay" if game().coop.net.has_relay() else ", through the routers" if game().coop.net.found else ""))
 	if Net.Host.Meet.Way.only and not game().coop.net.has_relay():
 		return "didn't come in over the relay"
