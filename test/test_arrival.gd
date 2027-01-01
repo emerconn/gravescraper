@@ -184,16 +184,23 @@ func menu() -> void:
 	check(absf(angle_difference(before, p.rotation.y)) > 0.1, "and the mouse does, so the player can look for the helicopter")
 	check(a.arrival != null and a.arrival.stage == "lies" and p.camera.current and a.hud.grave.staged and a.hud.grave.visible, "CLIMB OUT, and the helicopter is on the way")
 	check(a.hud.grave.writing.all(func(n: Variant) -> bool: return not is_instance_valid(n) or not n.visible), "with nothing left to read on the walls")
-	for when: float in [3.0, 19.0]:
+	for when: float in [3.0, 11.5, 19.0]:
 		await until(a, when)
 		a.playing = false
 		await frames(5)
 		var at: float = a.arrival.t
 		await frames(30)
 		check(a.arrival.t == at and a.hud.grave.eye.current and a.hud.grave.how == "menu", "%.0f s: the scene waits while the player is in the menu" % when)
+		# The user, 2026-12-31: Esc on the rope "just freezes my game", and the dead tree never came
+		check(grave.eye.position.distance_to(grave.EYE) < 0.3 and grave.spots.any(func(s: Dictionary) -> bool: return s.name.text == "QUIT" and s.name.is_visible_in_tree()), "%.0f s: and the player sees the menu in the grave (%.2f m off)" % [when, grave.eye.position.distance_to(grave.EYE)])
+		grave.pages.opens(grave.Yew.TAB)
+		await frames(200)
+		check(grave.yew.up == 1, "%.0f s: and can go to the dead tree (%.2f of the way)" % [when, grave.yew.up])
+		grave.yew.closes()
+		await frames(200)
 		a.playing = true
 		await frames(5)
-		check(a.arrival.t > at and p.camera.current and a.hud.grave.visible == (when < 9), "%.0f s: and goes on where the scene was" % when)
+		check(a.arrival.t > at and p.camera.current and a.hud.grave.visible == (when < 15), "%.0f s: and goes on where the scene was" % when)
 	await until(a, a.arrival.LEAVES + 4)
 	check(a.wave == 1 and p.is_on_floor() and p.gun.visible, "and the player gets up there with a pistol")
 	a.free()
