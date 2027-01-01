@@ -63,12 +63,21 @@ static func draw(root: Node3D, boxes: Array, from := Vector3.ZERO, light := Colo
 		cut[key] = Armory.meshes(Armory.Forge.build(parts, {}, light, 0)).body
 	root.add_child(Arena.shown(cut[key], Armory.paint() if not on_wall else Armory.spotless()))
 
-# Which stuff of the forge a colour is: what shines, rubber, leather and wood, or steel.
+# Which stuff of the forge a colour is. What is steel on a part is the steel of the guns (the user, 2026-12-31: the parts looked "all dulled and grayed out with no definition"): the dark colours of
+# the parts are far darker than blued steel, so edges, scratches and light did not show.
 static func stuff_for(color: String) -> String:
 	if color[0] == "!":
 		return color if color != "!" else "g"
 	var c := Color(color)
-	return ("k:" if c.v < 0.25 else "h:" if c.s > 0.35 and c.v < 0.62 else "b:" if c.s > 0.35 else "s:") + color
+	if c.v < 0.05: # a hole
+		return "k:050506"
+	if c.v < 0.12:
+		return "k:3a3c42"
+	if c.s < 0.3:
+		return "d" if c.v < 0.25 else "s" if c.v < 0.5 else ("o:" if c.h > 0.05 and c.h < 0.2 and c.s > 0.08 else "s:") + color
+	if c.h > 0.045 and c.h < 0.16: # brass, copper, leather
+		return "h:" + c.lightened(0.15).to_html(false) if c.v < 0.5 else "b" if c.h > 0.08 else "u"
+	return "r:" + c.lightened(0.08).to_html(false)
 
 # --- On the gun in the player's hands ---
 
