@@ -25,6 +25,8 @@ Some zombies are hosts (from floor 4). The parasite gets out when the host dies,
 - **While the parasite has the player** no other enemy can hurt the player (`holds.gd`; the user), and the parasite's own bites never kill (`tear`).
 - **One parasite at a time** (`REST`, `waits`): after a parasite came off, no parasite gets at the player's face for `REST` seconds. The other parasites go round the player, out of reach, or a nest of parasites can't be fought off. Parasites also wait while the heap has the player.
 
+- **The player has to see a parasite on the floor** (`BILE` in `leech.gd`; the user, 2026-12-31: "way too hard to see"): bile glows through the gaps of a glossy black shell, in a wave from the tail to the head, lights the floor and leaves a trail of glowing drops (`drips`). Before the leap all of the bile flares up: the glow is a warning, too. The bile goes out with the parasite's death (`bile_goes_out`).
+
 ## Blades
 
 - **Cut in two whatever the health is** (`halve`), by blades and by the bow's chain: across between two links, or lengthwise from above.

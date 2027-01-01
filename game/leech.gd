@@ -21,6 +21,10 @@ const LINKS := [0.25, 0.29, 0.31, 0.27, 0.2, 0.12] # how wide each link of the p
 const LINK := 0.13 # and how long
 const SMALL := 0.8 # at arm's length the parasite isn't as big as the parasite felt
 
+# The bile inside glows through the gaps of the shell, in a wave from the tail to the head, and lights the floor: on a dark, bloody floor nobody saw a parasite come (the user, 2026-12-31: "way too
+# hard to see ... be creative and unique"). Before the leap all of the bile flares up, and with the death of the parasite the bile goes out.
+const BILE := {color = "c8e022", calm = 0.5, wave = 2.4, flares = 6.0, goes_out = 1.8, reach = 2.6, every = 0.2, trail = 3.2} # colour, how bright, seconds until all is dark, metres of light, metres from one drop of the trail to the next, seconds that a drop glows
+
 static var meshes := {} # built once
 
 var host: Node3D # the body the parasite is still inside of
@@ -28,6 +32,10 @@ var on := false # your face
 var flying := false
 var leaping := false
 var winding := 0.0 # seconds left before the parasite leaps
+var bile: Array[StandardMaterial3D] = [] # of each link, head first
+var gleam: OmniLight3D
+var glows := 0.0 # seconds
+var dripped := Vector3.INF # where the last drop of the trail lies
 var dazed := 0.0
 var born := false # has landed once
 var bite := 0.0
@@ -82,6 +90,11 @@ func build() -> void:
 		body.add_child(link)
 		links.append(link)
 		show_mesh(link, "link%d" % k)
+		var inside: StandardMaterial3D = bright().duplicate()
+		bile.append(inside)
+		show_mesh(link, "bile%d" % k)
+		link.get_child(-1).material_override = inside
+		link.get_child(-1).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if k > 0 and k < 5:
 			for side: float in [-1, 1]:
 				var leg := Node3D.new()
@@ -91,6 +104,63 @@ func build() -> void:
 				legs.append(leg)
 				show_mesh(leg, "leg")
 
+	gleam = Arena.lamp_of(Color(BILE.color), BILE.reach, 0.0, Vector3.UP * 0.3)
+	gleam.add_to_group("bare")
+	add_child(gleam)
+
+static var bile_look: StandardMaterial3D
+static func bright() -> StandardMaterial3D:
+	if not bile_look:
+		bile_look = StandardMaterial3D.new()
+		bile_look.albedo_color = Color(BILE.color).darkened(0.35)
+		bile_look.emission_enabled = true
+		bile_look.emission = Color(BILE.color)
+		bile_look.emission_energy_multiplier = BILE.calm
+		bile_look.roughness = 0.08
+	return bile_look
+
+# On every machine, every frame.
+func _process(delta: float) -> void:
+	if bile.is_empty() or health <= 0:
+		return
+	glows += delta
+	var sum := 0.0
+	for k in bile.size():
+		var wave: float = maxf(sin(glows * 5.2 + k * 0.95), 0) ** 3
+		var much: float = BILE.calm + BILE.wave * wave
+		if winding > 0:
+			much = BILE.flares * (0.7 + 0.3 * sin(glows * 46))
+		elif dazed > 0:
+			much = BILE.calm + BILE.wave * randf() * 0.7
+		elif on or in_hand:
+			much *= 0.6
+		bile[k].emission_energy_multiplier = much
+		sum += much
+	gleam.light_energy = sum / bile.size() * (0.24 if not on else 0.1) * float(rising <= 0)
+	if rising <= 0 and not on and not in_hand and position.y < arena.floor_y(arena.wave) + 0.3 and position.distance_to(dripped) > BILE.every:
+		dripped = position
+		drips()
+
+# The trail: wet drops that glow for a moment.
+func drips() -> void:
+	var drop := Arena.mesh_box(Vector3(randf_range(0.05, 0.11), 0.008, randf_range(0.07, 0.16)), bright(), Vector3(position.x + randfn(0, 0.05), arena.floor_y(arena.wave) + 0.012 + randf() * 0.006, position.z + randfn(0, 0.05)))
+	drop.rotation.y = rotation.y + randfn(0, 0.5)
+	drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	arena.game.add_child(drop)
+	var fades := drop.create_tween()
+	fades.tween_interval(BILE.trail * randf_range(0.3, 0.6))
+	fades.tween_property(drop, "scale", Vector3(0.05, 1, 0.05), BILE.trail * 0.5)
+	fades.tween_callback(drop.queue_free)
+
+func bile_goes_out() -> void:
+	if is_instance_valid(gleam):
+		gleam.queue_free()
+	for m in bile:
+		var goes := arena.create_tween()
+		goes.tween_property(m, "emission_energy_multiplier", BILE.flares * 0.6, 0.06)
+		goes.tween_property(m, "emission_energy_multiplier", 0.0, BILE.goes_out * randf_range(0.6, 1.0))
+	bile.clear()
+
 func show_mesh(at: Node3D, name: String) -> void:
 	var m := MeshInstance3D.new()
 	m.mesh = meshes[name]
@@ -98,7 +168,14 @@ func show_mesh(at: Node3D, name: String) -> void:
 
 static func make_meshes() -> void:
 	var flesh := Arena.made_of(Tint.wet("64202c"))
-	var plate := Arena.made_of(Tint.wet("260b14"))
+	var plate := StandardMaterial3D.new() # wet and black, with a green edge where the light falls along the shell
+	plate.albedo_color = Color("141d0c")
+	plate.metallic = 0.45
+	plate.roughness = 0.13
+	plate.rim_enabled = true
+	plate.rim = 1.0
+	plate.rim_tint = 0.3
+	plate.clearcoat_enabled = true
 	var pale := Arena.made_of(Color(Color("a07464"), Tint.SKIN))
 	var gum := Arena.made_of(Tint.wet("7e2230"))
 	var tooth := Arena.made_of(Tint.bone("ab9a6c"))
@@ -108,6 +185,15 @@ static func make_meshes() -> void:
 	var eye := Arena.glow(Color("ffd23a"), 3)
 	for k in LINKS.size():
 		var w: float = LINKS[k]
+		var juice := Node3D.new() # between the links, in sacs on both sides, and in two rows of spots along the back
+		juice.add_child(Arena.mesh_box(Vector3(w * 0.9, w * 0.56, 0.022), flesh, Vector3(0, w * 0.06, LINK * 0.585)))
+		for side: float in [-1, 1]:
+			for i in 2:
+				var sac := Arena.mesh_box(Vector3(w * 0.2, w * 0.34, LINK * 0.62), flesh, Vector3(side * w * 0.48, w * 0.06, 0))
+				sac.rotation = Vector3(0.4 + i * 0.79, 0, side * 0.25)
+				juice.add_child(sac)
+			juice.add_child(Arena.mesh_box(Vector3(w * 0.11, 0.02, LINK * 0.34), flesh, Vector3(side * w * 0.2, w * 0.445, 0.01)))
+		keep("bile%d" % k, juice)
 		var root := Node3D.new()
 		root.add_child(Arena.mesh_box(Vector3(w, w * 0.62, LINK * 1.15), flesh))
 		root.add_child(Arena.mesh_box(Vector3(w * 0.8, w * 0.2, LINK * 0.95), pale, Vector3(0, -w * 0.3, 0)))
@@ -1000,6 +1086,7 @@ static func cut_loose(b: RigidBody3D, way: Vector3) -> void:
 
 # And now the parasite lies there: links that hang together, and can be kicked and shot like everything else that is dead.
 func drop_dead(speed_now: Vector3) -> void:
+	bile_goes_out()
 	in_hand = false
 	links[0].get_child(0).mesh = meshes.dead
 	if maw:
@@ -1056,6 +1143,7 @@ func hurt(amount: int, _head := false) -> void:
 
 func die() -> void:
 	health = 0
+	bile_goes_out()
 	if volts:
 		volts.goes_off()
 	if rides:
