@@ -1835,14 +1835,15 @@ static func acoustics() -> void:
 	# shared World return, leaving the dry sound and the rear cues alone.
 	var skyline: AudioEffectDelay = AudioServer.get_bus_effect(2, 0)
 	var outside: AudioEffectDelay = AudioServer.get_bus_effect(4, 0)
-	var fade := linear_to_db(maxf(reflections, 0.001))
+	var open_air := reflections * (1.0 - shelter)
+	var fade := linear_to_db(maxf(open_air, 0.001))
 	skyline.tap1_level_db = -19 - 18 * shelter + fade
 	skyline.tap2_level_db = -23 - 18 * shelter + fade
 	outside.tap1_level_db = -10 - 12 * shelter + fade
 	outside.tap2_level_db = -15 - 12 * shelter + fade
 	for delay: AudioEffectDelay in [skyline, outside]:
-		delay.tap1_active = reflections > 0
-		delay.tap2_active = reflections > 0
+		delay.tap1_active = open_air > 0
+		delay.tap2_active = open_air > 0
 
 static func setup_buses() -> void:
 	add_bus()

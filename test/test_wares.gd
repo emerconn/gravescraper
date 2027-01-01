@@ -339,6 +339,8 @@ func noises() -> void:
 	await close_thunder(a)
 	await window_echo(a, 1, "arch", 0.103)
 	await window_echo(a, 11, "tile", 0.0785)
+	await window_echo(a, 264315, "crypt", 0.056)
+	await drone_echo(a)
 	a.free()
 
 func close_thunder(a: Node3D) -> void:
@@ -393,7 +395,36 @@ func window_echo(a: Node3D, tower: int, wall: String, wet: float) -> void:
 	check(p.edge.how == "" and room.wet > 0.02 and room.wet < 0.15, "the echo returns after climbing back into tower %d" % tower)
 	for bus in [2, 4]:
 		var taps: AudioEffectDelay = AudioServer.get_bus_effect(bus, 0)
-		check(taps.tap1_active and taps.tap2_active, "the climb restores %s" % AudioServer.get_bus_name(bus))
+		var open_air: bool = sfx.shelter < 1.0
+		check(taps.tap1_active == open_air and taps.tap2_active == open_air, "after the climb only open air carries %s" % AudioServer.get_bus_name(bus))
+
+func drone_echo(a: Node3D) -> void:
+	var p = a.player
+	for cell: Vector2i in a.shell.covered:
+		if a.map.get(cell) == ".":
+			p.position = a.cell_center(cell.x, cell.y) + a.level.position
+			break
+	p.kit.add("drone")
+	p.kit.begin(0)
+	await frames(120)
+	var room: AudioEffectReverb = AudioServer.get_bus_effect(1, 0)
+	check(a.cover == 1 and room.room_size < 0.45 and room.wet > 0.05 and room.wet < 0.08, "short stone reflections under the catacomb ceiling")
+	check(a.sounds.ambience.volume_db <= a.Sfx.LEVELS.wind + a.city.now.wind * 5 - 13, "the wind recedes under the ceiling")
+	for index in [2, 4]:
+		var taps: AudioEffectDelay = AudioServer.get_bus_effect(index, 0)
+		check(not taps.tap1_active and not taps.tap2_active, "no outdoor repeats under the ceiling")
+	var motor = get_first_node_in_group("playing_quad")
+	check(is_instance_valid(motor), "the gun drone starts indoors")
+	if not is_instance_valid(motor):
+		return
+	motor.get_parent().fire(-p.basis.z)
+	a.play("gun_pistol")
+	for cue in ["quad", "burst_fire", "gun_pistol", "step"]:
+		var sound = a.play(cue, p.position) if cue == "step" else get_first_node_in_group("playing_" + cue)
+		var index := AudioServer.get_bus_index(sound.bus) if sound else -1
+		while index > 1:
+			index = AudioServer.get_bus_index(AudioServer.get_bus_send(index))
+		check(index == 1, cue + " reaches the same World reverb")
 
 func wares() -> void:
 	var a: Node3D = await on_the_range()

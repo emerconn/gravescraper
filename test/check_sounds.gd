@@ -51,6 +51,8 @@ func _initialize() -> void:
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
 			a.tower_seed = 11
+		if scenes[i] == "room_crypt":
+			a.tower_seed = 264315
 		if scenes[i] in ["dentures", "leather", "feeding", "hydrant", "wrist", "borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "iron_fist", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] in ["blocks", "burrow", "breach"]:
@@ -2934,7 +2936,7 @@ func encounter(a, which: String) -> bool:
 			assert(a.cover < 0.01 and room.wet < full * 0.32)
 			a.play("gun_rifle")
 			await frames(60)
-		"room_roof", "room_church", "room_tile", "room_club", "room_worm", "room_morgue":
+		"room_roof", "room_church", "room_tile", "room_club", "room_worm", "room_morgue", "room_crypt":
 			seed(91)
 			var tunnel := which == "room_worm"
 			var room: AudioEffectReverb = AudioServer.get_bus_effect(1, 0)
@@ -2945,7 +2947,7 @@ func encounter(a, which: String) -> bool:
 			a.timer = 1e9
 			a.alive = 1000
 			var expected: Vector4 = {"room_roof": a.Sfx.SKY, "room_church": a.sounds.CHURCH, "room_tile": a.sounds.BOILERS,
-				"room_morgue": a.sounds.MORGUE, "room_club": a.sounds.CLOSE, "room_worm": a.sounds.SHAFT}[which]
+				"room_morgue": a.sounds.MORGUE, "room_crypt": a.sounds.CATACOMBS, "room_club": a.sounds.CLOSE, "room_worm": a.sounds.SHAFT}[which]
 			var reduction := 0.0
 			var peak_wet := 0.0
 			var jumped := false
@@ -2983,7 +2985,16 @@ func encounter(a, which: String) -> bool:
 						p.velocity = Vector3.ZERO
 					else:
 						assert(absf(room.wet - expected.z * (1.375 if a.Sfx.headphones else 1.0)) < 0.003)
+						assert(skyline.tap1_active == (which == "room_roof") and outside.tap1_active == skyline.tap1_active)
 						a.play("heavy_swing", p.position + p.basis.z * 1.5 + Vector3.UP)
+				if frame == 330 and which == "room_crypt":
+					p.kit.add("drone")
+					p.kit.begin(0)
+				if frame == 450 and which == "room_crypt":
+					var motor = get_first_node_in_group("playing_quad")
+					assert(motor and motor.bus == "World guns")
+					motor.get_parent().fire(-p.basis.z)
+					assert(get_first_node_in_group("playing_burst_fire").bus == "Blows guns")
 				if tunnel and a.worm.gullet and not jumped and absf(room.room_size - expected.x) < 0.025 and room.damping > 0.93:
 					jumped = true
 					# The player slides with both hands full. A second rifle fires down the hole.

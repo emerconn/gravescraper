@@ -22,6 +22,8 @@ Silence is the strongest sound you have. Something loud only frightens after som
 
 The cathedral and morgue keep the original decay at half the original reverb level. The boilers keep the louder tile reflections. The fallen skyscraper uses the short office echo. Check `--fight=room_church,room_morgue,room_tile,bridge_fight,room_worm`.
 
+The wall of skulls on tower 264315 is the Catacombs. Give stone a short answer and keep the long, muffled tail for shafts. Under a ceiling the outdoor delays fade out, wind and rain drop another 8 dB and the danger rumble drops 4 dB. The drone motor, bursts and player shots all reach World. Check `--fight=room_crypt --both`.
+
 The feet stay inside while hanging or leaning through a window. Follow the camera across the wall and fade the reverb and both tower delays to zero outside. On tower 1 try `god;ammo;floor 2;calm;give pistol;edge`, fire, climb back in and fire again.
 
 **Passing sounds.** `Flyby` in `game/sounds.gd` bends the pitch from the change in distance to the player. Ignore speeds under 8 m/s, a single bad step and jumps to a new floor. Use `passing` for short flights and `engine` for motors. The kamikaze scream already rises on the way in. Only bend the scream down on the way out.

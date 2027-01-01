@@ -458,6 +458,7 @@ func hauling_up(before: float, now: float) -> void:
 
 # Room size, damping, speaker return and predelay in milliseconds.
 const CHURCH := Vector4(0.91, 0.30, 0.103, 86)
+const CATACOMBS := Vector4(0.40, 0.48, 0.056, 27)
 const MORGUE := Vector4(0.34, 0.055, 0.0785, 22)
 const BOILERS := Vector4(0.34, 0.055, 0.157, 22)
 const CLOSE := Vector4(0.21, 0.86, 0.035, 24)
@@ -469,7 +470,7 @@ func room_at(wall: String) -> Vector4:
 		"arch": return CHURCH
 		"tile": return MORGUE
 		"tank": return BOILERS
-		"crypt": return SHAFT
+		"crypt": return CATACOMBS
 	return CLOSE
 
 func listen_room(delta: float, bridge: bool) -> void:
@@ -633,7 +634,7 @@ func tower(delta: float) -> void:
 			return
 		tension.pitch_scale = 1.0
 	var mix: AudioStreamSynchronized = tension.stream
-	var hush_db: float = 0.33 * arena.danger.hush_db + 39 * arena.rush.hush + 42 * arena.gloom
+	var hush_db: float = 0.33 * arena.danger.hush_db + 39 * arena.rush.hush + 42 * arena.gloom + 4 * arena.cover
 	var still: bool = arena.lights_out or arena.debt.still > 0 or arena.player.reach and is_instance_valid(arena.player.reach.hole) and arena.player.reach.hole.hushed
 	var db := -80.0 if still else -3.0 - hush_db
 	tension.volume_db = move_toward(tension.volume_db, db, delta * 125)
@@ -880,7 +881,8 @@ func listen(delta: float) -> void:
 		pulse()
 	var returning := arena.city.kaboom.returns()
 	var hush_db := 0.0 if arena.city.kaboom.since < City.Kaboom.LEAVES else arena.danger.hush_db * (1 - returning) + arena.rush.hush * 26
-	hush_db += 24 * arena.city.topple.veil
+	# Leave room for the rotor between bursts. The city hum follows the wind.
+	hush_db += 24 * arena.city.topple.veil + 8 * arena.cover
 	rain.volume_db = linear_to_db(maxf(arena.city.pours, 0.001)) + Sfx.LEVELS.rain - hush_db - maxf(arena.cover * 9, arena.dry * 5)
 	rain.volume_db -= 26 * arena.debt.still
 	ambience.volume_db = Sfx.LEVELS.wind - 45 * arena.debt.still + 6 * arena.player.ledge.over + arena.city.now.wind * 5 - hush_db - arena.cover * 7 + (-2 if Sfx.headphones else 1)
