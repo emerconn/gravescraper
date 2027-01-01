@@ -132,6 +132,8 @@ func walks_all(a: Node3D, n: int) -> bool:
 	return lost.size() <= 2
 
 func stands_before(p: Node3D, there: Vector3, from: Vector3) -> void:
+	if p.holds.has("edge"): # nobody was at the keys for a minute, and an enemy or the lean sent the player over the edge
+		p.holds.drop("edge")
 	p.velocity = Vector3.ZERO
 	p.position = from
 	var off := there - from
@@ -706,7 +708,7 @@ func plays_railway(a: Node3D, p: Node3D, job: Node3D) -> void:
 			if job.can_call() or job.done:
 				return
 	for go in 4:
-		await gone.call(40.0)
+		await gone.call(60.0)
 		if job.done:
 			break
 		a.slay_all()
@@ -760,8 +762,6 @@ func plays_tipper(a: Node3D, p: Node3D, job: Node3D) -> void:
 		var corner: Vector3 = a.level.position + c.at - c.way * 3.0
 		for k in 7:
 			zombie_at(a, "walker", corner + Vector3(k % 3 - 1, 0, k / 3 - 1) * 1.1)
-		if p.holds.has("edge"): # the floor leaned, and nobody was at the keys
-			p.holds.drop("edge")
 		var here: Vector3 = job.to_global(job.at)
 		stands_before(p, here + c.way * 6, here + job.front * 1.25 + Vector3.UP * 0.05)
 		await frames(3)

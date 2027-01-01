@@ -47,7 +47,7 @@ The user, 2026-12-31: every type of floor has an objective that only fits there 
 ## The night train
 
 - **The count is `taken` of the train** ([train](train.md)), so a friend's enemies count as well. An enemy who walks into the side of the train doesn't count.
-- **The lever starts the clock at the red lamps** (`EARLY`), not at the first light half a kilometre away: with 14 seconds the player thought that nothing had happened. Trains that come unasked count, too.
+- **The lever starts the clock at the red lamps** (`EARLY`), not at the first light half a kilometre away: with 14 seconds the player thought that nothing had happened. Trains that come unasked count, too, but rest for 22 seconds or more on this floor (`UNASKED`): with the 3 to 15 seconds of `train.gd` the next train was often there before the lever moved again.
 - **The horn has air for seven seconds**, and the enemies spread over ten metres of rails (`ALONG`). The best moment is some five seconds before the train.
 - **The last train burns** and comes alone, with the horn stuck and a crowd out of the graves.
 

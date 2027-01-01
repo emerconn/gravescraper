@@ -9,6 +9,7 @@ const FILLS := 9.0 # and seconds until the tank is full again
 const HEARD := 60.0 # metres
 const EARLY := 10.6 # seconds from the lever to the train: the red lamps and the bell begin at once
 const RESTS := 4.0 # seconds after a train until the lever moves again
+const UNASKED := [22.0, 34.0] # and until a train comes that nobody called. Elsewhere that takes 3 to 15 seconds, and the lever hardly ever had a turn
 const CROWD := 9 # who comes for the last train
 const ALONG := Vector3(5, 0, 0) # how far apart the enemies stand on the rails
 
@@ -224,6 +225,8 @@ func next_place() -> Variant:
 func runs(delta: float) -> void:
 	if holds_on() and at_horn() and Engine.get_physics_frames() % 6 == 0:
 		acts(["blows"])
+	if rested == RESTS and leads() and arena.train and not on_way(): # the train has just gone
+		arena.train.rests = randf_range(UNASKED[0], UNASKED[1])
 	rested = RESTS if on_way() else rested - delta
 	air = clampf(air - delta / AIR if blows > 0 else air + delta / FILLS, 0, 1)
 	moves(delta)
