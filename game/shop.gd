@@ -487,7 +487,7 @@ func build_press(color: Color) -> void:
 	press.arena = arena
 	add_child(press)
 
-# Four windows with a can in each, a price under each can, and a sign that never quite stays on.
+# Four windows with shelves full of cans, a price under each window, and a sign that never quite stays on.
 func build_machine(color: Color) -> void:
 	var solid := [[Vector3(0, 0.12, 0), Vector3(2.3, 0.24, 0.76)], [Vector3(0, 0.55, 0), Vector3(2.36, 0.62, 0.84)], [Vector3(0, 0.86, 0.1), Vector3(2.2, 0.05, 0.62)], [Vector3(0, 1.4, -0.24), Vector3(2.2, 1.1, 0.34)], [Vector3(0, 2.22, 0), Vector3(2.36, 0.56, 0.84)], [Vector3(0, 2.56, -0.03), Vector3(2.0, 0.13, 0.74)], [Vector3(0, 2.67, -0.05), Vector3(1.5, 0.11, 0.66)]]
 	var parts := [[Vector3(0, 0.12, 0), Vector3(2.3, 0.24, 0.76), "1c1a1a"], [Vector3(0, 0.55, 0), Vector3(2.36, 0.62, 0.84), "1f5248"], [Vector3(0, 2.22, 0), Vector3(2.36, 0.56, 0.84), "1f5248"], [Vector3(0, 1.4, -0.24), Vector3(2.2, 1.1, 0.34), "241c1c"],
@@ -508,11 +508,15 @@ func build_machine(color: Color) -> void:
 		lamps.append(lamp)
 		add_child(lamp)
 		var one := Soda.can(sold[k])
-		one.position = Vector3(x, 1.42, 0.14)
-		one.scale = Vector3.ONE * 4.4
+		one.position = Vector3(x, 0, 0) + Soda.place(Soda.TAKES, Soda.IN_ROW / 2)
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # set in place anew in every step (Arena.shadeless says why)
 		cans.append(one)
 		add_child(one)
+		var others := Soda.stock(sold[k])
+		others.position.x = x
+		add_child(others)
+		for y: float in Soda.ROWS.slice(1):
+			add_child(Arena.mesh_box(Vector3(Soda.WIDE - 0.04, 0.012, 0.26), Arena.matte(Color("8a8e92")), Vector3(x, y - 0.006, 0.13)))
 		var name_tag := label(perk.name, Color(perk.color), Vector3(x, 2.02, 0.43), true)
 		name_tag.pixel_size = 0.0018
 		var tag := label("", Color("fff4dc"), Vector3(x, 0.78, 0.43), true)
@@ -830,10 +834,10 @@ func _physics_process(delta: float) -> void:
 		for k in cans.size():
 			var mine: bool = arena.shop == self and item == sold[k]
 			cans[k].rotation.y = cans[k].rotation.y + delta * 2.4 if mine else lerp_angle(cans[k].rotation.y, 0.25 * (1.5 - k), 0.1)
-			cans[k].scale = cans[k].scale.lerp(Vector3.ONE * (5.0 if mine else 4.4), 0.2)
+			cans[k].position.z = lerpf(cans[k].position.z, Soda.place(0, 0).z + 0.07 * float(mine), 0.2) # the can comes forward, and turns
 			cans[k].visible = sold[k] not in arena.player.perks and sold[k] not in taken
 			lamps[k].visible = cans[k].visible and (mine or randf() > 0.015)
-			var costs := "$%d" % can_price(sold[k]) if can_price(sold[k]) else "FREE"
+			var costs := "TAKEN" if not cans[k].visible else "$%d" % can_price(sold[k]) if can_price(sold[k]) else "FREE"
 			if tags[k].text != costs:
 				tags[k].text = costs
 	if kind == "bench":

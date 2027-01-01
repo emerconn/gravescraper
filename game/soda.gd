@@ -32,10 +32,14 @@ const MOVES := [[0.0, Vector3(-0.2, -0.7, -0.3), Vector3(0.5, 0, 0.4)], [0.26, V
 const BACK := [[0.0, 0.0], [0.6, 0.0], [AT_MOUTH, 0.16], [1.5, 0.42], [1.9, 0.0]] # how far your head goes
 
 # Before all that the player's hand reaches into the machine, closes round the can that stands there, and pulls that can out (the user: the real can, no
-# copy). Seconds in all, and the share of that until the hand has the can. In the machine the cans are big, so the can gets smaller on the way.
+# copy). Seconds in all, and the share of that until the hand has the can.
 const PULLS := 0.75
 const GRABS := 0.45
 const PULLED := 0.26 # and there in MOVES the player goes on
+
+const ROWS := [0.885, 1.095, 1.305, 1.515, 1.725] # how high the shelves of the machine are,
+const IN_ROW := 5 # cans beside each other on a shelf, two deep,
+const TAKES := 2 # and the shelf with the can the player takes
 
 static var made := {} # built once
 
@@ -88,6 +92,41 @@ static func look(id: String, crushed := 0) -> Mesh:
 		made[key] = Arena.merge(root).mesh
 		root.free()
 	return made[key]
+
+# The cans on the shelves of one window of the machine, as big as the can in the player's hand (the user, 2026-12-31: the cans in the machine "look too big"), all in one
+# draw. Only the front is painted. The can in the middle of the middle shelf is missing: that is the can the player takes.
+static func stock(id: String) -> MultiMeshInstance3D:
+	var key := id + " on the shelf"
+	if key not in made:
+		var root := Node3D.new()
+		var color := Arena.matte(Color(Perks.ALL[id].color))
+		for k in 4:
+			for part: Array in [[Vector3(0.062, 0.1, 0.0257), color, 0.0], [Vector3(0.0632, 0.006, 0.0262), Arena.matte(Color("14100e")), 0.04], [Vector3(0.0632, 0.006, 0.0262), Arena.matte(Color("14100e")), -0.04], [Vector3(0.05, 0.112, 0.0207), Arena.matte(Color("b8bcc0")), 0.0]]:
+				var box := Arena.mesh_box(part[0], part[1], Vector3(0, part[2], 0))
+				box.rotation.y = k * PI / 4
+				root.add_child(box)
+		for y in 5:
+			for x in 5:
+				if ART[id][y][x] == "#":
+					root.add_child(Arena.mesh_box(Vector3.ONE * 0.0096, Arena.glow(Color("fff4dc"), 0.35), Vector3((x - 2) * 0.0096, 0.0192 - y * 0.0096, 0.0286)))
+		made[key] = Arena.merge(root).mesh
+		root.free()
+	var all := MultiMeshInstance3D.new()
+	all.multimesh = Arena.many_of(made[key], ROWS.size() * IN_ROW * 2 - 1)
+	all.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rng := Arena.seeded(hash(id))
+	var n := 0
+	for row in ROWS.size():
+		for k in IN_ROW * 2:
+			if row == TAKES and k == IN_ROW / 2:
+				continue
+			all.multimesh.set_instance_transform(n, Transform3D(Basis(Vector3.UP, rng.randfn(0, 0.16)), place(row, k % IN_ROW, k / IN_ROW) + Vector3(rng.randf_range(-0.004, 0.004), 0, rng.randf_range(-0.006, 0.0))))
+			n += 1
+	return all
+
+# Where a can stands, from the middle of a window on the floor.
+static func place(row: int, k: int, behind := 0) -> Vector3:
+	return Vector3((k - (IN_ROW - 1) / 2.0) * 0.083, ROWS[row] + 0.058, 0.2 - behind * 0.08)
 
 # How many times the can has given way so many seconds into the drink, and how long the can is then. Each time takes a twentieth of a second.
 static func given(t: float) -> int:
