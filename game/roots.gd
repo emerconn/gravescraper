@@ -43,7 +43,7 @@ func builds(plan: Dictionary, taken: Dictionary, b: Arena.Mason.Site) -> void:
 		at.append(arena.cell_center(cell.x, cell.y))
 		left.append(range(ARMS).map(func(_k: int) -> float: return 1.0))
 		seen.append(left[-1].duplicate())
-		knot(at[-1], cell, plan)
+		knot(at[-1], plan)
 	for i in at.size():
 		if b.tired(): await b.go
 		var near := plan.keys().filter(func(c: Vector2i) -> bool: return plan[c] == "." and c not in taken and not Floors.kept_clear(c, number) and wall_by(plan, c) == Vector2i.ZERO and range(9).all(func(k: int) -> bool: return plan.get(c + Vector2i(k % 3 - 1, k / 3 - 1), " ") in ".SP"))
@@ -61,7 +61,7 @@ func skin(color: String) -> Material:
 	skins[-1].append([m, Color(color)])
 	return m
 
-func knot(here: Vector3, cell: Vector2i, plan: Dictionary) -> void:
+func knot(here: Vector3, plan: Dictionary) -> void:
 	skins.append([])
 	var root := Node3D.new()
 	root.position = here
@@ -100,7 +100,7 @@ func knot(here: Vector3, cell: Vector2i, plan: Dictionary) -> void:
 		for n in 9:
 			way = way.rotated(Vector3.UP, rng.randf_range(-0.45, 0.45))
 			var now := was + way * 0.5
-			if plan.get(Floors.WAYS[0] * 0 + arena.cell_at(here + now), " ") not in ".SP":
+			if plan.get(Arena.cell_at(here + now), " ") not in ".SP":
 				break
 			var wide := 0.24 - 0.022 * n
 			d.boxes.append([Transform3D(Basis(Quaternion(Vector3.FORWARD, way)), (was + now) / 2 + Vector3.UP * wide * 0.22), Vector3(wide, wide * 0.7, 0.56), bark[(k + n) % 3]])

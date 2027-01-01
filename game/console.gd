@@ -750,8 +750,8 @@ func places(what: String) -> Array:
 			for spot: Vector3 in arena.goal.spots if arena.goal else []:
 				all.append([ground.call(spot), inside.call(spot, Vector3.RIGHT), 1.7, 1.2])
 		"job": # the floor's objective (job.gd): what stands on a cell that enemies walk around, and where there is room before the thing
-			for c: Vector2i in arena.job.solid if arena.job else []:
-				var ways: Array = arena.Floors.WAYS.filter(func(way: Vector2i) -> bool: return [1, 2].all(func(k: int) -> bool: return arena.map.get(c + way * k, " ") == "." and c + way * k not in arena.job.solid))
+			for c: Vector2i in arena.job.solid.slice(0, 3) if arena.job else []: # the first three are what the objective is about, and the rest is only useful
+				var ways: Array = arena.Floors.WAYS.filter(func(way: Vector2i) -> bool: return arena.map.get(c + way, " ") == "." and c + way not in arena.job.solid)
 				ways.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return arena.map.get(c - a, " ") == "#" and arena.map.get(c - b, " ") != "#") # with the back to the wall
 				if ways:
 					all.append([arena.cell_center(c.x, c.y) + up, Vector3(ways[0].x, 0, ways[0].y), 4.5])

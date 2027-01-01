@@ -36,7 +36,6 @@ var handles: Array[MeshInstance3D] = []
 var tags: Array[MeshInstance3D] = []
 var lights: Array[MeshInstance3D] = []
 var lamps: Array[OmniLight3D] = []
-var hums := []
 var next_in := 3.0 # seconds until the next drawer
 var frosts: Array[Node3D] = []
 var cold := {} # the enemies that the frost has reached
