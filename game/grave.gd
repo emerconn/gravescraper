@@ -47,6 +47,7 @@ var t := 0.0 # seconds since that began
 var rising := -1.0 # seconds into getting out, below 0 when you aren't
 var clock := 0.0
 var no_code := -INF # when the player pressed JOIN A FRIEND without a code
+var ending := -INF # and END THE RUN for the first time,
 var no_network := -INF # and INVITE THE TOWER where no phone could get in
 var reported := -INF # and SAVE A REPORT,
 var report_state := "" # and what became of the report: writes, saved or failed
@@ -152,12 +153,12 @@ func _ready() -> void:
 # --- What the grave is made of ---
 
 func dig() -> void:
-	Arena.batch(self, earth())
+	Arena.batch(self, earth() + bottom())
 	var rng := Arena.seeded(14)
 	var d: RefCounted = arena.Dressing.new({}, 5)
 	d.stuff = "worn"
 	d.edge = 0.012
-	d.add(Vector3(5, 0.2, 5), Vector3(0, -0.12, 0), d.paint("1c140e"))
+	d.add(Vector3(5, 0.2, 5), Vector3(0, -0.2, 0), d.paint("1c140e"))
 	# The ground around the grave, and the other dead who lie here.
 	for part: Array in [[Vector3(60, 0.4, 24), Vector3(0, DEEP - 0.22, -14.2)], [Vector3(60, 0.4, 24), Vector3(0, DEEP - 0.22, 13.6)], [Vector3(27, 0.4, 5), Vector3(-15.6, DEEP - 0.22, -0.2)], [Vector3(27, 0.4, 5), Vector3(15.6, DEEP - 0.22, -0.2)]]:
 		d.add(part[0], part[1], d.paint("1b2318"))
@@ -176,6 +177,59 @@ func dig() -> void:
 			d.add(Vector3(0.8, tall * 0.8, 0.18), at + Vector3.UP * tall * 0.4, paint, lean)
 			d.add(Vector3(0.6, tall * 0.16, 0.18), at + Vector3.UP * tall * 0.88, paint, lean)
 	Arena.batch(around, d.boxes)
+
+# What the player lies on, and sees as soon as the helicopter is on the way and the mouse turns the view (the user, 2026-12-31: one bare slab "looks like shit"): trodden
+# earth in clods, the boards of an old coffin that has given way, and what is left of the dead body in the coffin.
+func bottom() -> Array:
+	var rng := Arena.seeded(15)
+	var d: RefCounted = arena.Dressing.new({}, 5)
+	d.stuff = "worn"
+	d.edge = 0.01
+	var soil := ["1c140e", "241a12", "2c2016", "1e1610", "33251a", "3f2c1d"]
+	var around_us := PackedVector2Array(OUTLINE)
+	var size := 0.17
+	for i in range(-13, 14):
+		for j in range(-12, 9):
+			var at := Vector2(i + rng.randf_range(-0.25, 0.25), j + rng.randf_range(-0.25, 0.25)) * size
+			if Geometry2D.is_point_in_polygon(at * 0.94, around_us):
+				d.add(Vector3(size * rng.randf_range(1.0, 1.6), 0.12, size * rng.randf_range(1.0, 1.6)), Vector3(at.x, -0.07 + rng.randf_range(-0.025, 0.02), at.y), d.paint(soil[rng.randi() % soil.size()]), Vector3(rng.randf_range(-0.1, 0.1), rng.randf() * TAU, rng.randf_range(-0.1, 0.1)))
+	for i in 90: # crumbs, and small stones
+		var at := Vector2(rng.randf_range(-1.9, 1.9), rng.randf_range(-1.8, 1.25))
+		if Geometry2D.is_point_in_polygon(at * 1.05, around_us):
+			var big := rng.randf_range(0.02, 0.06)
+			d.add(Vector3(big, big * 0.7, big * rng.randf_range(0.8, 1.5)), Vector3(at.x, 0.005, at.y), d.paint("5a5850" if rng.randf() < 0.2 else soil[rng.randi() % soil.size()]), Vector3(rng.randf(), rng.randf() * TAU, rng.randf()))
+	var wood := ["3b2a1a", "4a3522", "2e2115", "54402a"]
+	for i in 7: # the boards, rotten and broken in the middle
+		var x := -0.66 + i * 0.22
+		for half in 2:
+			var long := rng.randf_range(0.5, 1.0) if i != 3 else 0.42
+			var z := (1.1 - long / 2) if half else (-1.45 + long / 2)
+			var lies := Vector3(rng.randf_range(0.02, 0.07) * (1 - half * 2), rng.randf_range(-0.07, 0.07), rng.randf_range(-0.09, 0.09))
+			var at := Vector3(x + rng.randf_range(-0.02, 0.02), 0.012, z)
+			d.add(Vector3(0.19, 0.028, long), at, d.paint(wood[rng.randi() % wood.size()]), lies)
+			for k in 3: # splinters where the board broke
+				d.add(Vector3(0.03, 0.018, rng.randf_range(0.06, 0.2)), at + Vector3(-0.06 + k * 0.06, 0.005, (long / 2 + 0.03) * (half * -2 + 1)), d.paint(wood[rng.randi() % wood.size()]), lies)
+			d.add(Vector3(0.022, 0.014, 0.022), at + Vector3(0, 0.02, (long / 2 - 0.07) * (half * 2 - 1)), d.paint("7a6a5a", 0.5), lies) # a nail
+	var bone := ["cabd98", "b8a986", "a89a78"]
+	for k in 6: # ribs, half in the earth
+		for side: float in [-1.0, 1.0]:
+			for part in 3:
+				var out := 0.035 + part * 0.05
+				d.add(Vector3(0.062, 0.02, 0.022), Vector3(0.34 + side * out, 0.05 - part * part * 0.014, -0.05 - k * 0.062 + rng.randf_range(-0.01, 0.01)), d.paint(bone[rng.randi() % 3]), Vector3(0, 0.1 * side, -side * 0.35 * part))
+		d.add(Vector3(0.04, 0.04, 0.045), Vector3(0.34, 0.052, -0.05 - k * 0.062), d.paint(bone[k % 3]))
+	for of: Array in [[Vector3(0.05, 0.04, 0.34), Vector3(-0.42, 0.035, -0.35), 0.5], [Vector3(0.045, 0.035, 0.3), Vector3(-0.62, 0.03, 0.2), -0.9], [Vector3(0.05, 0.04, 0.32), Vector3(0.75, 0.03, -0.75), 1.3]]: # long bones, each with two knobs
+		d.add(of[0], of[1], d.paint(bone[0]), Vector3(0, of[2], 0))
+		for side: float in [-1.0, 1.0]:
+			d.add(Vector3(0.08, 0.055, 0.06), of[1] + Vector3(sin(of[2]), 0, cos(of[2])) * of[0].z / 2 * side, d.paint(bone[1]), Vector3(0, of[2], 0))
+	for i in 9: # roots that creep over the boards, and worms
+		var at := Vector3(rng.randf_range(-1.3, 1.3), 0.02, rng.randf_range(-1.3, 1.0))
+		var way := rng.randf() * TAU
+		for k in 7 if i < 5 else 4:
+			var long := 0.12 if i < 5 else 0.03
+			d.add(Vector3(0.02 if i < 5 else 0.014, 0.016, long * 1.2), at, d.paint("6a5236" if i < 5 else "b06a5a", 0.0 if i < 5 else 0.5), Vector3(0, way, 0))
+			at += Vector3(sin(way), 0, cos(way)) * long
+			way += rng.randf_range(-0.6, 0.6)
+	return d.boxes
 
 # The walls, with all that sticks out of the walls, but never before or behind what is written there.
 func earth() -> Array:
@@ -375,6 +429,7 @@ func write_walls() -> void:
 	button(-0.7 if hud.trials else 0.0, 0.41, there.bind("HOW TO PLAY"), hud.moves.opens, 0.066, 0.17, 1)
 	if hud.trials:
 		button(0.7, 0.41, there.bind("THINGS TO TRY"), func() -> void: hud.trials.opens(-1 if hud.trials.has_key() else hud.Trials.now), 0.066, 0.17, 1)
+	button(0.0 if hud.trials else 0.7, 0.41, end_says, ends_run, 0.066, 0.17, 1).about = "Back to the start. The nails so far are yours"
 	pages.writes = ""
 	button(0.34, 0.39, func() -> String: return "QUIT", func() -> void: arena.quit(), 0.055, 0.14, 0)
 	pages.hang_tabs()
@@ -412,8 +467,8 @@ func button(x: float, y: float, what: Callable, use: Callable, size: float, tall
 	var name := written("", size, CLAY)
 	put(wall, Vector2(x, y), name, 0.05) # clear of what sticks out of the wall
 	var line := Arena.mesh_box(Vector3(0.86, 0.018, 0.01), Arena.glow(Color("b0140c"), 0.6))
-	put(wall, Vector2(x, y - tall / 2 + 0.005), line, 0.005)
-	spots.append({wall = wall, area = Rect2(x - 0.5, y - tall / 2, 1.0, tall), use = use, text = what, name = name, line = line, size = name.pixel_size, warm = 0.0, page = pages.writes})
+	put(wall, Vector2(x, y - tall / 2 + 0.005), line, 0.05) # as far out as the words. Deeper in the wall, and the line stands beside the words for the player's eyes
+	spots.append({wall = wall, area = Rect2(x, y - tall / 2, 0, tall), use = use, text = what, name = name, line = line, size = name.pixel_size, warm = 0.0, page = pages.writes})
 	return spots[-1]
 
 # At the player's feet: a plate of bone with what's set, and the name of the setting behind the plate. x: the left end. Without `use` there's nothing to click on.
@@ -609,6 +664,19 @@ func new_code() -> void:
 	shows_code = false
 	press_tower()
 
+# The end of a climb whenever the player likes, back to the headstone of the start. Two clicks, because one click beside the keys is soon made. Friends climb on.
+func end_says() -> String:
+	return "" if how != "pause" else "SURE? CLICK AGAIN" if clock - ending < 3 else "END THE RUN" if not arena.coop else "LEAVE THE FRIENDS"
+
+func ends_run() -> void:
+	if clock - ending > 3:
+		ending = clock
+		return
+	if arena.coop:
+		arena.coop.end()
+	hud.Trials.now = -1 # or the thing the player tries begins again
+	hud.moves.stops()
+
 # One file for a friend to send when something went wrong (report.gd). After a crash the button says so.
 func report_says() -> String:
 	if new_code_says():
@@ -784,6 +852,7 @@ func open(state: String) -> void:
 	if how == state:
 		return
 	how = state
+	staged = false # the player looks into the menu in the middle of the helicopter's scene (joins in arrival.gd goes on). Or the view stays on the rope, and nothing in the menu works (the user, 2026-12-31)
 	t = 0.0
 	rising = -1.0
 	waits = false
@@ -1356,12 +1425,15 @@ func react(delta: float) -> void:
 				s.bone.material_override.albedo_color = WET if red else Color("c9bd9a")
 				s.bone.material_override.emission = WET if red else Color("c9bd9a")
 				s.bone.material_override.emission_energy_multiplier = 0.25 + 0.5 * s.warm
-			elif s.has("tab"):
-				s.line.scale.x = s.long / 0.86
+				continue
+			var long: float = s.name.font.get_string_size(says, HORIZONTAL_ALIGNMENT_LEFT, -1, s.name.font_size).x * s.name.pixel_size
+			s.line.scale.x = (long + 0.03 + 0.06 * s.warm * float(not s.has("tab"))) / 0.86 # as long as the words (the user, 2026-12-31: "the red bar under quit is way too big")
+			if s.has("tab"):
 				s.line.visible = pages.page == s.tab
 				s.name.modulate = s.name.modulate if pages.page != s.tab else WET
 			else:
-				s.line.scale.x = 0.55 + 0.45 * s.warm
+				if s.has("size"):
+					s.area = Rect2(s.area.get_center().x - long / 2 - 0.06, s.area.position.y, long + 0.12, s.area.size.y)
 				s.line.visible = s.name.text != ""
 				if s.line.visible: # while a page turns over, pages.gd says what is there
 					s.line.remove_meta("bare")

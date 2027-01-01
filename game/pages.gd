@@ -92,7 +92,6 @@ func hang_tabs() -> void:
 		var tab: Dictionary = grave.button(x + wide[i] / 2, TABS, func() -> String: return tabs[i], opens.bind(tabs[i]), size, 0.1, 1)
 		tab.tab = tabs[i]
 		tab.area = Rect2(x - gap / 2, TABS - 0.055, wide[i] + gap, 0.11)
-		tab.long = wide[i] + 0.03 # of the red line
 		x += wide[i] + gap
 
 # --- Which page is open ---

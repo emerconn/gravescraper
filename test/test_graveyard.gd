@@ -7,7 +7,7 @@ const Settings := preload("res://game/settings.gd")
 const FILE := "user://graveyard_of_the_suite.cfg"
 
 func _initialize() -> void:
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["table", "nothing_saved", "climbs", "place", "kits", "stands", "ways_up", "throws", "shots_and_ice", "sodas", "pockets_in_the_air", "pockets_on_the_ground"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["table", "nothing_saved", "climbs", "ends_the_run", "place", "kits", "stands", "ways_up", "throws", "shots_and_ice", "sodas", "pockets_in_the_air", "pockets_on_the_ground"]:
 		Nails.path = Nails.FILE
 		Nails.tries = false
 		await call(part)
@@ -75,6 +75,42 @@ func nothing_saved() -> void:
 	a.free()
 
 # A player climbs, dies, and finds the nails again in the next game.
+# END THE RUN in the pause (the user, 2026-12-31): two clicks, the nails so far, and the headstone of the start. And with friends only the player leaves.
+func ends_the_run() -> void:
+	for friends: bool in [false, true]:
+		DirAccess.remove_absolute(FILE)
+		Nails.path = FILE
+		var a: Node3D = await new_game()
+		current_scene = a
+		a.hud.lie_down()
+		var g = a.hud.grave
+		a.need_mouse = true # or nothing is ever paused
+		var says := func() -> Array: return g.spots.filter(func(s: Dictionary) -> bool: return s.use == g.ends_run if s.has("use") else false).map(func(s: Dictionary) -> String: return s.name.text)
+		await frames(4)
+		check(g.how == "menu" and says.call() == [""], "before a run there is nothing to end %s" % [says.call()])
+		a.go_to_floor(3)
+		if friends:
+			a.Net.Host.Meet.Post.at = "" # no suite asks the internet for anything
+			check(a.Net.host(), "a room for friends is open")
+			a.coop = a.Coop.new(a, a.Net.us)
+		await frames(4)
+		check(g.how == "pause" and says.call() == ["LEAVE THE FRIENDS" if friends else "END THE RUN"], "in the middle of a run there is a way out %s" % [says.call()])
+		g.ends_run()
+		await frames(2)
+		check(says.call() == ["SURE? CLICK AGAIN"] and current_scene == a, "the first click only asks %s" % [says.call()])
+		g.clock += 4
+		await frames(2)
+		g.ends_run()
+		await frames(2)
+		check(current_scene == a, "and much later the next click asks again")
+		g.ends_run()
+		await frames(8)
+		var b: Node3D = current_scene
+		check(not is_instance_valid(a) and b and b.wave == 0 and not b.playing and not b.coop and not b.Net.us, "the second click leads back to the start")
+		check(Nails.nails > 0 and Nails.stones.size() == 1, "and the nails so far are paid (%d)" % Nails.nails)
+		b.queue_free()
+		await frames(3)
+
 func climbs() -> void:
 	DirAccess.remove_absolute(FILE)
 	Nails.path = FILE
@@ -168,6 +204,28 @@ func place() -> void:
 		if yew.over != id or not Rect2(Vector2.ZERO, size).has_point(grave.pointer):
 			seen.append([id, yew.over, grave.pointer])
 	check(seen.is_empty(), "the mouse finds everything that hangs there %s" % [seen])
+	# Nothing hangs behind the name of a branch (COLD SHOULDER did, behind GUNS, and the user couldn't see the snowflake, 2026-12-31)
+	var on_screen := func(of: Node3D) -> Rect2:
+		var all := Rect2()
+		for m: GeometryInstance3D in ([of] if of is GeometryInstance3D else []) + of.find_children("*", "GeometryInstance3D", true, false):
+			var box: AABB = m.get_meta("size", m.get_aabb()) # many boxes in one have no size without a display
+			if not box.has_surface():
+				continue
+			for k in 8:
+				var dot: Vector2 = grave.eye.unproject_position(m.global_transform * box.get_endpoint(k))
+				all = all.expand(dot) if all.has_area() or k else Rect2(dot, Vector2.ZERO)
+		return all
+	var covered := []
+	for id: String in yew.things:
+		for part: String in ["dark", "tag"]:
+			var shape: Rect2 = on_screen.call(yew.things[id][part])
+			for name: String in yew.planks:
+				var hides: Rect2 = shape.intersection(on_screen.call(yew.planks[name]))
+				if shape.has_area() and hides.get_area() > shape.get_area() * 0.04:
+					covered.append([id, part, name, snappedf(hides.get_area() / shape.get_area(), 0.01)])
+	var sized: int = yew.things.keys().filter(func(id: String) -> bool: return on_screen.call(yew.things[id].dark).has_area()).size()
+	check(sized == yew.things.size() and yew.planks.size() == Nails.BRANCHES.size() - 1, "everything in the tree and every name but KITS has a size %s" % [[sized, yew.things.size(), yew.planks.keys()]])
+	check(covered.is_empty(), "nothing in the tree hangs behind the name of a branch %s" % [covered])
 	yew.over = "trip"
 	yew.uses("trip")
 	yew.uses("chute")

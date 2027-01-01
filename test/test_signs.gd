@@ -482,6 +482,19 @@ func clear_letters(a, p) -> void:
 				if not earth.any(func(b: Array) -> bool: return b[2].intersects_segment(b[1] * at, b[1] * on) != null):
 					bare[l.text] = bare.get(l.text, 0) + 1
 		check(bare.is_empty(), "there is earth behind every letter on both sides (%s) %s" % [how, bare])
+		# And each red bar is as long as the words, and lies right under the words, no deeper in the wall (the user, 2026-12-31: "the red bar under quit is way too big")
+		var crooked := []
+		g.over = {}
+		g.pointer = Vector2.ZERO
+		await frames(30)
+		for s: Dictionary in g.spots:
+			if not (s.has("size") and s.name.is_visible_in_tree() and s.name.text):
+				continue
+			var half: float = s.name.font.get_string_size(s.name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.name.font_size).x * s.name.pixel_size / 2
+			var bar: Transform3D = s.name.global_transform.affine_inverse() * s.line.global_transform # seen from the words
+			if absf(bar.basis.x.length() * 0.43 - half) > 0.03 or absf(bar.origin.x) > 0.01 or absf(bar.origin.z) > 0.01:
+				crooked.append([s.name.text, half, bar])
+		check(crooked.is_empty(), "each red bar is as long as the words over the bar (%s) %s" % [how, crooked])
 		if how in g.pages.names:
 			continue
 		var button: Dictionary = g.spots.filter(func(s: Dictionary) -> bool: return s.has("size"))[0]
