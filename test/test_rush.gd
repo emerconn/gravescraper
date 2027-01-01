@@ -1072,6 +1072,8 @@ func not_for_ever() -> void:
 	for i in 60 * 90:
 		await physics_frame
 		took += 1 / 60.0
+		if not is_instance_valid(giant): # a fall, a worm
+			giant = a.rest.rise()
 		giant.health = giant.max_health
 		if R.mood == "breath":
 			break

@@ -767,7 +767,8 @@ class Stray:
 				gone.append(bone.mesh)
 				bone.mesh.hide()
 				bone.mesh.queue_free()
-		Gore.dress(first.mesh, first, first.cells)
+		if first.has("cells"): # the shot may have met only the shin
+			Gore.dress(first.mesh, first, first.cells)
 		if gone:
 			bones = bones.filter(func(bone: Dictionary) -> bool: return bone.mesh not in gone)
 			limbs.clear()

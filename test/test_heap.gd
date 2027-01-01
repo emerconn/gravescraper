@@ -548,6 +548,9 @@ func in_one_piece(a) -> void:
 	check(a.rest.strays.size() > 0 and a.rest.strays.all(func(x) -> bool: return x.bones.all(lumps)), "a leg shot through comes off in lumps that hang together (%s)" % [a.rest.strays.map(func(x) -> int: return x.bones.size())])
 	var stray = await loose(a, MID, thigh)
 	check(stray.bones.size() == 2, "a whole leg crawls with thigh and shin")
+	a.Gore.split(stray.bones[1]) # a shot at the shin alone
+	stray.falls_apart()
+	check(stray.bones.size() == 2, "and stays whole when a shot only meets the shin")
 	guts.call(stray.bones[0])
 	stray.bones[0].cells.fill(0)
 	var d: Vector3i = stray.bones[0].dims

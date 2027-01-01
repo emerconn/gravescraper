@@ -732,6 +732,8 @@ func finishes() -> bool:
 		a.goal.finish()
 	var from := clock
 	while not a.next or a.is_dark() and a.alive > 0:
+		if a.job and not a.job.done and a.job.clock > 0.5: # the objective of the floor, with the whole show at the end
+			a.job.finish()
 		await step()
 		if a.over:
 			return true

@@ -35,6 +35,7 @@ Every key and mouse button can be changed on the page CONTROLS of the menu, and 
 - Every run is a new tower, made from a seed. The death screen shows the number, and `-- --seed=123456` climbs the same tower again.
 - Enemies come in tides. Or ring the bell yourself and have all enemies at once, for one more coffin.
 - A cleared floor brings three coffins by the stairs, each with an upgrade: one is free. Every fifth floor has one of five bosses. THE TAILOR sews you small: then a table is a hall, and a pistol on the floor is a cannon.
+- Every floor from the second on wants something more than dead enemies before the next floor comes, and each kind of floor wants something else: light three altars in the dark church, bury enemies in open graves, drop a scaffold on the crowd, feed twelve enemies to the night train, smash the speakers of the club, and ten more. On every fifth floor the boss is the objective.
 - Floor 7 hangs from a crane on four chains, and leans to where the weight is. Two of the chains are yours to shoot.
 - Over some floors from floor 8 on the next floor hangs on four chains. Shoot three of the glowing locks and run into the light: the whole floor comes down and crushes everything else.
 - Every floor indoors has a fire hose in a red box on a wall. Water sweeps a crowd out through the windows, puts out fires, and carries current.
