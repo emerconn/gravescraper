@@ -210,7 +210,7 @@ static func pays(top: int, cleared: Array, tower: int, out: bool) -> Array:
 	var said := []
 	var floors := cleared.filter(func(n: int) -> bool: return n > 1).size()
 	var bosses := cleared.filter(func(n: int) -> bool: return n % Arena.BOSS_EVERY == 0).size()
-	var jobs := cleared.filter(func(n: int) -> bool: return Arena.Goals.of(tower, n) != "").size()
+	var jobs := cleared.filter(func(n: int) -> bool: return Arena.Goals.of(tower, n) != "" or Arena.Jobs.of(tower, n) != "").size()
 	var records := maxi(top - maxi(deepest, maxi(since, 1)), 0)
 	for of: Array in [["THE FIRST FUNERAL", int(stones.is_empty()), PAYS.first], ["FLOORS CLEARED", floors, PAYS.floor], ["NEW FLOORS", records, PAYS.record], ["JOBS DONE", jobs, PAYS.job], ["BOSSES DEAD", bosses, PAYS.boss], ["GOT OUT", int(out), PAYS.out]]:
 		if of[1]:

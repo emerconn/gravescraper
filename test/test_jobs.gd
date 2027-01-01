@@ -30,7 +30,7 @@ func which() -> void:
 			if n == 1 and has or n % 5 == 0 and has or key and a.Goals.of(tower, n) != "":
 				bad.append([tower, n, key])
 			elif not has and n > 1 and n % 5:
-				var what: String = a.Floors.theme(tower, n).name if a.Floors.plan_of(tower, n) not in a.Jobs.OWN and not a.Floors.falls(tower, n) and not a.Floors.slabbed(tower, n) else "own"
+				var what: String = a.Floors.theme(tower, n).name if a.Floors.plan_of(tower, n) not in a.Jobs.OWN and not a.Floors.falls(tower, n) else "own"
 				none[what] = none.get(what, 0) + 1
 	check(bad.is_empty(), "no objective on floor 1, beside an old goal, or beside a boss %s" % [bad.slice(0, 4)])
 	none.erase("own")

@@ -3,9 +3,6 @@ paths:
   - "game/graves.gd"
   - "game/skulls.gd"
   - "game/nooses.gd"
-  - "game/jobs.gd"
-  - "game/job.gd"
-  - "game/altars.gd"
 ---
 
 # Three objectives: graves, skulls and gallows

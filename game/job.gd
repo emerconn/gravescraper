@@ -79,6 +79,10 @@ func lets_go() -> bool:
 func _physics_process(delta: float) -> void:
 	if arena.job != self or arena.over or old or arena.wave != number or arena.collapse:
 		return
+	if arena.slab and arena.slab.is_down() and not done: # the next floor has come down on everything here (slab.gd)
+		if leads():
+			finish(true)
+		return
 	clock += delta
 	using = using and Input.is_action_pressed("use") and not arena.player.down
 	if done:

@@ -18,13 +18,14 @@ const Rig := preload("res://game/rig.gd")
 const Valves := preload("res://game/valves.gd")
 const Bridge := preload("res://game/bridge.gd")
 const KINDS := {
-	power = {name = "POWER CUT", tell = "pull the cords of the three generators", shells = ["inside"]},
-	blowout = {name = "BLOW THE RIG", tell = "shut the three red valves", shells = []}, # never by chance
-	drill = {name = "HOLD THE DRILL", tell = "stay in the ring until the drill is through", shells = ["rig"]},
-	bridge = {name = "THE FALLEN SKYSCRAPER", tell = "something is wrong with the tower next door", shells = []}, # once in a run (bridge.gd)
-	marked = {name = "THE MARKED", tell = "only the three with the light count", shells = ["open", "inside", "rig"]},
+	power = {name = "POWER CUT", tell = "pull the cords of the three generators"},
+	blowout = {name = "BLOW THE RIG", tell = "shut the three red valves"}, # never by chance
+	drill = {name = "HOLD THE DRILL", tell = "stay in the ring until the drill is through"},
+	bridge = {name = "THE FALLEN SKYSCRAPER", tell = "something is wrong with the tower next door"}, # once in a run (bridge.gd)
+	marked = {name = "THE MARKED", tell = "only the three with the light count"},
 }
-const OFTEN := 0.42 # share of the later floors that have a goal, and never two in a row: about one in three. More, and there's hardly a floor left with a bell, a feint or enemies the player threw off
+const LATE := 16 # every type of floor has an objective that only fits there (jobs.gd), and from this floor on, where the types come again, a power cut or the marked take the place now and then,
+const OFTEN := 0.2 # on that share of the floors, and never two in a row
 const STEPS := {power = 2, drill = 3, marked = 3, blowout = 3, bridge = 1} # tides
 const PULLS := 6 # at the cord of a generator until the generator runs
 const LAST_PULLS := 3 # when you've come back in the dark, and that gives you so many seconds of light
@@ -69,7 +70,13 @@ var spared := false # one enemy is left on purpose, or has been sent
 
 # Which kind a floor has, or "".
 static func of(tower: int, n: int) -> String:
-	return "blowout" if Floors.plan_of(tower, n) in Rig.DERRICKS else "" if n in Floors.picked else usual(tower, n) # a floor the player chose has a twist already
+	if n in Floors.picked and Floors.plan_of(tower, n) not in Rig.DERRICKS: # a floor the player chose has a twist already
+		return "drill" if is_rig(tower, n) else ""
+	return "blowout" if Floors.plan_of(tower, n) in Rig.DERRICKS else usual(tower, n)
+
+# An oil rig without a derrick: the one type of floor whose own objective is an old goal.
+static func is_rig(tower: int, n: int) -> bool:
+	return n > 1 and n % Arena.BOSS_EVERY != 0 and Floors.shell(tower, n) == "rig" and Floors.theme(tower, n).name == "THE RIG"
 
 # And what goal the floor would have, whatever the player chose.
 static func usual(tower: int, n: int) -> String:
@@ -77,15 +84,19 @@ static func usual(tower: int, n: int) -> String:
 		return ""
 	if Floors.usual_plan(tower, n) in Rig.DERRICKS:
 		return "blowout"
+	if is_rig(tower, n) and not Bridge.is_due(tower, n):
+		return "drill"
 	if n < 5:
 		return "power" if n == 4 else ""
 	if Bridge.is_due(tower, n):
 		return "bridge"
 	if n < 10 and Bridge.may_be(tower, n + 1): # the floor before that one has a bell
 		return ""
+	if n < LATE:
+		return ""
 	var rng := Arena.seeded(hash("%d/%d/goal" % [tower, n]))
-	var good := KINDS.keys().filter(func(k: String) -> bool: return Floors.shell(tower, n) in KINDS[k].shells)
-	return good[rng.randi() % good.size()] if rng.randf() < OFTEN and (n - 1 < 5 or usual(tower, n - 1) == "") else ""
+	var good := ["power", "marked"] if Floors.shell(tower, n) == "inside" else ["marked"]
+	return good[rng.randi() % good.size()] if rng.randf() < OFTEN and usual(tower, n - 1) in ["", "drill", "blowout"] else ""
 
 func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary, b: Arena.Mason.Site) -> void:
 	arena = from
