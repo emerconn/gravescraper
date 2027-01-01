@@ -101,7 +101,7 @@ func puts_machine() -> void:
 		machine.add_child(roller)
 		var all := Node3D.new()
 		all.add_child(Arena.mesh_box(Vector3(1.06, 0.16, 0.16), hot))
-		var turned := Arena.mesh_box(Vector3(1.06, 0.16, 0.16), hot)
+		var turned := Arena.mesh_box(Vector3(1.052, 0.16, 0.16), hot)
 		turned.rotation.x = PI / 4
 		all.add_child(turned)
 		for k in 15: # teeth in a spiral

@@ -10,6 +10,7 @@ func _initialize() -> void:
 
 func horde() -> void:
 	var a: Node3D = load("res://game/arena.tscn").instantiate()
+	a.Jobs.off = true # every floor is over once every enemy is dead
 	a.tower_seed = 1
 	root.add_child(a)
 	while not a.loaded:

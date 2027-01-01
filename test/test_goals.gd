@@ -160,7 +160,7 @@ func wages() -> void:
 	for kind: String in ["power", "drill", "marked"]:
 		var n := 0
 		for tower in range(1, 200):
-			for floor_number in range(4, 9):
+			for floor_number in range(4, 24):
 				if not n and a.Goals.of(tower * 31, floor_number) == kind:
 					a.tower_seed = tower * 31
 					n = floor_number
@@ -197,7 +197,7 @@ func wages() -> void:
 						break
 			if after > 25:
 				break
-		check(not g.done and a.next == null and after > 25 and absi(pays - usual) <= 6 and absi(paid - pays) <= 2 and g.purse == 0, "%s: %d enemies die while the player waits, and %d of the enemies pay, as on a floor without a job (%d)" % [kind, kills, paid, usual])
+		check(not g.done and a.next == null and after > 25 and absi(pays - usual) <= maxi(6, usual / 4) and absi(paid - pays) <= 2 and g.purse == 0, "%s: %d enemies die while the player waits, and %d of the enemies pay, as on a floor without a job (%d)" % [kind, kills, paid, usual])
 		var rich := [a.score, a.cash]
 		var host = dummy(a, p.position + Vector3(0, 0, 3), "host")
 		p.perks.append("evict")

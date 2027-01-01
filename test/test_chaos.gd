@@ -1505,6 +1505,8 @@ func left_alive() -> void:
 	a.slay(some[2])
 	await steps(2)
 	check(a.alive == 0, "and the dead are only counted once (%d)" % a.alive)
+	if a.job:
+		a.job.finish(true)
 	a.timer = 0.0
 	check(await until_so(func() -> bool: return a.next != null, 3), "so the floor is cleared")
 	a.free()
@@ -1513,6 +1515,8 @@ func left_alive() -> void:
 func nobody_left() -> void:
 	await on_floor(3)
 	a.rest.risen = true # nothing climbs out of a grave here
+	if a.job:
+		a.job.finish(true)
 	var e = dummy(a, ahead(6))
 	a.alive += 2
 	a.timer = 0.0

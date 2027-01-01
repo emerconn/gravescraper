@@ -1061,10 +1061,10 @@ func not_for_ever() -> void:
 	var a: Node3D = await new_game()
 	var R = a.rush
 	a.player.god = true
-	a.tower_seed = a_tower(a, "marked", 11)
+	a.tower_seed = a_tower(a, "marked", 17)
 	a.Floors.made.clear()
 	a.Floors.picked.clear()
-	await begin(a, 11)
+	await begin(a, 17)
 	a.rest.inside = a.rest.scraps(16)
 	a.rest.find_hole(a.player.position)
 	var giant = a.rest.rise()

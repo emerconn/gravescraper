@@ -87,7 +87,7 @@ func puts_winch(hook: Vector3) -> void:
 	for k in 3: # the cable on the drum, twelve sides
 		r.add(Vector3(1.04, 0.5, 0.5), Vector3.ZERO, r.paint("4a4e50", 0.6, "steel"), Vector3(k * PI / 6, 0, 0))
 		for side: float in [-1, 1]:
-			r.add(Vector3(0.05, 0.68, 0.68), Vector3(side * 0.53, 0, 0), r.paint("9a6a14", 0.3, "worn"), Vector3(k * PI / 6, 0, 0))
+			r.add(Vector3(0.05 + k * 0.006, 0.68, 0.68), Vector3(side * 0.53, 0, 0), r.paint("9a6a14", 0.3, "worn"), Vector3(k * PI / 6, 0, 0))
 	for k in 9:
 		r.add(Vector3(0.05, 0.53, 0.1), Vector3(-0.44 + k * 0.11, 0, 0), r.paint("6a6f72", 0.8, "steel"), Vector3(k * 0.7, 0, 0))
 	r.add(Vector3(0.06, 0.1, 0.5), Vector3(0.57, 0, 0), r.paint("c8c4b4"))
@@ -95,7 +95,7 @@ func puts_winch(hook: Vector3) -> void:
 	Arena.shadeless(drum)
 	brake = Arena.Paint.thing("steel", Color("5a5f62"), 0.6, 0.5).duplicate()
 	for k in 3:
-		var band := Arena.mesh_box(Vector3(0.1, 0.74, 0.74), brake, DRUM + Vector3(-0.47, 0, 0))
+		var band := Arena.mesh_box(Vector3(0.1 + k * 0.006, 0.74, 0.74), brake, DRUM + Vector3(-0.47, 0, 0))
 		band.rotation.x = k * PI / 6
 		winch.add_child(band)
 	lever = Node3D.new()
