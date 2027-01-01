@@ -349,12 +349,20 @@ const MODELS := {
 }
 
 static var forged: Paint # what every gun and glove is made of (forge.gd)
+static var clean_forged: Paint
 
 static func paint() -> Paint:
 	if not forged:
 		forged = Paint.new()
 		forged.sets({forged = 1.0, still = 0.0})
 	return forged
+
+# The same for what hangs on a wall: never any blood.
+static func spotless() -> Paint:
+	if not clean_forged:
+		clean_forged = Paint.new()
+		clean_forged.sets({forged = 1.0, still = 0.0})
+	return clean_forged
 
 # Arrays from forge.gd as meshes, and the main thread has no more to do than this.
 static func meshes(all: Dictionary) -> Dictionary:

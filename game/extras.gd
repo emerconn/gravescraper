@@ -52,12 +52,23 @@ static func alter(stats: Dictionary, parts: Dictionary) -> void:
 
 # --- What a part looks like ---
 
-# light: how the gun glows, for a box with the colour "!".
-static func draw(root: Node3D, boxes: Array, from := Vector3.ZERO, light := Color("7dffc8")) -> void:
-	var all := []
-	for b: Array in boxes:
-		all.append([Transform3D(Basis.from_euler(b[4]), b[1] - from), b[0], Arena.glow(Color(b[2].substr(1)) if b[2] != "!" else light, 2.5) if b[2].begins_with("!") else Arena.matte(Color(b[2]))])
-	Arena.batch(root, all)
+static var cut := {} # the boxes: the mesh
+
+# Cut out of the same small blocks as the gun (forge.gd) and painted with the same material, so blood, rain, heat and the rag work on a part as on the gun. Before, every part was clean in the middle of
+# a bloody gun (the user, 2026-12-31). light: how the gun glows, for a box with the colour "!". on_wall: on the gunsmith's wall, which never gets bloody.
+static func draw(root: Node3D, boxes: Array, from := Vector3.ZERO, light := Color("7dffc8"), on_wall := false) -> void:
+	var key := hash([boxes, from, light])
+	if key not in cut:
+		var parts := boxes.map(func(b: Array) -> Array: return [stuff_for(b[2]), b[0], b[1] - from, "", b[4]])
+		cut[key] = Armory.meshes(Armory.Forge.build(parts, {}, light, 0)).body
+	root.add_child(Arena.shown(cut[key], Armory.paint() if not on_wall else Armory.spotless()))
+
+# Which stuff of the forge a colour is: what shines, rubber, leather and wood, or steel.
+static func stuff_for(color: String) -> String:
+	if color[0] == "!":
+		return color if color != "!" else "g"
+	var c := Color(color)
+	return ("k:" if c.v < 0.25 else "h:" if c.s > 0.35 and c.v < 0.62 else "b:" if c.s > 0.35 else "s:") + color
 
 # --- On the gun in the player's hands ---
 
@@ -149,9 +160,18 @@ func wear() -> void:
 func show() -> void:
 	for i in lamps.size():
 		lamps[i].visible = i == 0 or me.one.pair() # not out of the holster
+		if lamps[i].visible and lamps[i].is_inside_tree():
+			lamps[i].global_position = out_of_stone(lamps[i].get_parent().global_position)
 	for i in rays.size():
 		if is_instance_valid(rays[i].from) and is_instance_valid(rays[i].beam):
 			shine(rays[i].from, rays[i].beam, rays[i].dot, i == 0 or me.one.pair())
+
+# Near a wall the gun reaches into the stone and is drawn before the stone all the same (near.gd). Then the beam begins before the stone, on the line from the player's eyes to the laser, and
+# so still on the laser. In the stone the beam had no length, and the old beam stayed in the air while the gun moved on (the user, 2026-12-31, at the top of a jump before a window).
+func out_of_stone(from: Vector3) -> Vector3:
+	var eyes: Vector3 = me.camera.global_position
+	var stone: Dictionary = me.arena.ray(eyes, from, Arena.WORLD)
+	return eyes.lerp(stone.position, 0.9) if stone else from
 
 func shine(laser: Node3D, beam: MeshInstance3D, dot: MeshInstance3D, drawn: bool) -> void:
 	var on: bool = drawn and me.gun.is_visible_in_tree() and laser.is_visible_in_tree() and me.stowed < 0.5
@@ -159,7 +179,7 @@ func shine(laser: Node3D, beam: MeshInstance3D, dot: MeshInstance3D, drawn: bool
 	dot.visible = on
 	if not on:
 		return
-	var from := laser.global_position
+	var from := out_of_stone(laser.global_position)
 	var aims: Vector3 = me.aim_way()
 	var way := -laser.global_basis.z.normalized()
 	var off := rad_to_deg(way.angle_to(aims))
@@ -171,5 +191,6 @@ func shine(laser: Node3D, beam: MeshInstance3D, dot: MeshInstance3D, drawn: bool
 	var far := from.distance_to(to)
 	dot.visible = not hit.is_empty()
 	dot.global_transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * clampf(far / 7, 0.6, 3.0)), to)
-	if far > 0.1:
+	beam.visible = far > 0.02
+	if beam.visible:
 		beam.global_transform = Transform3D(Basis.looking_at((to - from) / far, Vector3.UP if absf(way.y) < 0.98 else me.basis.z).scaled_local(Vector3(1, 1, far)), (from + to) / 2)

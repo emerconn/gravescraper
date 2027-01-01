@@ -66,7 +66,7 @@ static func loose(part: String, level: int) -> Node3D:
 			piece = Guns.Armory.shown(Guns.meshes(part + " alone", level)["piece%d" % i])
 		else:
 			piece = Node3D.new()
-			Guns.Extras.draw(piece, all[i].map(func(b: Array) -> Array: return b[2]))
+			Guns.Extras.draw(piece, all[i].map(func(b: Array) -> Array: return b[2]), Vector3.ZERO, Color("7dffc8"), true)
 		root.add_child(piece)
 	return root
 

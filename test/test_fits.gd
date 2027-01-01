@@ -646,6 +646,26 @@ func extras(a, p) -> void:
 	await frames(20)
 	var way: Vector3 = p.aim_way()
 	check(p.extras.rays[0].dot.visible and (p.extras.rays[0].dot.global_position - p.camera.global_position).normalized().angle_to(way) < 0.02, "the laser's dot lies where the next shot goes %s" % [[p.extras.rays[0].dot.visible, p.extras.rays[0].dot.global_position, p.camera.global_position, way, p.reloading, p.stowed, p.gun.visible]])
+	# The gun reaches into a wall: the beam begins before the stone, still on the laser for the player's eyes, and goes along with the gun (the user, 2026-12-31)
+	var stood: Vector3 = p.position
+	var was_turned: float = p.rotation.y
+	var wall: Dictionary = a.ray(p.camera.global_position, p.camera.global_position - p.basis.z * 30, a.WORLD)
+	var beams := []
+	p.position = Vector3(wall.position.x, stood.y, wall.position.z) + wall.normal * 0.42
+	for turn: float in [0.0, 0.5, -0.4]:
+		p.rotation.y = was_turned + turn
+		for k in 12:
+			p.velocity = Vector3.ZERO
+			await physics_frame
+		await process_frame
+		var eyes: Vector3 = p.camera.global_position
+		var ray_: Dictionary = p.extras.rays[0]
+		var begins: Vector3 = ray_.beam.global_position + ray_.beam.global_basis.z / 2
+		beams.append([ray_.beam.visible, (begins - eyes).angle_to(ray_.from.global_position - eyes), ray_.beam.global_position, a.ray(eyes, begins, a.WORLD).is_empty()])
+	check(beams.all(func(b: Array) -> bool: return not b[0] or b[1] < 0.06 and b[3]) and beams[1][2].distance_to(beams[2][2]) > 0.02, "with the gun in a wall the beam still begins at the laser and goes along %s" % [beams])
+	p.position = stood
+	p.rotation.y = was_turned
+	await frames(10)
 	Input.action_press("forward")
 	Input.action_press("sprint")
 	p.rotation.y += PI
