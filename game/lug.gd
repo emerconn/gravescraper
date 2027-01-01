@@ -8,7 +8,7 @@ const Armory := preload("res://game/armory.gd")
 const Loose := preload("res://game/loose.gd")
 # Where the middle of the thing is, as the player's eyes see the thing: carried, drawn back, and at the end of the throw. Left hand, both hands.
 const HELD := [[Vector3(-0.4, -0.35, -0.6), Vector3(-0.42, 0.04, -0.3), Vector3(-0.12, -0.02, -0.86)], [Vector3(0, -0.4, -0.7), Vector3(0.02, 0.02, -0.44), Vector3(0, -0.06, -0.9)]]
-const FACES := ["skull", "head", "gnome"] # what has a face, and looks at the player
+const FACES := ["skull", "head", "gnome", "relic"] # what has a face, and looks at the player
 const COMES := 0.26 # seconds from the floor into the hand
 const WINDS := [0.15, 0.24] # seconds the arm goes back, with nothing and with fifteen kilos,
 const GOES := 0.07 # and then forward, until the thing leaves the hand
@@ -85,7 +85,9 @@ func let_go() -> void:
 
 # F puts the thing down, unless F belongs to something more important.
 func use() -> void:
-	if t > 0.2 and wind < 0:
+	if wanted(): # the place that the thing belongs to (skulls.gd)
+		arena.job.takes_use()
+	elif t > 0.2 and wind < 0:
 		puts_down(me.velocity * 0.6 - me.basis.z * 0.9)
 
 func hit() -> bool:
@@ -95,7 +97,12 @@ func hit() -> bool:
 func pace() -> float:
 	return clampf(1.0 - (Loose.about(kind).get("kg", 0.0) - 3.0) * 0.022, 0.7, 1.0) if holds() else 1.0
 
+func wanted() -> String:
+	return arena.job.prompt() if arena.job and not arena.job.done else ""
+
 func says() -> String:
+	if wanted():
+		return wanted()
 	if arena.hud.learnt("pitched") >= TEACHES or t < 0.3:
 		return ""
 	return "[V] Throw   [F] Put down"

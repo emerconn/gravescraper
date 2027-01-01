@@ -361,3 +361,59 @@ func plays_graves(a: Node3D, p: Node3D, job: Node3D) -> void:
 		check(job.full[i] >= 1 and job.names[i].modulate.r > 1, "grave %d is shut (%.2f), and the name burns" % [i, job.full[i]])
 		await frames(50)
 		check(not is_instance_valid(e) or e.is_queued_for_deletion() or e.health <= 0, "and nobody gets out of grave %d alive" % i)
+
+func plays_skulls(a: Node3D, p: Node3D, job: Node3D) -> void:
+	check(job.lying().size() == 2 + int(not job.stolen), "two skulls lie there, and a third once the thief is dead")
+	if job.stolen:
+		var e = dummy(a, p.position - p.basis.z * 4)
+		e.health = 100
+		for k in 60 * 5: # an enemy has the third
+			await physics_frame
+			if job.thief:
+				break
+		var thief: Variant = job.by_tag(job.thief)
+		check(thief != null and is_instance_valid(job.mask), "an enemy wears the third skull")
+		a.slay(thief)
+		await frames(90)
+	check(job.lying().size() == 3 and not job.stolen, "the dead enemy drops the skull")
+	for i in 3:
+		p.holds.drop("lug")
+		var b: Node3D = job.lying()[0]
+		for k in 60 * 4: # the skull may still roll
+			await physics_frame
+			a.slay_all()
+			var way := Vector3.FORWARD.rotated(Vector3.UP, k * 0.7)
+			var stand := Vector3(b.global_position.x, job.global_position.y + 0.05, b.global_position.z) + way * 1.25
+			if a.map.get(a.cell_of(stand), " ") not in ".S" or a.ray(stand + Vector3.UP * 1.5, b.global_position, a.WORLD).get("position", b.global_position).distance_to(b.global_position) > 0.3:
+				continue
+			stands_before(p, b.global_position, stand)
+			p.camera.rotation.x = -atan2(p.camera.global_position.y - b.global_position.y, 1.25)
+			await physics_frame
+			if p.grabs.what == "thing" and a.loose.finds(p, 1.9) == b:
+				break
+		Input.action_press("use")
+		await frames(2)
+		Input.action_release("use")
+		await frames(30)
+		check(p.lug.kind == job.KIND, "the left hand takes skull %d (%s, %s)" % [i, b, b.global_position - p.position if is_instance_valid(b) else ""])
+		var there: Vector3 = job.hole(i)
+		var out: Vector3 = job.wall.global_basis.z
+		stands_before(p, there, Vector3(there.x, job.global_position.y + 0.05, there.z) + out * (1.3 if i != 1 else 2.6))
+		await frames(3)
+		if i == 1: # thrown into the hole
+			p.camera.rotation.x = -atan2(p.camera.global_position.y - there.y, 2.6)
+			Input.action_press("melee")
+			await frames(2)
+			Input.action_release("melee")
+		else:
+			check(job.prompt() != "" and p.lug.says() == job.prompt(), "before the wall: %s" % job.prompt())
+			Input.action_press("use")
+			await frames(2)
+			Input.action_release("use")
+		for k in 60:
+			await physics_frame
+			if job.placed() > i:
+				break
+		check(job.placed() == i + 1 and not p.lug.holds(), "%d skulls are back" % job.placed())
+		await frames(90)
+	check(job.seen >= job.spots.size() - 1, "every eye in the wall is lit")

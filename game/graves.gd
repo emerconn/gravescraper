@@ -1,5 +1,5 @@
 extends "res://game/job.gd"
-# BURY THE DEAD, the objective of the graveyard: four open graves, real holes through the floor. Whoever is thrown, kicked or blasted near a grave falls in, a stumbling enemy trips over the rim,
+# BURY THE DEAD, the objective of the graveyard: four open graves, real holes through the floor. An enemy who is thrown, kicked or blasted near a grave falls in, a stumbling enemy trips over the rim,
 # and F rolls a dead body in. The enemy claws at the rim while the earth slides in, the mound closes, and the name on the headstone burns. When all graves are full the ground takes everybody
 # who stands near a grave.
 
@@ -207,7 +207,7 @@ func in_hole(i: int, where: Vector3, more := 0.0) -> bool:
 	var off := roots[i].to_local(where)
 	return absf(off.x) < WIDE + more and absf(off.z) < LONG + more
 
-# Whoever is near the grave, off the feet or about to fall, goes in.
+# An enemy near the grave who is off the feet or about to fall goes in.
 func draws(i: int) -> void:
 	var here := to_global(at[i])
 	if in_hole(i, arena.player.position) and arena.player.position.y < here.y - 0.2: # nobody is buried on top of the player
