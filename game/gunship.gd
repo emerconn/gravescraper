@@ -56,7 +56,7 @@ var spot := OmniLight3D.new()
 var flare: RigidBody3D
 var foe: Node3D
 var gunner: Node3D # a dead soldier behind a second gun (DOOR GUNNER)
-var prey: Node3D # whom the gunner shoots at
+var prey: Node3D # the enemy the gunner shoots at
 var door_wait := 1.0
 var door_shots := 0
 var think := 0.0
