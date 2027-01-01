@@ -80,6 +80,22 @@ func whole(script: String) -> void:
 		job.does(["nonsense", -5, null])
 		check(absf(job.share() - was) < 0.01, "what friends hear changes nothing here, and nonsense neither")
 		var secs := Engine.get_physics_frames()
+		# Each crowd is bigger than the crowd before (the user, 2026-12-31). Then no more crowds, or the test never gets anywhere
+		var came := []
+		for k in 3:
+			var still: int = a.to_spawn
+			job.crowd(true)
+			came.append(a.to_spawn - still)
+		check(came[0] >= job.MORE and (came[2] > came[0] or came[0] == job.FULL), "crowds grow with the objective %s" % [came])
+		a.to_spawn = 0
+		a.waking = 0
+		job.quarter = 9
+		job.alone = -1e6
+		for k in 40: # an enemy of the crowds may have the player in hand, or on the floor
+			await physics_frame
+			if k % 10 == 0:
+				a.slay_all()
+				p.last.stops()
 		await call("plays_" + script, a, p, job)
 		check(job.done, "the player does the objective in %.0f s" % ((Engine.get_physics_frames() - secs) / 60.0))
 		for k in 60 * 90: # the crane alone takes half a minute to put the floor back
@@ -576,7 +592,7 @@ func plays_boilers(a: Node3D, p: Node3D, job: Node3D) -> void:
 				break
 		stands_before(p, here, here + job.fronts[i] * 1.6 + Vector3.UP * 0.05)
 		await frames(5)
-		check(job.prompt() != "" and job.next_place() != null, "boiler %d: %s" % [i, job.prompt()])
+		check(job.prompt() != "" and job.next_place() != null, "boiler %d: %s" % [i, job.prompt() if job.prompt() else "the player %s, %s, %s, %s from the boiler" % [p.holds.now(), p.last.how, p.fall.how, p.position - here]])
 		Input.action_press("use")
 		for k in 60 * 8:
 			await physics_frame
