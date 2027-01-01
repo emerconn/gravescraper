@@ -138,7 +138,8 @@ func is_ready() -> bool:
 	return arena.crane != null and arena.crane.is_out() and not arena.crane.falling and not arena.crane.is_groaning() and not arena.crane.is_home() and hot <= 0 and goes < 0
 
 func prompt() -> String:
-	return "[F] LET THIS CORNER DOWN" if is_ready() and is_at(to_global(at), 2.1, 0.2) else ""
+	var before: bool = (arena.player.global_position - to_global(at)).dot(front) > 0.5 # the lever and the rail for the hand are on that side
+	return "[F] LET THIS CORNER DOWN" if is_ready() and before and is_at(to_global(at), 2.1, 0.2) else ""
 
 # The corner that the player looks at goes down, and the player has hold of the winch already.
 func use() -> void:

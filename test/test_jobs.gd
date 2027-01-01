@@ -751,7 +751,8 @@ func plays_tipper(a: Node3D, p: Node3D, job: Node3D) -> void:
 	for go in 5:
 		if job.done:
 			break
-		var c: Dictionary = a.crane.chains[go % 4]
+		var ahead: Array = range(4).filter(func(k: int) -> bool: return a.crane.chains[k].way.dot(-job.front) > 0.25) # only corners that lie ahead of a player at the lever
+		var c: Dictionary = a.crane.chains[ahead[go % ahead.size()]]
 		var corner: Vector3 = a.level.position + c.at - c.way * 3.0
 		for k in 7:
 			zombie_at(a, "walker", corner + Vector3(k % 3 - 1, 0, k / 3 - 1) * 1.1)
@@ -763,7 +764,7 @@ func plays_tipper(a: Node3D, p: Node3D, job: Node3D) -> void:
 		Input.action_press("use")
 		await frames(4)
 		Input.action_release("use")
-		check(job.goes == go % 4 and a.crane.is_groaning() and a.lean.grip != null, "the corner that the player looks at is about to go (%d), and the player holds on (%s)" % [job.goes, p.holds.now()])
+		check(job.goes == ahead[go % ahead.size()] and a.crane.is_groaning() and a.lean.grip != null, "the corner that the player looks at is about to go (%d), and the player holds on (%s)" % [job.goes, p.holds.now()])
 		await frames(60 * 3)
 		check(not a.crane.falling.is_empty() and a.lean.far > 20, "the corner is down (%.0f degrees)" % a.lean.far)
 		for k in 60 * 22:
