@@ -20,6 +20,7 @@ const ALL := {
 	"THE RIG": ["flarestack", "LIGHT THE FLARE", "open the gas, then shoot the burner of the stack"], # before floor 6, and later HOLD THE DRILL (is_rig in goals.gd)
 	"THE BOILERS": ["boilers", "THREE BOILERS", "open the valves until the boilers burst, and run"],
 	"THE SCAFFOLD": ["scaffold", "DROP THE SCAFFOLD", "break the striped supports when a crowd stands below"],
+	"THE NIGHTCLUB": ["speakers", "KILL THE MUSIC", "smash every speaker, and the dancers lose the beat"],
 }
 
 static var off := false # for tests that are about something else: a floor is over once every enemy is dead

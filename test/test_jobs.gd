@@ -83,12 +83,16 @@ func whole(script: String) -> void:
 		await call("plays_" + script, a, p, job)
 		check(job.done, "the player does the objective in %.0f s" % ((Engine.get_physics_frames() - secs) / 60.0))
 		for k in 60 * 90:
+		for k in 60 * 60:
 			await physics_frame
 			if k % 20 == 0:
 				a.slay_all()
 			if a.next:
 				break
 		check(a.next != null and a.hud.goal_text == "", "and once the enemies are dead the next floor comes%s" % ("" if a.next else " (%d alive, %d to come, strays %s, falls back %s)" % [a.alive, a.still_to_come(), a.rest.unfinished(), a.debt.phase]))
+		check(a.next != null and a.hud.goal_text == "", "and once the enemies are dead the next floor comes")
+		if not a.next:
+			print("  what holds the floor back: alive %d, to come %d, awe %.1f, carriers %s, free fall %s, objective %s, rest %s, player %s, worm %s, enemies %s" % [a.alive, a.to_spawn, a.awe, a.carriers.busy(), a.freefall.how, job.lets_go(), a.rest.unfinished(), p.last.how, a.worm.get("mood"), get_nodes_in_group("enemies").map(func(e) -> Array: return [e.kind, e.health, e.rising, e.parts.size(), e.held, a.cell_of(e.position)])])
 	# The player falls down in the middle of the objective, and comes back: nothing is forgotten (last.gd)
 	var place := found(a, key, 3)
 	a.tower_seed = place[0]
@@ -601,3 +605,19 @@ func plays_flarestack(a: Node3D, p: Node3D, job: Node3D) -> void:
 		if job.shown():
 			break
 	check(job.shown() and not job.mast.visible, "the stack is gone before the next floor comes (%.1f s)" % job.since)
+# Shots from close by until every cone is torn.
+func plays_speakers(a: Node3D, p: Node3D, job: Node3D) -> void:
+	for i in job.stacks.size():
+		var s: Dictionary = job.stacks[i]
+		for shots in 200:
+			if s.dead:
+				break
+			var k := range(4).filter(func(n: int) -> bool: return s.left[n] > 0)[0] as int
+			var at: Vector3 = job.spot(s, k)
+			stands_before(p, at, s.root.global_position + s.front * 1.7 + Vector3.UP * 0.05)
+			aim(p, at)
+			p.shots.bullets(p.weapon().stats)
+			await frames(6)
+			if shots % 5 == 0:
+				a.slay_all()
+		check(s.dead and job.playing() == job.stacks.size() - i - 1, "stack %d is dead, %d still play" % [i, job.playing()])
