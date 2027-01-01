@@ -739,6 +739,11 @@ func places(what: String) -> Array:
 					stands(here + one[1] * 1.6, here + Vector3.UP * 1.5)
 					worth[one[1]] = one[1].dot((centre - here).normalized()) + (9.0 if arena.job.prompt() else 0.0)
 				all.sort_custom(func(a: Array, b: Array) -> bool: return worth[a[1]] > worth[b[1]])
+			for c: Vector2i in arena.job.solid.slice(0, 3) if arena.job and all.is_empty() else []: # the first three are what the objective is about, and the rest is only useful
+				var ways: Array = arena.Floors.WAYS.filter(func(way: Vector2i) -> bool: return arena.map.get(c + way, " ") == "." and c + way not in arena.job.solid)
+				ways.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return arena.map.get(c - a, " ") == "#" and arena.map.get(c - b, " ") != "#") # with the back to the wall
+				if ways:
+					all.append([arena.cell_center(c.x, c.y) + up, Vector3(ways[0].x, 0, ways[0].y), 4.5])
 				all = all.slice(0, 1)
 		"door":
 			for m: Dictionary in arena.bowels.mouths.values() if arena.bowels else []:
@@ -763,12 +768,6 @@ func places(what: String) -> Array:
 		"generator":
 			for spot: Vector3 in arena.goal.spots if arena.goal else []:
 				all.append([ground.call(spot), inside.call(spot, Vector3.RIGHT), 1.7, 1.2])
-		"job": # the floor's objective (job.gd): what stands on a cell that enemies walk around, and where there is room before the thing
-			for c: Vector2i in arena.job.solid.slice(0, 3) if arena.job else []: # the first three are what the objective is about, and the rest is only useful
-				var ways: Array = arena.Floors.WAYS.filter(func(way: Vector2i) -> bool: return arena.map.get(c + way, " ") == "." and c + way not in arena.job.solid)
-				ways.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return arena.map.get(c - a, " ") == "#" and arena.map.get(c - b, " ") != "#") # with the back to the wall
-				if ways:
-					all.append([arena.cell_center(c.x, c.y) + up, Vector3(ways[0].x, 0, ways[0].y), 4.5])
 		"valve":
 			for i in arena.goal.valves.fronts.size() if arena.goal and arena.goal.valves else 0:
 				if not arena.goal.valves.turned(i):
