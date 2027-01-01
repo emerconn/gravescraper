@@ -39,9 +39,9 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 ## Boxes and blocks
 
 - **A gun is boxes in named groups** (`MODELS` in `armory.gd`). `parts` says where the gun is, and `top_at`, the hands and the attachments go by the boxes, not by the small blocks.
-- **Every gun is one piece** (`hangs_alone` in the suite `guns`): each box touches the rest, and a leaning grip needs a flat box where the grip meets the body, or a triangle of air shows between grip and frame. The user saw such triangles on the revolver and the shotgun, and nine more guns had slits or boxes in the air.
+- **Every gun is one piece** (`hangs_alone` in the suite `guns`): each box touches the rest, and a leaning grip needs a flat box where the grip meets the body, or a triangle of air shows between grip and frame. The user saw such triangles on two guns, and nine more had slits.
 - **Small blocks** (`Forge.build`; the user asked for blocks as small as the blocks of the faces): each box is cut into blocks of 6 mm on a grid per box, painted with the material of the box (`STUFF`, and how in `dab`), with edges worn bare in long strokes, corners knocked off and dirt where two parts meet.
-- **The blade of the scythe is one arc of short blocks** (issue 98; four long blocks looked like steps): the edge is 0.8 long and turns from 14 degrees outwards to 70 degrees inwards. Each block is a little longer at the back, or the back has gaps, and a little thinner than the block before, or the tops flicker. The WHETTED EDGE takes the blocks `s` from the table, and the LONG BLADE goes on along the same arc.
+- **The blade of the scythe is one arc of short blocks** (issue 98): the edge is 0.8 long and turns from 14 degrees outwards to 70 degrees inwards. Each block is a little longer at the back, or the back has gaps, and a little thinner than the block before, or the tops flicker. The WHETTED EDGE takes the blocks `s` from the table, and the LONG BLADE goes on along the same arc.
 - **Details are typed, not modelled**: the sixth entry of a box is little pictures, one letter a block, for vents, screws, serrations, numbers and engravings. The top of `forge.gd` has all letters. `-` is only cut once the gun is forged and has the light at the bottom, `=` only at level II.
 - **One mesh and one draw for everything that moves together**, all in one material (`Armory.paint()`, `forged` in `paint.gd`): the colours are in the mesh, and UV says how metallic and rough each block is, or below 0 how much the block glows.
 - **Cutting a gun takes longer than a frame**, so the cutting is done on the other thread, one gun after the other, once the menu is there (`make_ahead` in `guns.gd`). Whatever is needed sooner is made at once. The tests make only what the tests use.
@@ -58,7 +58,7 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 
 ## Where a shot goes
 
-- **Always where the barrel points** (`aim_way` in `player.gd`), also from the hip, and the crosshair goes along with the barrel. The user saw at once that the minigun shot off to the side.
+- **Always where the barrel points** (`aim_way` in `player.gd`), also from the hip, and the crosshair goes along with the barrel.
 - **`drift`** is how far the barrel is from where the player looks: the gun comes after a turn, swings past and settles, wobbles with steps and breath, and climbs with the kick. **Whatever turns the gun while the gun can shoot belongs in `drift`.**
 - **The view has weight too** (`carry` in `player.gd`): the view is a little behind the mouse, goes past and comes back. `carry` is stepped with every frame, like the mouse, or the view would stutter.
 - **Bullets hit at once, arrows fly** (`flies` in `guns.gd`). Both go through `trace` and `deal` in `shots.gd`, so upgrades work for both.
@@ -76,6 +76,7 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 
 - **A different shape of fire for every gun** (`ALL` in `fire.gd`): turned, stretched and thinned out by the shader so no two shots are alike, violet and bigger at level I, and at level II a picture (`SIGNS`): a cross, a coffin, a skull. The picture leaves the barrel, grows and burns apart block by block.
 - **A gun that never stops shows the picture only now and then** (`other`). With each shot, the honeycomb of the SMG II was "just one static ring of smoke" to the user.
+- **A brake throws the fire aside** (`vents` in `sets.gd`): two jets out of the ports on each side, no star and little at the front.
 - **The fire goes by frames** (`_process`), because the flash comes on with the next step and lasts only two or three frames.
 - **Shots leave thin streaks** (`tracer` in `arena.gd`), because wide streaks hid the fire.
 - **Smoke of a shot** (`smokes`): out of the barrel and out of the gun's sides, no two shots alike, fast at first and soon stopped by the air, so the smoke fills the whole way instead of hanging in one place. `bits.flare` lights whatever blood and smoke is near, also from inside.

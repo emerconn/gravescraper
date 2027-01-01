@@ -169,7 +169,7 @@ func shoot(g: Dictionary) -> void:
 	if me.fire.kind and not flinging and not s.has("hushed"):
 		me.fire.position = me.flash_mesh.position
 		me.fire.go(arena)
-		Fire.smokes(arena, g.id, g.level, Color(g.stats.glow), me.flash_mesh.global_position, me.aim_way())
+		Fire.smokes(arena, g.id, g.level, Color(g.stats.glow), me.flash_mesh.global_position, me.aim_way(), me.fire.ports)
 	var arrows := maxi(volley(), 1)
 	if not flinging and not me.endless and not (arena.ropes.held and not close_shot): # both ends of a rope are one shot
 		g.ammo -= arrows

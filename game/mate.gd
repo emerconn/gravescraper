@@ -822,7 +822,7 @@ func flash() -> void:
 		arena.brass.out(held.get_slice(" ", 0), guns[0].global_transform * Vector3(0.05, 0.03, -0.06), guns[0].global_basis.x.normalized())
 	if fire.kind and not stats.has("hushed"):
 		fire.go(arena)
-		Fire.smokes(arena, fire.kind, int(held.get_slice(" ", 1)), Color(stats.glow), muzzle.global_position, -guns[0].global_basis.z.normalized())
+		Fire.smokes(arena, fire.kind, int(held.get_slice(" ", 1)), Color(stats.glow), muzzle.global_position, -guns[0].global_basis.z.normalized(), fire.ports)
 
 func hold(what: String) -> void:
 	if what == held:
@@ -841,7 +841,7 @@ func hold(what: String) -> void:
 	var parts: Dictionary = made.extras
 	muzzle.position = Vector3(0, 0.02, stats.muzzle)
 	fire.position = muzzle.position
-	fire.suits(id, level, Color(stats.glow))
+	fire.suits(id, level, Color(stats.glow), Guns.Extras.Sets.vents(parts, stats.muzzle))
 	for i in 2 if stats.has("dual") else 1:
 		var one := Guns.model(id, level, true, fit)
 		if stats.has("dual"):

@@ -98,6 +98,7 @@ var other: MultiMesh # what a gun that never stops shows most of the time, inste
 var air: Node3D # the arena, if the smoke goes on when the shots are over
 var warm := 0.0 # how hot the barrel is, from 0 to 1
 var next_wisp := 0.0
+var ports := [] # of the brake on the muzzle, where the fire comes out
 
 func _init() -> void:
 	if not look:
@@ -118,12 +119,14 @@ static func at_end(barrel: Node3D, id: String, at: Vector3, big: float) -> Multi
 	return f
 
 # Which gun the fire belongs to from now on.
-func suits(id: String, level: int, glow: Color) -> void:
+# vents: of the brake on the muzzle (`vents` in sets.gd).
+func suits(id: String, level: int, glow: Color, vents := []) -> void:
 	kind = id if id in ALL else ""
 	if not kind:
 		return
-	multimesh = shape(id, level, glow)
-	other = shape(id, 1, glow) if has_sign() and ALL[id].lasts < 0.06 else null
+	ports = vents
+	multimesh = shape(id, level, glow, vents)
+	other = shape(id, 1, glow, vents) if has_sign() and ALL[id].lasts < 0.06 else null
 	picture = multimesh
 	lasts = ALL[id].lasts * [1.0, 1.15, 1.5][level]
 	since = 9.0
@@ -142,7 +145,7 @@ func go(into: Node3D = null) -> void:
 	age = 0.0
 	set_instance_shader_parameter("shot", randf() * 40)
 	set_instance_shader_parameter("age", 0.0)
-	rotation.z = randf() * TAU if ALL[kind].has("rolls") and not has_sign() else randf_range(-0.12, 0.12)
+	rotation.z = randf() * TAU if ALL[kind].has("rolls") and not has_sign() and not ports else randf_range(-0.12, 0.12) * (1.0 if not ports else 0.25) # out of the ports, and never beside the ports
 	scale = Vector3.ONE * randf_range(0.88, 1.14) * size
 	show()
 
@@ -160,13 +163,13 @@ func _process(delta: float) -> void:
 		hide()
 	set_instance_shader_parameter("age", minf(age, 1))
 
-static func shape(id: String, level: int, glow: Color) -> MultiMesh:
-	var key := [id, level]
+static func shape(id: String, level: int, glow: Color, vents := []) -> MultiMesh:
+	var key := [id, level, vents]
 	if key not in made:
-		made[key] = build(id, level, glow)
+		made[key] = build(id, level, glow, vents)
 	return made[key]
 
-static func build(id: String, level: int, glow: Color) -> MultiMesh:
+static func build(id: String, level: int, glow: Color, vents := []) -> MultiMesh:
 	var of: Dictionary = ALL[id].duplicate()
 	if level > 1:
 		of.merge(of.get("last", {}), true)
@@ -184,10 +187,17 @@ static func build(id: String, level: int, glow: Color) -> MultiMesh:
 	var add := func(at: Vector3, turned: Basis, size: Vector3, heat: float, part: int, far := 0.0) -> void:
 		all.append([at, turned, size, heat * (0.35 if dull else 1.0), part, far, warm.lerp(tips, smoothstep(0.75, 0.2, heat))])
 	if of.has("ball"):
+		of.ball = [of.ball[0] * (1.0 if not vents else 0.65), of.ball[1]]
 		for x: int in of.ball[1]:
 			var way := Vector3(sin(x * 2.4), cos(x * 2.4), -0.8 * (x % 2))
 			add.call(way * of.ball[0] * 0.35, Basis.from_euler(Vector3(x, x * 2, x * 3)), Vector3.ONE * of.ball[0] * (1.15 - x * 0.12), 1.0, 90 + x)
 	var jets: Array = of.get("jet", []).duplicate()
+	if vents: # a brake throws the fire out of the ports on both sides, a little backwards, and little is left at the front (the user, 2026-12-31: an X of fire "makes no sense" with two ports on each side)
+		of.erase("star")
+		jets = jets.filter(func(j: Array) -> bool: return absf(j[0].x) < 0.3 or j[1].z > 0.1).map(func(j: Array) -> Array: return [j[0], j[1], j[2] * 0.5, j[3] * 0.8, j[4]] if j[1].z < 0.1 else j) # what leaves the cylinder of the revolver stays
+		for at: Vector3 in vents:
+			for side: float in [-1.0, 1.0]:
+				jets.append([Vector3(side, 0.08, 0.2), at * Vector3(side, 1, 1), 0.13 + 0.07 * of.light, 0.034 + 0.008 * of.light, 5])
 	if of.has("star"):
 		var many: int = of.star[0]
 		for k in many:
@@ -240,7 +250,7 @@ static func build(id: String, level: int, glow: Color) -> MultiMesh:
 	return m
 
 # What hangs in the air after a shot, and how the shot lights up what's there already. at: the muzzle.
-static func smokes(arena: Node3D, id: String, level: int, glow: Color, at: Vector3, way: Vector3) -> void:
+static func smokes(arena: Node3D, id: String, level: int, glow: Color, at: Vector3, way: Vector3, vents := []) -> void:
 	var of: Dictionary = ALL[id].duplicate()
 	if level > 1:
 		of.merge(of.get("last", {}), true)
@@ -256,7 +266,7 @@ static func smokes(arena: Node3D, id: String, level: int, glow: Color, at: Vecto
 		var jet = puff(arena, at + way * 0.05, of_that, of.smoke[0] + 1, of.smoke[1] * randf_range(0.8, 1.35), way.rotated(gun.y, randf_range(-0.1, 0.1)) + Vector3.UP * randf_range(0.02, 0.14), fast)
 		jet.spread = 9
 		jet.life = of.smoke[3] * randf_range(0.8, 1.3)
-		for j: Array in of.get("jet", []).slice(1): # out of the gun's other barrel, or out of the gun's sides
+		for j: Array in of.get("jet", []).slice(1) if not vents else [-1.0, 1.0].map(func(side: float) -> Array: return [Vector3(side, 0.1, 0.2), vents[0] * Vector3(side, 1, 1)]): # out of the gun's other barrel, or out of the gun's sides
 			var out: Vector3 = gun * (j[0] as Vector3).normalized()
 			var side = puff(arena, at + gun * (j[1] as Vector3) * 0.5 + out * 0.04, of_that, 2, of.smoke[1] * 0.55, out, fast * (0.5 + 0.5 * maxf(-j[0].z, 0.0)))
 			side.spread = 16

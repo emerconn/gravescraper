@@ -488,6 +488,19 @@ func wonders(a, p) -> void:
 
 # Standard attachments (sets.gd): every weapon has parts of that weapon only, one in each place, and no part ever sits where a special attachment is.
 func extras(a, p) -> void:
+	# The fire of a gun with a brake comes out of the ports of the brake, on both sides, and nowhere else (the user, 2026-12-31: an X of fire out of two ports on each side "makes no sense")
+	for id: String in ["pistol", "smg", "revolver", "rifle"]:
+		p.guns.assign([a.Guns.make(id)])
+		p.loadout.equip(0)
+		p.loadout.add_extra(id + "_comp")
+		var wrong_way := []
+		for level: int in 3:
+			var fire: MultiMesh = p.Fire.shape(id, level, Color.WHITE, p.fire.ports)
+			for n in fire.instance_count:
+				var at: Vector3 = fire.get_instance_transform(n).origin
+				if absf(at.x) > 0.1 and at.z < 0.35 and not fire.has_meta("sign") and not p.fire.ports.any(func(port: Vector3) -> bool: return absf(at.z - port.z) < 0.09 and absf(at.y - port.y) < 0.05):
+					wrong_way.append([level, at])
+		check(p.fire.ports.size() == 2 and wrong_way.is_empty(), "the fire of the %s comes out of the two ports on each side %s" % [id, wrong_way])
 	var E = a.Guns.Extras
 	var wrong := []
 	var few := []
@@ -653,11 +666,23 @@ func extras(a, p) -> void:
 	aim(p, bench.to_global(Vector3(r.at.x, r.at.y, bench.BOARDS + 0.05)))
 	await frames(4)
 	work.use()
-	for i in 150: # what the hand has, and what is on the gun meanwhile
+	# The player looks at what the hand is about to do (the user, 2026-12-31): how many degrees the eyes are off the board or the gun, at the worst
+	var off := {}
+	var looks := func(what: String, at: Vector3) -> void:
+		off[what] = maxf(off.get(what, 0.0), rad_to_deg((at - p.camera.global_position).angle_to(-p.camera.global_basis.z)))
+	for i in 180: # what the hand has, and what is on the gun meanwhile
 		var now := [work.job.get("part", ""), work.job.get("off", false), p.weapon().extras.get("muzzle", "")]
 		if not pulls or pulls[-1] != now:
 			pulls.append(now)
-		await physics_frame
+		await process_frame
+		if not work.job:
+			continue
+		var u: float = work.how_far()
+		if u > work.BRINGS + 0.16 and u < work.TURNS: # the hand works on the gun
+			looks.call("off the gun" if work.job.off else "onto the gun", work.job.node.global_transform * work.job.middle)
+		elif absf(u - work.TAKES) < 0.06: # the hand is at the board
+			looks.call("back to the board" if work.job.off else "from the board", work.on_board(work.job.part).gun.global_position)
+	check(off.size() == 4 and off.values().max() < 12, "the eyes go down to the gun and up to the board before the hand does (degrees off at the worst: %s)" % [off])
 	check(pulls == [["rifle_long", true, ""], ["rifle_comp", false, ""], ["", false, "rifle_comp"]], "the hand first takes the old part off, and then puts the new part on: never one part over the other %s" % [pulls])
 	check(a.cash == had - E.ALL.rifle_long.price and p.weapon().extras.muzzle == "rifle_comp" and p.bought.has("rifle_long"), "a part you own goes on for nothing, and the other part comes off (%d)" % (had - a.cash))
 	a.cash = 10000
@@ -666,7 +691,7 @@ func extras(a, p) -> void:
 	aim(p, bench.to_global(Vector3(r.at.x, r.at.y, bench.BOARDS + 0.05)))
 	await frames(4)
 	work.use()
-	for i in 210:
+	for i in 260:
 		if work.job and (not pulls or pulls[-1] != [work.job.part, work.job.off]):
 			pulls.append([work.job.part, work.job.off])
 		await physics_frame

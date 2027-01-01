@@ -137,7 +137,7 @@ func draw_gun() -> void:
 	me.lens = me.hands[0].find_child("lens", true, false)
 	me.flash_mesh.position = Vector3(0, 0.02, g.stats.muzzle)
 	me.flash.light_color = Color(g.stats.glow).lerp(Color("ffc060"), 0.5)
-	me.fire.suits(g.id, g.level, Color(g.stats.glow))
+	me.fire.suits(g.id, g.level, Color(g.stats.glow), Guns.Extras.Sets.vents(g.get("extras", {}), g.stats.muzzle))
 
 # What your upgrades do to a gun you carry.
 func stock(g: Dictionary) -> void:

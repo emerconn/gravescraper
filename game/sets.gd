@@ -48,12 +48,21 @@ static func barrel(at: Vector3, long: float, wide: float, group := "") -> Array:
 	return [box(Vector3(wide, wide, long), at + Vector3(0, 0, -long / 2), DARK, group), box(Vector3(wide + 0.008, wide + 0.008, 0.018), at + Vector3(0, 0, -0.005), STEEL, group),
 		box(Vector3(wide + 0.008, wide + 0.008, 0.022), at + Vector3(0, 0, 0.012 - long), STEEL, group), box(Vector3(wide * 0.6, wide * 0.6, 0.004), at + Vector3(0, 0, -long - 0.001), HOLE, group)]
 
-# A block with slots that throw the fire aside.
+# A block with two ports on each side that throw the fire aside (`vents`), and a bright plate before, between and behind the ports.
 static func brake(at: Vector3, long: float, wide: float) -> Array:
-	var all := [box(Vector3(wide, wide, long), at + Vector3(0, 0, -long / 2), STEEL), box(Vector3(wide * 0.55, wide * 0.55, 0.004), at + Vector3(0, 0, -long - 0.001), HOLE)]
-	for k in 3:
-		all.append(box(Vector3(wide + 0.006, wide * 0.42, long * 0.14), at + Vector3(0, wide * 0.08, -long * (0.2 + 0.28 * k)), HOLE))
+	var all := [box(Vector3(wide, wide, long), at + Vector3(0, 0, -long / 2), DARK), box(Vector3(wide * 0.55, wide * 0.55, 0.004), at + Vector3(0, 0, -long - 0.001), HOLE)]
+	for p: float in [0.3, 0.7]:
+		all.append(box(Vector3(wide + 0.004, wide * 0.5, long * 0.22), at + Vector3(0, wide * 0.05, -long * p), HOLE))
+	for p: float in [0.07, 0.5, 0.93]:
+		all.append(box(Vector3(wide + 0.01, wide * 0.94, long * 0.13), at + Vector3(0, 0, -long * p), BRIGHT))
 	return all
+
+# Where the fire leaves the gun on both sides, seen from the muzzle: the middle between the two ports of each pair. [] for a gun without a brake.
+static func vents(extras: Dictionary, muzzle: float) -> Array:
+	var on: String = extras.get("muzzle", "")
+	if not on.ends_with("_comp"):
+		return []
+	return ALL[on].boxes.slice(2, 4).map(func(b: Array) -> Vector3: return Vector3(b[0].x / 2, b[1].y - 0.02, b[1].z - muzzle))
 
 # Bands of leather or tape round something slanted. size: of what is wrapped.
 static func bands_round(middle: Vector3, size: Vector3, slant: float, colour: String) -> Array:
