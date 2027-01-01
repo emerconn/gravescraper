@@ -27,7 +27,6 @@ var wrote := ""
 var goes := -1 # the corner that is about to go
 var warned := 0.0 # and seconds until then
 var hot := 0.0 # 1: the brake glows, 0: the winch is ready
-var was_down := false
 var pulled := 0.0
 var last := "" # the last drop: "", "waits", "comes", "through"
 

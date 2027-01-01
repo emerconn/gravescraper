@@ -297,7 +297,7 @@ func train_z() -> float:
 func writes() -> void:
 	var left := maxi(MANY - eaten, 0)
 	var secs := ceili(-arena.train.t) if on_way() and arena.train.t < 0 else -1
-	var text := "NO SURVIVORS" if last == "through" or old else "LAST TRAIN\n00:%02d" % secs if last and secs >= 0 else "LAST TRAIN" if last else "%d MISSING\nTRAIN IN 00:%02d" % [left, secs] if secs >= 0 else "%d MISSING\nSTAND BACK" % left if on_way() else "%d MISSING\nNO TRAIN CALLED" % left
+	var text := "TRAIN IS FULL\nNO SERVICE" if last == "through" or old else "LAST TRAIN\n00:%02d" % secs if last and secs >= 0 else "LAST TRAIN" if last else "%d MISSING\nTRAIN IN 00:%02d" % [left, secs] if secs >= 0 else "%d MISSING\nSTAND BACK" % left if on_way() else "%d MISSING\nNO TRAIN CALLED" % left
 	if text != wrote:
 		wrote = text
 		board.text = text
@@ -333,7 +333,7 @@ func after(delta: float) -> void:
 		last = "through"
 		since = 0.0
 		longest = 3.0
-		arena.hud.announce("NO SURVIVORS")
+		arena.hud.announce("THE NIGHT TRAIN IS FULL")
 
 func hears(_v: Array) -> void:
 	last = last if last else "comes"
@@ -377,5 +377,5 @@ func catch_up(v: Array) -> void:
 func is_over() -> void:
 	last = "through"
 	eaten = MANY
-	board.text = "NO SURVIVORS"
+	board.text = "TRAIN IS FULL\nNO SERVICE"
 	lamp.hide()

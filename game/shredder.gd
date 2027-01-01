@@ -297,7 +297,7 @@ func runs(delta: float) -> void:
 			lures(mouth() + front * 1.4, HEARD)
 	if leads():
 		calls(delta)
-		finds_lost(delta)
+		finds_lost()
 		tears_up()
 		if eaten >= MANY:
 			finish()
@@ -417,7 +417,7 @@ func shows(i: int) -> void:
 # --- Nothing may ever get lost ---
 
 # A box that fell off the tower, or went down a hole: some seconds later the same box stands on the shelf again.
-func finds_lost(delta: float) -> void:
+func finds_lost() -> void:
 	if Engine.get_physics_frames() % 30:
 		return
 	var out := shelves.filter(func(s: Dictionary) -> bool: return s.out)
