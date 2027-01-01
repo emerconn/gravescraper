@@ -731,7 +731,7 @@ func bells() -> void:
 		if a.map[at] == "." and here.distance_to(R.bell.under()) > 14 and here.distance_to(R.bell.under()) < 20:
 			p.position = here
 	R.bell.struck(R.bell.middle(), Vector3.RIGHT)
-	check(R.mood == "bell" and a.to_spawn == 18 and absf(R.bell.left - (R.Bell.LONG + R.Bell.EACH * 18)) < 0.2, "50% more hear the bell, and the bell swings for %.1f s" % R.bell.left)
+	check(R.mood == "bell" and a.to_spawn == 18 and absf(R.bell.left - (R.Bell.LONG + R.Bell.EACH * 18)) < 0.2, "50%% more hear the bell, and the bell swings for %.1f s" % R.bell.left)
 	await frames(60)
 	check(a.alive == 0, "the enemies listen first")
 	var there := {} # who has been at the bell, and who came to you instead

@@ -122,7 +122,7 @@ func two_ways(a, p) -> void:
 			if s.get_parent() == a.level:
 				stands[s.kind] = s
 		match id:
-			"crowd": check(many == 33 and pays == 100, "FULL HOUSE: 50% more enemies, and the zombies pay double (%d, $%d)" % [many, pays])
+			"crowd": check(many == 33 and pays == 100, "FULL HOUSE: 50%% more enemies, and the zombies pay double (%d, $%d)" % [many, pays])
 			"restless": check(kinds.get("runner", 0) > 40 and a.yard.picks == 2, "THE RESTLESS: most run, and you take two coffins (%d of 80)" % kinds.get("runner", 0))
 			"blackout":
 				a.cash = 0
