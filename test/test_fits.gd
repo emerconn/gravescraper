@@ -564,6 +564,53 @@ func extras(a, p) -> void:
 			if furthest < 0.12 or left.position.distance_to(E.ALL[part].hold) > 0.02:
 				loose.append([id, "reload", furthest, left.position])
 	check(loose.is_empty(), "the left hand holds the foregrip on every gun, and leaves the foregrip only to reload %s" % [loose])
+	# At the bench no arm ever crosses the other arm, for no part of no gun, and the hand that works has the part (the user, 2026-12-31)
+	clear(a)
+	var Bench: GDScript = load("res://game/bench.gd")
+	var crossed := []
+	var empty_handed := []
+	var both := 0
+	var passed := 0
+	for id: String in a.Guns.ALL.keys().filter(func(q: String) -> bool: return not E.Sets.of(q).is_empty()):
+		p.guns.assign([a.Guns.make(id)])
+		p.loadout.equip(0)
+		p.position = Vector3(18, 0, 3)
+		p.rotation.y = PI
+		p.camera.rotation.x = 0
+		var table = a.yard.stand("bench", "", Vector3(18, 0, 4.55), PI, 0.0)
+		for k in 90:
+			await frames(2)
+			if a.shop == table and table.racks.size() > 5:
+				break
+		table.use()
+		await frames(34)
+		var works = p.holds.on.get("bench")
+		if not works:
+			crossed.append([id, "no bench"])
+			continue
+		table.fills()
+		for part: String in Bench.all_for(p.weapon()):
+			works.goes = part
+			works.next_job()
+			both += int(works.job.two)
+			passed += int(works.job.over > 0)
+			var far := 9.0
+			for k in 60:
+				if works.job.is_empty():
+					break
+				works.show_at(Vector3.ZERO, 0.04)
+				if works.job and works.how_far() > works.TAKES + 0.1:
+					var at: Vector3 = p.camera.global_transform.affine_inverse() * (works.job.node.global_transform * works.job.middle)
+					far = minf(far, minf(p.grabbing[0].position.distance_to(at), p.grabbing[1].position.distance_to(at)) if not works.job.two else 0.0)
+				if p.grabbing[0].position.x < p.grabbing[1].position.x + 0.03:
+					crossed.append([part, works.how_far() if works.job else 0.0, p.grabbing[0].position, p.grabbing[1].position])
+			if far > 0.09:
+				empty_handed.append([part, far])
+		p.holds.drop("bench")
+		table.free()
+		await frames(2)
+	check(crossed.is_empty(), "at the bench the right hand is always right of the left hand %s" % [crossed.slice(0, 5)])
+	check(empty_handed.is_empty() and both > 3 and passed > 3, "a hand has every part, %d parts take both hands, and %d go from hand to hand %s" % [both, passed, empty_handed.slice(0, 5)])
 	# At the bench
 	clear(a)
 	p.bought.clear()
@@ -588,7 +635,7 @@ func extras(a, p) -> void:
 		if bench.item != part:
 			wrong.append([part, bench.item])
 		p.holds.on.bench.use()
-		await frames(90)
+		await frames(114)
 	for part: String in ["rifle_laser", "rifle_mag", "rifle_foregrip", "rifle_cheek"]:
 		var cash: int = a.cash
 		await pick.call(part)

@@ -25,6 +25,11 @@ const WIPES := {has = 0.35, stroke = 0.62, wipes = 0.72, left = [1.0, 0.55, 0.22
 const TAKES := 0.32 # seconds until the hand has the part,
 const BRINGS := 0.66 # until the part is at the gun,
 const TURNS := 1.24 # and until the part is on
+const MEETS := 0.2 # seconds after the hand took the part, when the other hand may take the part over,
+const OVER := 0.36 # and for how long both hands have the part then
+const WIDE := 0.27 # metres on the bench: a longer part takes both hands
+const MIDDLE := 0.05 # metres from the middle of the gun: the right hand does what lies there
+const STROKES := 3 # of the wrist, for a part that is screwed on
 const HURRIES := 1.5 # how much faster the old part comes off when another part is to go there
 const ONE_BARREL := ["pistol", "smg", "revolver", "rifle", "nail_gun", "freeze"] # guns where a part at the muzzle is screwed on. Everything else is knocked on
 const AMBER := "ffb46a"
@@ -45,6 +50,7 @@ var job := {} # the part on the way: {part, node, off, t}
 var goes := "" # the part that goes on the gun once everything in the part's place is off
 var denied := 0.0 # seconds that the tag still says why not
 var why := ""
+var nudge := 0.0 # the gun gives a little under each knock, and so does the hand that holds the gun
 
 func _init(at: Node3D) -> void:
 	shop = at
@@ -285,11 +291,40 @@ func in_place_of(part: String) -> Array:
 func begin(part: String, off: bool) -> void:
 	var g: Dictionary = me.weapon()
 	job = {part = part, off = off, t = 0.0, middle = Vector3.ZERO, node = Rack.loose(part, g.level)}
+	job.merge(hands_for(part))
 	job.node.top_level = true
 	shop.add_child(job.node)
 	job.node.hide()
 	if off: # the part comes off the gun, so the gun on the bench is one without that part
 		change(part, false)
+
+# Which hand does what (the user, 2026-12-31: the right arm reached over the left arm and through the left arm, for every part). The muzzle lies on the player's left and the butt on the right. So the
+# left hand works on the left half of the gun and the right hand on the right half, and the other hand holds the gun on that hand's own side: the arms never cross. A long part takes both hands.
+# If the part hangs on the other side of the board, the nearer hand takes the part and hands the part over. {hand: 0 right, 1 left, takes: who takes the part from the board, two, over: seconds more}
+func hands_for(part: String) -> Dictionary:
+	var lies: Transform3D = bed(id, me.weapon().level).at
+	var x: float = (lies * Rack.middle_of(part)).x - LIES.x
+	var ends := reach_of(part, lies)
+	var hand := int(x < -MIDDLE)
+	var slot: float = shop.to_local(on_board(part).gun.global_position).x - LIES.x
+	var takes := hand if absf(slot) < 0.14 or int(slot < 0) == hand else 1 - hand
+	var two: bool = ends[1] - ends[0] > WIDE
+	return {hand = hand, takes = takes, two = two, over = OVER if takes != hand and not two else 0.0}
+
+# From where to where a part goes on the bench, from left to right.
+static func reach_of(part: String, lies: Transform3D) -> Array:
+	var low := INF
+	var high := -INF
+	for b: Array in Rack.blocks(part):
+		for p: Vector3 in corners([[b[0], b[1] / 2]]):
+			low = minf(low, (lies * p).x)
+			high = maxf(high, (lies * p).x)
+	return [low, high]
+
+# How far the job has got, as if there were no handing over. Taking a part off is the same, backwards.
+func how_far() -> float:
+	var u: float = job.t if not job.off else TURNS + job.over + TAKES - job.t
+	return u if u < TAKES + MEETS else maxf(u - job.over, TAKES + MEETS)
 
 # Whether the player's hand has that part, so the part doesn't hang on the board.
 func has_in_hand(part: String) -> bool:
@@ -448,7 +483,7 @@ func comes_from(part: String) -> Vector3:
 func works(delta: float) -> void:
 	var before: float = job.t
 	job.t += delta * (HURRIES if goes else 1.0)
-	var u: float = job.t if not job.off else TURNS + TAKES - job.t # the same, backwards
+	var u := how_far()
 	var part: String = job.part
 	if before < TAKES and job.t >= TAKES:
 		arena.play("part_loose" if job.off else "peg_free")
@@ -469,25 +504,30 @@ func works(delta: float) -> void:
 		node.global_transform = board.interpolate_with(close, s)
 		node.global_position += Vector3.UP * sin(s * PI) * 0.08
 		job.middle = rack.laid.middle.lerp(middle, s) # of what the hand holds
+		if job.over: # before the player's chest the other hand takes the part
+			var sm := smoothstep(TAKES, BRINGS, TAKES + MEETS)
+			var chest: Vector3 = shop.to_global(Vector3(LIES.x, TOP + 0.26, 0.44))
+			node.global_position += (chest - node.global_transform * job.middle) * (smoothstep(0, sm, s) if s < sm else 1 - smoothstep(sm, 1, s))
 		for i in node.get_child_count(): # what hung close together on the wall goes to where each piece belongs on the gun
 			node.get_child(i).position = rack.laid.moves[i] * (1 - s)
 	else: # screwed on with a turn of the wrist, or pushed home in two knocks
 		var s := clampf((u - BRINGS) / (TURNS - BRINGS), 0, 1)
-		var spins: bool = not special(part) and Extras.ALL[part].place == "muzzle" and Extras.ALL[part].gun in ONE_BARREL
-		var far := s if spins else floorf(s * 2.999) / 2
+		var spins := screws(part)
+		var far := turned(s) if spins else floorf(s * 2.999) / 2
 		job.middle = middle
 		var axis := middle if spins else Vector3.ZERO # a barrel turns around the barrel, and not around the whole gun
-		node.global_transform = there * Transform3D(Basis.IDENTITY, axis + way * (1 - far)) * Transform3D(Basis(Vector3.BACK, (1 - s) * TAU * 1.5 if spins else 0.0), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -axis)
+		node.global_transform = there * Transform3D(Basis.IDENTITY, axis + way * (1 - far)) * Transform3D(Basis(Vector3.BACK, (1 - turned(s)) * TAU * 1.5 if spins else 0.0), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -axis)
 		if int(s * 3) != int(clampf((u - delta - BRINGS) / (TURNS - BRINGS), 0, 1) * 3): # each turn and each knock
 			me.rattle(0.12)
+			nudge = 1.0
 		# Two contacts in either direction, including the faster swap.
-		var start: float = TAKES if job.off else BRINGS
+		var start: float = TAKES if job.off else BRINGS + job.over
 		var step := (TURNS - BRINGS) / 3
 		for beat in range(1, 3):
 			var at: float = start + step * beat
 			if before < at and job.t >= at:
 				arena.play("thread_turn" if spins else "rail_tap", null, 0.83 + s * 0.32)
-	if job.t < TURNS:
+	if job.t < TURNS + job.over:
 		return
 	var on: bool = not job.off
 	if job.off:
@@ -503,21 +543,58 @@ func works(delta: float) -> void:
 		sparks.fastest = 1.6
 		sparks.life = 0.4
 
-# The left hand lies on the gun, and the right hand waits beside the gun or has the part.
+# A part that is screwed on turns only while the wrist turns. Between two turns the hand lets go and grips again.
+static func turned(s: float) -> float:
+	var k := clampf(s, 0, 1) * STROKES
+	return minf((floorf(k) + smoothstep(0.0, 0.62, k - floorf(k))) / STROKES, 1)
+
+# Where a hand holds the gun while the hand has nothing else to do: the right hand at the butt, the left hand behind the muzzle.
+func rests_at(i: int) -> Vector3:
+	return along(0.92 if i == 0 else 0.2) + me.camera.global_basis * Vector3(0.025 if i == 0 else -0.025, 0.0, 0.03) + Vector3.DOWN * 0.012 * nudge
+
 func hands_go(delta: float) -> void:
 	if me.grabbing.size() < 2:
 		return
-	var eyes: Transform3D = me.camera.global_transform.affine_inverse()
-	var hold: Vector3 = along(1.0) + me.camera.global_basis * Vector3(0.05, -0.02, 0.05) # at the gun's butt
-	var right: Vector3 = shop.global_transform * Vector3(0.42, TOP + 0.05, 0.36)
+	nudge = move_toward(nudge, 0, delta * 7)
+	var view: Basis = me.camera.global_basis
+	var goals := [rests_at(0), rests_at(1)]
+	var rolls := [0.0, 0.0] # of the wrist
 	if wiping >= 0:
-		right = rag_at() + Vector3.UP * 0.035
+		goals[0] = rag_at() + Vector3.UP * 0.035
 	if job:
-		var u: float = job.t if not job.off else TURNS + TAKES - job.t
-		right = job.node.global_transform * job.middle if u > TAKES else on_board(job.part).gun.global_position
-		right += me.camera.global_basis * Vector3(0.05, -0.05, 0.05)
-	var goals := [right, hold]
+		var u := how_far()
+		var has: bool = u > TAKES
+		var at: Vector3 = job.node.global_transform * job.middle if has else on_board(job.part).gun.global_position
+		if job.two: # one hand at each end
+			var lies: Transform3D = gun.global_transform
+			var ends := reach_of(job.part, shop.global_transform.affine_inverse() * lies)
+			var half: float = clampf((ends[1] - ends[0]) / 2 - 0.035, 0.09, 0.3) * lerpf(0.75, 1.0, smoothstep(TAKES, BRINGS, u))
+			for i in 2:
+				goals[i] = at + shop.global_basis.x.normalized() * half * (1 - 2 * i) + view * Vector3(0.008 * (1 - 2 * i), -0.014, 0.024)
+		else:
+			var now: float = job.t if not job.off else TURNS + job.over + TAKES - job.t
+			var change_ := clampf((now - TAKES - MEETS) / maxf(job.over, 0.001), 0, 1) if job.over else 1.0
+			for i in 2:
+				var mine: bool = i == job.hand and (job.over == 0 or change_ > 0.15) or i == job.takes and (job.over == 0 or change_ < 0.8)
+				if mine:
+					goals[i] = at + view * Vector3(0.022 * (1 - 2 * i), -0.02, 0.028)
+		if u > BRINGS:
+			var s := clampf((u - BRINGS) / (TURNS - BRINGS), 0, 1)
+			var k := s * STROKES - floorf(s * STROKES)
+			for i in 2 if s < 1 else 0:
+				if not job.two and i != job.hand:
+					continue
+				var side := 1 - 2 * i
+				if screws(job.part): # turn, let go, and grip again
+					rolls[i] = lerpf(-0.75, 0.85, smoothstep(0, 0.62, k)) if k < 0.62 else lerpf(0.85, -0.75, smoothstep(0.66, 0.96, k))
+					goals[i] += view * Vector3(0.0, -0.012, 0.03) * sin(clampf((k - 0.62) / 0.38, 0, 1) * PI)
+				else: # back, and home with the heel of the hand
+					goals[i] += (gun.global_basis * comes_from(job.part)).normalized() * 0.055 * sin(clampf((k - 0.15) / 0.85, 0, 1) * PI) + view * Vector3(0.01 * side, 0, 0)
+	var eyes: Transform3D = me.camera.global_transform.affine_inverse()
 	for i in 2:
 		var h: Node3D = me.grabbing[i]
-		h.position = h.position.lerp(eyes * goals[i], 1 - exp(-delta * 16))
-		h.rotation = Vector3(0.5, [0.35, -0.5][i], [0.4, -0.7][i])
+		h.position = h.position.lerp(eyes * goals[i], 1 - exp(-delta * (16 if not job or how_far() < BRINGS else 26)))
+		h.rotation = Vector3(0.5, [0.35, -0.35][i], lerp_angle(h.rotation.z, [0.4, -0.4][i] + rolls[i], 1 - exp(-delta * 30)))
+
+static func screws(part: String) -> bool:
+	return not special(part) and Extras.ALL[part].place == "muzzle" and Extras.ALL[part].gun in ONE_BARREL
