@@ -34,6 +34,8 @@ The user, 2026-12-31: every type of floor has an objective that only fits there 
 - **The end**: 1.5 seconds dark and silent, the enemies stand there lost, then the light comes back and the mirror balls fall. In the dark nobody saw the balls: a ball that falls throws the squares of light only with power ([disco](disco.md)).
 - **The cones move all the time** and throw no shadow, and the lamps of the stacks are `bare`.
 
+- **What the stacks cost** (2026-12-31, 1728x1080x2, eight walkers, a busy computer): 164 frames a second instead of 169, 0.1 ms of drawing. The shredder with a phone that rings: 213 instead of 218. The eight tubes around a cone are one mesh, because 192 separate tubes made more frames late.
+
 ## The offices
 
 - **A box of files is a thing to throw** (`files` in `loose.gd`, [loose](loose.md)): the box lies under the left arm, the gun goes on shooting, V throws the box, and friends can catch the box. At the shredder F belongs to the machine (`wants` in `job.gd`, asked by `lug.gd`), and elsewhere F puts the box down.

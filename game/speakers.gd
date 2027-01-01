@@ -17,6 +17,7 @@ const LOST := 4.5 # and seconds that the enemies stand there
 
 static var cone: Mesh
 static var torn: Mesh
+static var ring: Mesh
 
 var stacks := [] # {at, front, root, top, cones, left: what each cone still takes, glow, lamp, meter, falls: how far the top has fallen, speed}
 var owed := {} # [stack, cone]: what this player has done to the cone since the last word to the machine that leads
@@ -61,6 +62,15 @@ static func makes() -> void:
 		if is_instance_valid(all):
 			all.free()
 
+	var tubes := Node3D.new()
+	for side in 8:
+		var turn := TAU * (side + 0.5) / 8
+		var tube := Arena.mesh_box(Vector3(0.06, 0.84, 0.025), Arena.matte(Color("565062")), Vector3(cos(turn), sin(turn), 0) * 1.08)
+		tube.rotation.z = turn
+		tubes.add_child(tube)
+	ring = Arena.merge(tubes).mesh
+	tubes.free()
+
 func stack(here: Vector3, front: Vector3) -> void:
 	var i := stacks.size()
 	var root := Node3D.new()
@@ -95,7 +105,7 @@ func stack(here: Vector3, front: Vector3) -> void:
 		low.add(Vector3(0.14 + k * 0.07, 0.05, 0.05), Vector3(-0.78 - k * 0.035, 0.5 + k * 0.45, -0.44), low.paint(["101014", "3a1420", "14283a"][k]))
 	var hue: String = HUES[i % HUES.size()]
 	var glow: Arena.Paint = Arena.glow(Color(hue), 3.0).duplicate()
-	var s := {at = here, front = front, root = root, top = top, cones = [], left = [], glow = glow, falls = 0.0, speed = 0.0, dead = false, gone = [false, false, false, false], rings = [[], [], [], []], chains = []}
+	var s := {at = here, front = front, root = root, top = top, cones = [], left = [], glow = glow, falls = 0.0, speed = 0.0, dead = false, gone = [false, false, false, false], rings = [], chains = []}
 	var rings: Array = s.rings
 	for k in DRIVERS.size():
 		var at: Vector3 = DRIVERS[k][0] - (HINGE if k == TOP else Vector3.ZERO)
@@ -103,12 +113,11 @@ func stack(here: Vector3, front: Vector3) -> void:
 		var d := high if k == TOP else low
 		d.add(Vector3(wide * 1.5, wide * 1.5, 0.05), at - Vector3(0, 0, 0.27), d.paint("060508"))
 		var on := top if k == TOP else root
-		for side in 8: # a ring of light around each cone
-			var turn := TAU * (side + 0.5) / 8
-			var tube := Arena.mesh_box(Vector3(0.025, wide * 0.84, 0.025), glow, at + Vector3(cos(turn), sin(turn), 0) * wide * 1.08 + Vector3(0, 0, 0.02))
-			tube.rotation.z = turn
-			on.add_child(tube)
-			rings[k].append(tube)
+		var tube := Arena.shown(ring, glow, at + Vector3(0, 0, 0.02)) # of light, around each cone
+		tube.scale = Vector3(wide, wide, 1)
+		tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		on.add_child(tube)
+		rings.append(tube)
 		var paper := Arena.shown(cone, null, at)
 		paper.scale = Vector3(wide, wide, wide)
 		paper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -188,8 +197,7 @@ func looks(s: Dictionary, k: int, loud: bool) -> void:
 			pops(s, k)
 		paper.position.z = DRIVERS[k][0].z - (HINGE.z if k == TOP else 0.0) - 0.08
 		paper.scale.z *= 1.7
-		for tube: MeshInstance3D in s.rings[k]:
-			tube.material_override = arena.slate
+		s.rings[k].material_override = arena.slate
 		paper.get_parent().add_child(Arena.mesh_box(Vector3(0.1, 0.1, 0.04), Arena.glow(Color("ff5a14"), 1.8), paper.position - Vector3(0, 0, 0.14)))
 	if not s.dead and s.left.all(func(much: float) -> bool: return much <= 0):
 		s.dead = true
