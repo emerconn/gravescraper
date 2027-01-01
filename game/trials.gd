@@ -6,6 +6,9 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[0, "TODAY", "Burn three roots in the gardens", "god;ammo;give smg 1;floor 13;calm;go job", 26, "Take a torch out of the drum with F, shoot the arms of a root short, and throw the torch with V. A wet root only hisses. Do the roots feel alive? Enough time before the arms grow back?"],
+	[0, "TODAY", "The plant that eats the dead", "god;ammo;give smg 1;floor 2;go job;spawn walker 6", 13, "Shoot the heads while the heads are open. Every meal heals the plant. Or throw a gas bottle from a heater into an open mouth. Scary enough? Do you see when a head is soft?"],
+	[0, "TODAY", "Cold drawers in the morgue", "god;ammo;give smg 1;floor 2;go job", 11, "Wait until a drawer opens, slam the drawer with F or V while the body climbs out, then keep F down to turn the handle. Enough time to get there? Does the drawer feel heavy?"],
 	[0, "TODAY", "Things on the floor shine", "god;ammo;floor 2;calm;go middle;arm brute;arm necromancer;doll", 0, "A band of light runs over the arm, the staff and the doll every two seconds, and over chairs and bottles near you. Easy to find now? Too much, or right?"],
 	[84, "TODAY", "The wings rot and fall off", "god;ammo;floor 1;sky clear;calm;go middle;wings rotten", 0, "Fly, or wait 20 seconds: both wings tear off your back, fall and lie there, and a notice says so. Lose the wings over the street, too. Do you notice at once, and does the loss feel real?"],
 	[84, "TODAY", "Glide off the tower for good", "god;ammo;floor 3;sky clear;calm;go middle;wings on", 0, "Fly over the edge. Nothing brings you back now. Turn round, sink, and fly in through a lit window: that is the floor below. Or fly on and look down. Do you see the danger in time?"],

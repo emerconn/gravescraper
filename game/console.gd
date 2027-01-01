@@ -26,7 +26,7 @@ spawn <enemy> [how many]   spawn heap 14: one, made of 14 pieces. crawler: a wal
 arm <whose>         an arm that came off, in front of you: arm brute, arm runner. arm necromancer: the necromancer's staff
 floor <number>      go straight to a floor. 7 hangs from a crane
 rig                 the next floor of this tower with an oil derrick, and with the job to blow up the rig. go valve: to the nearest valve. rig blow: the derrick blows up now
-go <place> [number] puts you in front of the nearest door, tracks, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, valve, ramp, walkway, grave, edge, post, crate, church window,
+go <place> [number] puts you in front of the nearest door, tracks, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, job, valve, ramp, walkway, grave, edge, post, crate, church window,
                     cloth in a doorway or narrow passage, or in the middle of the floor. go door 2: the second nearest. go 9 14 90: a place on the map, and which way you look
 arrive              how a run begins: a helicopter fetches you from the grave. From the menu the helicopter comes when you climb out
 back [number]       a floor you've been on, just as you left that floor, in the dark. The floor below if you don't say
@@ -91,7 +91,7 @@ const HARMLESS := ["help", "tree", "lobby", "arrive", "sound", "fps", "dots", "v
 const COMMANDS := ["god", "lift", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "things", "rodeo", "colossus", "hand", "hose", "bowels", "starve", "wings", "tiny", "bones", "crack"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
-const SPOTS := ["door", "tracks", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit", "stage"] # and everything else that `go` finds
+const SPOTS := ["door", "tracks", "window", "wall", "stairs", "target", "generator", "job", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit", "stage"] # and everything else that `go` finds
 
 var arena: Node3D
 var out := Label.new()
@@ -749,6 +749,12 @@ func places(what: String) -> Array:
 		"generator":
 			for spot: Vector3 in arena.goal.spots if arena.goal else []:
 				all.append([ground.call(spot), inside.call(spot, Vector3.RIGHT), 1.7, 1.2])
+		"job": # the floor's objective (job.gd): what stands on a cell that enemies walk around, and where there is room before the thing
+			for c: Vector2i in arena.job.solid if arena.job else []:
+				var ways: Array = arena.Floors.WAYS.filter(func(way: Vector2i) -> bool: return [1, 2].all(func(k: int) -> bool: return arena.map.get(c + way * k, " ") == "." and c + way * k not in arena.job.solid))
+				ways.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return arena.map.get(c - a, " ") == "#" and arena.map.get(c - b, " ") != "#") # with the back to the wall
+				if ways:
+					all.append([arena.cell_center(c.x, c.y) + up, Vector3(ways[0].x, 0, ways[0].y), 4.5])
 		"valve":
 			for i in arena.goal.valves.fronts.size() if arena.goal and arena.goal.valves else 0:
 				if not arena.goal.valves.turned(i):
