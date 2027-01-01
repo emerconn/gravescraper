@@ -740,8 +740,23 @@ func wares() -> void:
 	p.shots.luck = 1.0
 	p.shots.shoot(p.weapon())
 	p.shots.luck = a.Perks.LUCK
-	check(row.all(func(e): return e.health <= 0), "Next of Kin: one headshot goes down the row")
 	check(p.weapon().ammo == p.weapon().stats.mag, "Steady Hands: and costs nothing, with some luck")
+	check(row.all(func(e): return e.health <= 0), "Next of Kin: one headshot goes down the row, with some luck")
+	var others := 0 # and without luck only the enemy who was hit
+	for go in 2:
+		clear(a)
+		var pair := [dummy(a, Vector3(17, 0, 8)), dummy(a, Vector3(18, 0, 9))]
+		pair[0].health = 50
+		pair[1].health = 50
+		await frames(3)
+		at_head.call(pair[0])
+		p.shots.luck = 0.0
+		p.weapon().ammo = 5
+		p.shots.shoot(p.weapon())
+		others += int(pair[1].health <= 0)
+	p.shots.luck = a.Perks.LUCK
+	check(others == 0 and a.Perks.LUCK <= 0.2, "and without luck nobody else dies")
+	p.loadout.stock(p.weapon())
 	fresh.call(["words"])
 	var last_one = dummy(a, Vector3(18, 0, 7))
 	await frames(3)

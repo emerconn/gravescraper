@@ -18,7 +18,7 @@ const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle 
 var me: Player
 var arena: Node3D:
 	get: return me.arena
-var luck: float = Arena.Perks.LUCK # how often a perk that gives ammo back does so. Tests change the number
+var luck: float = Arena.Perks.LUCK # how often a perk that gives ammo back does so, and how often a deadly headshot goes on to others. Tests change the number
 var bloom := 0.0 # how wild your fire has become, from 0 to 1
 var trophies := 0 # heads you've taken since you were last hurt
 var hits := 0 # for every fifth one
@@ -317,7 +317,7 @@ func strikes(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
 	if hit.has("piece"):
 		e.wound(hit.piece, hit.on_piece, (hurts if not s.has("flies") else s.get("bores", 10)) * (2 if "saw" in me.perks and e.is_limb(hit.piece) else 1)) # an arrow makes a small hole, or the arrow would have nothing to stick in
 	e.hurt(int(hurts * (HEADSHOT if head else LIMB if hit.has("piece") and e.is_limb(hit.piece) and "saw" not in me.perks else 1.0)), head)
-	if head and was_alive and e.health <= 0 and "kin" in me.perks:
+	if head and was_alive and e.health <= 0 and "kin" in me.perks and randf() < luck: # with every headshot the coffin was far too strong (the user, 2026-12-31)
 		next_of_kin(e, s)
 	if "frost" in me.perks and e.health > 0:
 		e.chill(0.16 / sqrt(s.get("pellets", 1)), 0, 120)

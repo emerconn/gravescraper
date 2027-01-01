@@ -22,7 +22,7 @@ const ALL := {
 	drinker = {name = "BLOOD DRINKER", what = "heals you for every limb you shoot off", build = "butcher", color = "ff4a4a"},
 	splash = {name = "SPLASH ZONE", what = "crawlers explode when killed", build = "butcher", color = "ff4a4a"},
 	# The Undertaker: one shot each.
-	kin = {name = "NEXT OF KIN", what = "headshot kills jump to another", build = "undertaker", color = "b06bff"},
+	kin = {name = "NEXT OF KIN", what = "1 in 5 headshot kills goes on to others", build = "undertaker", color = "b06bff"},
 	steady = {name = "STEADY HANDS", what = "1 in 5 headshots costs no ammo", build = "undertaker", color = "b06bff"},
 	words = {name = "LAST WORDS", what = "the last round does 4x the damage", build = "undertaker", color = "b06bff"},
 	# Cold Storage: keep enemies on ice.
@@ -47,7 +47,7 @@ const ALL := {
 	ice = {name = "THIN ICE", what = "each dodge leaves ice, and enemies slip", build = "cold", color = "7adfff", grown = true},
 	pick = {name = "ICE PICK", what = "cold heads cost no ammo", build = "cold", also = "undertaker", color = "8a9aff", grown = true},
 }
-const LUCK := 0.2 # how often a perk gives you ammo back. Always was too much: you never ran out (the user)
+const LUCK := 0.2 # how often a perk gives you ammo back, and how often NEXT OF KIN goes on. Always was too much: you never ran out (the user)
 const LEANING := 1.3 # how much likelier each upgrade of a build makes the others
 
 # What hangs in the coffin: boxes as [where, size, colour, turn around z].
