@@ -7,6 +7,7 @@ extends Node3D
 # in the world, so friends see all of the machine (mate.gd), and what's around the player's eyes hangs on the camera. What the coffin is made of: mech_look.gd
 
 const Arena := preload("res://game/arena.gd")
+const Nails := preload("res://game/nails.gd")
 const Fire := preload("res://game/fire.gd")
 const Armory := preload("res://game/armory.gd")
 const Look := preload("res://game/mech_look.gd")
@@ -34,6 +35,8 @@ const BOARD := {turned = 0.62, shuts = 0.98, bolts = [1.06, 1.2, 1.34, 1.48], st
 const LEAVE := {opens = 0.14, steps = 0.62}
 const GIRTH := 0.68 # enemies stop in front of the coffin, where the player sees the enemies
 const SPEED := 3.7
+const THICK := 1.5 # times the hull with the THICK PLATE of the dead tree
+const BOILS := {many = 3, near = 3.3, reach = 4.6, power = 15.0, hurts = 70, again = 6.0} # BOILING OVER: how many enemies, how near, and seconds until the boiler is hot again
 const RAM := {speed = 13.5, time = 0.4, again = 1.3, cost = 0.8, hurts = 90, back = 6.0, costs = 15} # back: how fast a boss throws the coffin back, and costs what the throw does to the hull
 const JETS := {up = 6.4, holds = 0.36, cost = 1.0, ahead = 7.5}
 const PANE_KEEPS := 0.95 # metres before the player's eyes, and nearer than that comes no body
@@ -66,6 +69,7 @@ var left := LASTS
 var since := 0.0
 var hull := HULL
 var whole := HULL
+var boiler := 0.0 # seconds until the coffin can blow steam again
 var flare: RigidBody3D
 var mark: Node3D
 var goal := Vector3.ZERO
@@ -157,7 +161,7 @@ func _ready() -> void:
 	me = arena.player
 	over.me = me
 	over.arena = arena
-	whole = HULL + TOUGHER * arena.wave
+	whole = (HULL + TOUGHER * arena.wave) * (THICK if Nails.has("plate") else 1.0)
 	hull = whole
 	var stick := Node3D.new()
 	stick.transform = transform
@@ -175,6 +179,8 @@ func _ready() -> void:
 		m.hide()
 		add_child(m)
 		look[name] = m
+		if Nails.has("plate") and name.rstrip("01") in ["hull", "upper", "gun", "ram", "thigh", "shin"]:
+			bolts_on(m, name.rstrip("01"))
 	look.eye.layers = 1 << SEEN_BY_OTHERS
 	body.collision_layer = 0
 	body.collision_mask = 0
@@ -494,6 +500,24 @@ func scrapes(delta: float) -> void:
 	if Engine.get_physics_frames() % 24 == 0:
 		arena.play("hull_slide", position, 0.86 + 0.05 * slid.length())
 
+# Slabs of iron with four rivets each, on both sides of a part (THICK PLATE). The player sees the slabs on the arms from inside.
+static func bolts_on(m: MeshInstance3D, part: String) -> void:
+	var box := m.get_aabb()
+	if part in ["upper", "gun", "ram"]: # a lid of iron on each shoulder and each arm
+		var big := Vector3(box.size.x * 1.15, 0.06, box.size.z * 0.5)
+		var top := Arena.mesh_box(big, Arena.matte(Color("5f676b")), box.get_center() + Vector3(0, box.size.y / 2 + 0.03, 0))
+		for k in 4:
+			top.add_child(Arena.mesh_box(Vector3(0.06, 0.03, 0.06), Arena.matte(Color("d3d8d8")), Vector3(big.x * (0.38 if k < 2 else -0.38), 0.045, big.z * (0.38 if k % 2 else -0.38))))
+		m.add_child(top)
+	var high := Vector3(0.05, box.size.y * 0.62, box.size.z * 0.62)
+	for side: float in [-1.0, 1.0]:
+		var slab := Arena.mesh_box(high, Arena.matte(Color("8d9598" if side < 0 else "6f6058")), box.get_center() + Vector3(side * (box.size.x / 2 + 0.02), 0, 0))
+		slab.rotation.x = side * 0.04
+		for k in 4:
+			slab.add_child(Arena.mesh_box(Vector3(0.03, 0.05, 0.05), Arena.matte(Color("c8ced2")), Vector3(side * 0.035, high.y * (0.38 if k < 2 else -0.38), high.z * (0.38 if k % 2 else -0.38))))
+		slab.name = "slab"
+		m.add_child(slab, true)
+
 func steam(many: int) -> void:
 	var turn := Basis(Vector3.UP, facing)
 	for side: float in [-1, 1]:
@@ -704,6 +728,8 @@ func show_inside(on: bool) -> void:
 	arena.bits.tell("glass", 0.85 if on else 0.0) # what flies about out there stays out there
 	for name: String in ["hull", "lid", "upper0", "upper1"]:
 		look[name].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for slab: Node3D in look[name].get_children(): # from inside the player sees no hull
+			slab.visible = not on
 	if not on:
 		look.eye.hide()
 
@@ -711,6 +737,7 @@ func show_inside(on: bool) -> void:
 
 # Instead of what player.gd does in a step.
 func drive(delta: float) -> void:
+	boiler -= delta
 	t += delta
 	if over.falls():
 		over.drive(delta)
@@ -1495,6 +1522,38 @@ func hit(damage: int, at: Vector3) -> void:
 			pane.crack(spot_on, 0.08 * hard)
 	if hull <= 0 and mood == "worn":
 		go_critical()
+	elif Nails.has("steam") and boiler <= 0 and arena.near(me.position, BOILS.near).size() >= BOILS.many:
+		boils()
+
+# Hot steam out of every seam, all round, and every enemy who hangs on the coffin flies.
+func boils() -> void:
+	boiler = BOILS.again
+	arena.play_for_all("ejector", me.position + Vector3.UP * 1.5)
+	arena.play("escape_air")
+	me.rattle(1.1)
+	cab.speed.y += 1.6
+	for k in 24: # in small drops, or steam looks like stones before the glass
+		var way := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 24)
+		var s = arena.burst(me.position + way * 1.25 + Vector3.UP * [0.4, 1.1, 1.8, 2.4][k % 4], Color(["eef2ee", "c8cec8"][k % 2]), 34, 0.1)
+		s.direction = way + Vector3.UP * 0.12
+		s.spread = 24
+		s.slowest = 3
+		s.fastest = 17
+		s.damping = 9
+		s.gravity = 1.6
+		s.life = 1.2
+		s.shine = 0.3
+		s.shrinks = true
+	var hurts := int(BOILS.hurts * sqrt(arena.Enemy.toughness(arena.wave)))
+	for e: Node3D in arena.near(me.position, BOILS.reach):
+		if e.rising > 0:
+			continue
+		var out: Vector3 = ((e.position - me.position) * Vector3(1, 0, 1)).normalized()
+		if e.boss or e.slams:
+			e.stagger(out, BOILS.power)
+			e.hurt(hurts)
+		else:
+			arena.hurl(e, out, BOILS.power, hurts)
 
 # Where something out there is on the glass, as the player sees the glass.
 func spot_of(at: Vector3) -> Vector2:

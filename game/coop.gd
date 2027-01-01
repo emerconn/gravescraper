@@ -1289,9 +1289,11 @@ func hear_marked(v: Array) -> void:
 
 # A friend's pit opened.
 func hear_pit(v: Array) -> void:
-	if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
+	if fits(v, [TYPE_VECTOR3, TYPE_FLOAT, TYPE_BOOL]):
 		var hole := Kit.Pit.new()
 		hole.arena = arena
+		hole.deep = v[2]
+		hole.lasts = Kit.Pit.HOLDS * (Kit.Pit.LONGER.time if v[2] else 1.0)
 		hole.from_friend = true
 		hole.position = v[0] # first, because the pit opens at once
 		hole.rotation.y = v[1]
@@ -1476,8 +1478,8 @@ func hear_landed(v: Array) -> void:
 
 # A friend's kamikaze drone went off (dart.gd).
 func hear_drone_bang(v: Array) -> void:
-	if fits(v, [TYPE_VECTOR3]):
-		Kit.Dart.blaze(arena, v[0])
+	if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
+		Kit.Dart.blaze(arena, v[0], clampf(v[1], 1.0, Kit.Dart.WIDER))
 
 func hear_spit(v: Array) -> void:
 	if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL, TYPE_BOOL]) and arena.get_tree().get_node_count_in_group("acid") < SPAT:

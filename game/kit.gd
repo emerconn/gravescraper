@@ -66,6 +66,7 @@ func full(id := "") -> bool:
 func add(id: String) -> void:
 	if id == "hook":
 		me.hook.has = true
+		me.hook.spent = false
 	else:
 		have[have.find("") if "" in have else 0] = id
 
@@ -465,7 +466,7 @@ static func turn(machine: Node3D, id: String, delta: float) -> void:
 		"kamikaze":
 			Dart.turn_prop(machine, delta * 55)
 			Dart.blink(machine, delta)
-		"judge": Judge.show_pillar(machine, Time.get_ticks_msec() / 1000.0, 1.0)
+		"judge", "judge_wide", "judge_thin": Judge.show_pillar(machine, Time.get_ticks_msec() / 1000.0, 1.0)
 		"apache":
 			machine.get_node("rotor").rotation.y += delta * 27
 			machine.get_node("tail").rotation.x += delta * 44

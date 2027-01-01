@@ -38,10 +38,28 @@ Usables are things the player sets off that then fight for the player (issue #31
 - **What's new after which floor** (`UNLOCKS` in `kit.gd`): wilder the higher the player gets (the user: "unlock cooler and cooler stuff"), and the first of each kind is free, so everybody tries the new kind. `for_floor` picks what the stand by the stairs has.
 - **The stand** is a museum plinth (`build_plinth` in `shop.gd`; the user), where any new usable floats and turns automatically, at the right size.
 
+## What the dead tree adds (branch POCKETS)
+
+Each script asks `Nails.has`, and only the player's own machine knows the player's tree: whatever friends have to see goes with the messages.
+
+| Consumable | Better | New |
+|---|---|---|
+| Gun drone | SPARE BATTERY: `lasts` | BOMB BAY: `Bomb` in `quad.gd` falls on the thickest crowd, never nearer than `BOMBS.clear` to the player |
+| Kamikaze | MORE POWDER: `wide` | HYDRA: `splits` makes two more drones up there, and `thickest_of` counts a crowd that is taken for a fifth |
+| Grave | DEEPER GRAVE: `deep`, `LONGER` | BONES TO SPARE: `spits`, real bones that fly and lie there. With a glowing tracer the bones looked like lasers |
+| Judgement | HARSH VERDICT: `wide` | SECOND PILLAR: `hunts`, leaves the first pillar's crowd alone and goes round the player |
+| Iron coffin | THICK PLATE: `THICK`, `bolts_on` | BOILING OVER: `boils`, after a blow with three enemies near |
+| Hook | SPARE CLAW: `spent` | LIKE A COMET: `comes`, and `quakes` in `wings.gd` on the landing |
+| Apache | FULL PODS: twice the salvo | DOOR GUNNER: `guns_from_the_door`, with green shots and never at the big gun's enemy |
+
+- **Friends**: a grenade is in the group `rockets` with the meta `kind`, a wide and a thin pillar are `judge_wide` and `judge_thin` in `AIR` (`mate.gd`), `pit` says whether the grave is deep, `detonates` how wide the bang is. Friends see neither the plates, nor the gunner, nor the flying bones (the burst has bones of the burst's own).
+- **More drones in the air** go into `kit.flying`, or friends don't see the drones.
+
 ## Add a usable
 
 - **In `kit.gd`**: a line in `ALL`, a line in `UNLOCKS`, a line in `MOVES` and a `throw_` function for the hands, and the script in `model`.
 - **A script for what flies**, with `model`, `left`, `LASTS`, `velocity`, `swept`, and in the group `drones`.
+- **On the dead tree**: two things, see [tree](tree.md).
 - **In the console**: `give drone`, `give kamikaze`, `give apache`, and so on with each name in `ALL`.
 
 ## Aiming without the player

@@ -704,12 +704,16 @@ func slams(at: Vector3) -> void:
 	if stoop < 0:
 		return
 	stoop = -1.0
-	var much := clampf((stooped - at.y) / DIVE.high, 0.15, 1.0)
-	var from_low := func(two: Array) -> float: return lerpf(two[0], two[1], much)
-	var reach: float = from_low.call(SLAM.reach)
 	life -= ROTS.slam
 	flares = 0.55
 	beat = 0.0
+	quakes(at, clampf((stooped - at.y) / DIVE.high, 0.15, 1.0))
+
+# The player hits the floor that hard: after a dive, or off the rope of the hook (hook.gd).
+func quakes(at: Vector3, much: float) -> void:
+	arena = me.arena
+	var from_low := func(two: Array) -> float: return lerpf(two[0], two[1], much)
+	var reach: float = from_low.call(SLAM.reach)
 	me.safe = maxf(me.safe, 1.0)
 	me.shake = maxf(me.shake, 0.9 + 0.6 * much)
 	me.body.speed += Vector3(0, -3.0, 0)

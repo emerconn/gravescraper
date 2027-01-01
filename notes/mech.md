@@ -35,6 +35,7 @@ The player throws a flare, the iron coffin comes down from the sky, and the play
 
 - **Size** (`TALL`, `WIDE`): about 2.7 m tall and 0.8 m in radius, so the coffin fits through passages, under ceilings and up the stairs. **Keep that size**: the suite `mech` checks.
 - **The parts are in the world**, each a node in `look`, posed for every frame (`pose`). From inside the player doesn't see the coffin's box, only the shadow the box throws, but does see the coffin's arms and legs. `cabin` hangs on the player's camera.
+- **From the dead tree** (see [pockets](pockets.md)): THICK PLATE bolts slabs onto the parts (`bolts_on`, hidden on the hull from inside), and BOILING OVER blows steam (`boils`). Steam in big blocks looked like stones before the glass: keep the drops at 0.1.
 - **Made of chunks with a painter each** (`chunks` in `mech_look.gd`), welded into one mesh a part on other threads.
 - **Feet stay on the spot** (`walk`), and `stomp` crushes.
 - **Coming down**: `lands_at` picks where, and `comes_down` brings the coffin there. The player can't call the coffin once the floor is cleared, because the next floor is over the player's head (`keys` in `kit.gd`).

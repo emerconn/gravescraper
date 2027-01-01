@@ -8,6 +8,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Shell := preload("res://game/shell.gd")
 const Wreck := preload("res://game/wreck.gd")
+const Nails := preload("res://game/nails.gd")
 const GROWS := 0.22 # seconds until the coffin has grown to full size
 const OPENS := 0.85 # until the lid is off
 const HOLDS := 4.6
@@ -15,6 +16,8 @@ const LASTS := HOLDS
 const SHUTS := 0.75 # from the lid falling to the bang
 const PULL := 11.0 # metres
 const YOU := 7.0 # and you
+const LONGER := {time = 1.6, reach = 1.45} # with the DEEPER GRAVE
+const BONES := {each = 4, most = 28, far = 17.0, hurts = 190, fast = 42.0} # BONES TO SPARE: for each enemy in the grave
 const EATS := 1.15
 const FALLS := 0.42 # seconds that an enemy needs to go down the shaft
 const BANG := {reach = 5.5, damage = 150}
@@ -81,7 +84,9 @@ var done := {}
 var hum: Node # the hum goes on for as long as the lid is open
 var angle := 0.0 # of the lid
 var swing := 0.0
-var left := HOLDS # seconds the coffin stays open, for the display
+var deep := Nails.has("deeper") # DEEPER GRAVE of the dead tree. A friend says so for a friend's grave
+var lasts := HOLDS * (LONGER.time if deep else 1.0)
+var left := lasts # seconds the coffin stays open, for the display
 
 # --- What the coffin is made of ---
 
@@ -211,7 +216,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var before := t
 	t += delta
-	left = clampf(OPENS + HOLDS - t, 0, HOLDS)
+	left = clampf(OPENS + lasts - t, 0, lasts)
 	for k in 3: # something wants out
 		if before < 0.38 + k * 0.14 and t >= 0.38 + k * 0.14:
 			swing = -[3.0, 3.8, 5.0][k]
@@ -223,17 +228,17 @@ func _physics_process(delta: float) -> void:
 	if once("opens"):
 		fling_open()
 	carry(delta)
-	if t < OPENS + HOLDS:
+	if t < OPENS + lasts:
 		if not from_friend:
 			drag(delta)
 		if is_instance_valid(hum):
-			hum.pitch_scale = 0.9 + 0.32 * pow(t / (OPENS + HOLDS), 3)
+			hum.pitch_scale = 0.9 + 0.32 * pow(t / (OPENS + lasts), 3)
 		tug(delta)
 	elif once("shuts"):
 		arena.hush(hum)
 		hum = null
 		swing = 14.0
-	elif t > OPENS + HOLDS + SHUTS:
+	elif t > OPENS + lasts + SHUTS:
 		give_back()
 
 func once(what: String) -> bool:
@@ -263,7 +268,7 @@ func fly(delta: float) -> void:
 			arena.smash(cell, Vector3.UP)
 			position.y -= Arena.CRATE_H
 		if not from_friend and arena.coop:
-			arena.coop.net.tell("pit", [position, rotation.y])
+			arena.coop.net.tell("pit", [position, rotation.y, deep])
 		open()
 	else:
 		position = to
@@ -304,7 +309,7 @@ func fling_open() -> void:
 
 # How far the coffin reaches by now: first the enemies next to the coffin, then everybody.
 func reach() -> float:
-	return lerpf(3.0, PULL, smoothstep(0, HOLDS * 0.5, t - OPENS))
+	return lerpf(3.0, PULL * (LONGER.reach if deep else 1.0), smoothstep(0, lasts * 0.5, t - OPENS))
 
 func drag(delta: float) -> void:
 	next_bite -= delta
@@ -438,7 +443,47 @@ func give_back() -> void:
 		arena.blast(mouth(), BANG.reach, int(BANG.damage * arena.Enemy.toughness(arena.wave)), false)
 		if eaten:
 			arena.hud.announce("SWALLOWED %d" % eaten)
+			if Nails.has("spines"):
+				spits(arena, mouth() + Vector3.UP * 0.5, mini(eaten * BONES.each, BONES.most))
 	queue_free()
+
+# The bones of the dead fly out on all sides, first at the enemies who are still there, and go through two enemies each.
+static func spits(where: Node3D, from: Vector3, many: int) -> void:
+	var left_over: Array = where.near(from, BONES.far).filter(func(e: Node3D) -> bool: return e.health > 0 and e.rising <= 0 and not where.player.holds.keeps(e))
+	var hurts := int(BONES.hurts * sqrt(where.Enemy.toughness(where.wave)))
+	where.play_for_all("shrapnel", from)
+	for k in many:
+		var to := Vector3.FORWARD.rotated(Vector3.UP, k * 2.4) + Vector3.UP * randf_range(-0.02, 0.3)
+		if k < left_over.size() * 3:
+			to = left_over[k % left_over.size()].middle() + Vector3(randfn(0, 0.15), randfn(0, 0.3), randfn(0, 0.15)) - from
+		var way := to.normalized()
+		where.player.soon(0.012 * k, func() -> void: # a fan, not a flash
+			var shot: Dictionary = where.player.shots.trace(way, 1, from, BONES.far)
+			for hit: Dictionary in shot.hits:
+				where.player.shots.deal(hit, {damage = hurts}, way, hurts)
+			flies(where, from, shot.end - way * 0.3, k))
+
+# A thigh bone, end over end, that stays where the bone ends. No glow: the bone is a bone, and not a shot.
+static func flies(where: Node3D, from: Vector3, to: Vector3, k: int) -> void:
+	var paint := Arena.matte(Color(["efe4c4", "d8cdb0", "c8402c"][k % 3]))
+	var bone := Node3D.new()
+	var size := Vector3(0.1, 0.1, randf_range(0.5, 0.75))
+	bone.add_child(Arena.mesh_box(size, paint))
+	for end: float in [-0.5, 0.5]:
+		bone.add_child(Arena.mesh_box(Vector3(0.2, 0.13, 0.12), paint, Vector3(0, 0, end * size.z)))
+	where.game.add_child(bone)
+	bone.global_position = from
+	bone.look_at(to, Vector3.UP if absf((to - from).normalized().y) < 0.97 else Vector3.RIGHT)
+	var lies := bone.global_basis
+	var takes := maxf(from.distance_to(to) / BONES.fast, 0.02)
+	var way := bone.create_tween()
+	way.tween_method(func(u: float) -> void:
+		bone.global_transform = Transform3D(lies * Basis(Vector3.RIGHT, u * takes * 30), from.lerp(to, u))
+		if Engine.get_process_frames() % 2 == 0:
+			where.burst(bone.global_position, Color("7a1410"), 2, 0.07), 0.0, 1.0, takes)
+	way.tween_callback(func() -> void:
+		where.gib_body(Arena.mesh_box(size, paint), bone.global_transform, AABB(-size / 2, size), (from - to).normalized() * randf_range(1, 4) + Vector3.UP * 2, paint)
+		bone.queue_free())
 
 func burst_open() -> void:
 	arena.breaks.show_blast(mouth(), 3.2, "")
@@ -465,7 +510,7 @@ func swept(_way: Vector3) -> void:
 func _process(delta: float) -> void:
 	if t < 0:
 		return
-	var rest := OPENS + HOLDS - t
+	var rest := OPENS + lasts - t
 	# The box: the box slams down, jumps with every knock, and in the end the box swells.
 	var u := clampf(t / GROWS, 0, 1)
 	var size := lerpf(0.36, 1.0, u) * (1 + 0.16 * sin(u * PI))
@@ -499,7 +544,7 @@ func _process(delta: float) -> void:
 		var out: float
 		var high: float
 		if i % 2 == 0: # along the floor, up over the edge and in
-			out = 0.2 + pow(d[0], 1.2) * 5.0
+			out = 0.2 + pow(d[0], 1.2) * (5.0 if not deep else 8.0)
 			high = 0.08 + d[3] * 0.25 + (RIM + 0.45) * smoothstep(0.6, 0.85, near_pit) - 0.8 * smoothstep(0.88, 1.0, near_pit)
 		else: # out of the air, down a funnel
 			out = 0.12 + d[0] * d[0] * 1.5

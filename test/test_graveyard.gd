@@ -7,7 +7,7 @@ const Settings := preload("res://game/settings.gd")
 const FILE := "user://graveyard_of_the_suite.cfg"
 
 func _initialize() -> void:
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["table", "nothing_saved", "climbs", "place", "kits", "stands", "ways_up", "throws", "shots_and_ice", "sodas"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["table", "nothing_saved", "climbs", "place", "kits", "stands", "ways_up", "throws", "shots_and_ice", "sodas", "pockets_in_the_air", "pockets_on_the_ground"]:
 		Nails.path = Nails.FILE
 		Nails.tries = false
 		await call(part)
@@ -37,11 +37,12 @@ func table() -> void:
 			lost.append(id)
 		if Nails.name_of(id).length() > 24 or Nails.what_of(id).length() > 88 or id in a.Perks.ALL and Nails.what_of(id).length() > 42:
 			long.append(id)
-	check(Nails.ALL.size() == 34 and lost.is_empty(), "thirty-four things hang on the tree, each on a branch %s" % [lost])
+	check(Nails.ALL.size() == 49 and lost.is_empty(), "forty-nine things hang on the tree, each on a branch %s" % [lost])
+	check(Nails.ALL.keys().filter(func(id: String) -> bool: return Nails.ALL[id].on == "pockets").size() == 2 * a.Shop.Kit.ALL.size(), "two things for everything the player can carry on 3 and 4, and for the hook")
 	for id: String in ["flap", "flap2", "dive", "gust"]:
 		check(Nails.ALL[id].on == "wings" and Nails.in_reach(id) == (id == "flap"), "%s hangs on the branch of the wings" % Nails.name_of(id))
 	check(long.is_empty(), "and each says in few words what the thing does %s" % [long])
-	check(cost > 90 and cost < 160, "the whole tree costs %d nails" % cost)
+	check(cost > 180 and cost < 220, "the whole tree costs %d nails" % cost)
 	var hidden: Array = a.Perks.ALL.keys().filter(func(id: String) -> bool: return a.Perks.ALL[id].has("grown")) + a.Floors.TWISTS.keys().filter(func(id: String) -> bool: return a.Floors.TWISTS[id].has("grown"))
 	check(hidden.size() == 14 and hidden.all(func(id: String) -> bool: return id in Nails.ALL), "whatever is hidden at first hangs on the tree")
 	var rng := RandomNumberGenerator.new()
@@ -157,7 +158,7 @@ func place() -> void:
 		await frames(1)
 		if yew.up >= 1:
 			break
-	check(yew.up >= 1 and yew.visible and yew.things.size() == 34 and yew.stones.size() == 2 and grave.pages.page == "MENU", "the player stands before the tree, with a stone for each climb")
+	check(yew.up >= 1 and yew.visible and yew.things.size() == 49 and yew.stones.size() == 2 and grave.pages.page == "MENU", "the player stands before the tree, with a stone for each climb")
 	check(not grave.writing.any(func(n: Node3D) -> bool: return n.visible), "no writing of the grave is in the way")
 	var seen := []
 	var size: Vector2 = root.get_visible_rect().size
@@ -458,4 +459,170 @@ func sodas() -> void:
 	check(p.perks.size() == 4 and p.max_health == 175, "ENCORE: the first time no soda is lost")
 	p.lose_sodas()
 	check(p.perks.is_empty() and p.max_health == 100, "and the second time every soda")
+	a.free()
+
+# --- What the tree adds to the things on 3 and 4 ---
+
+func crowd(a: Node3D, at: Vector3, many: int, strong := 5000) -> Array:
+	var all := []
+	for k in many:
+		var e = dummy(a, at + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * 0.8 * sqrt(k))
+		e.health = strong
+		e.max_health = strong
+		all.append(e)
+	return all
+
+func hurt_of(all: Array, strong := 5000) -> int:
+	return all.filter(func(e: Variant) -> bool: return not is_instance_valid(e) or e.health < strong).size()
+
+func throws_out(a: Node3D, what: GDScript, called: String, at: Vector3, speed := Vector3.ZERO) -> Node3D:
+	var d: Node3D = what.new()
+	d.arena = a
+	d.velocity = speed
+	d.position = at
+	a.game.add_child(d)
+	d.name = called
+	a.player.kit.flying.append(d)
+	return d
+
+func pockets_in_the_air() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	var Kit = a.Shop.Kit
+	stand_at(a, p, Vector3(18, 0, 20))
+	a.wave = 1
+	a.timer = INF
+	p.god = true
+	grown([])
+	var plain: Node3D = throws_out(a, Kit.Quad, "drone", p.position + Vector3(0, 2.6, 0))
+	grown(["battery", "bombs"])
+	var q: Node3D = throws_out(a, Kit.Quad, "drone", p.position + Vector3(0, 2.6, -2))
+	check(plain.lasts == Kit.Quad.LASTS and q.lasts == Kit.Quad.LASTS * 1.5 and q.left == q.lasts, "SPARE BATTERY: %d seconds, not %d" % [q.lasts, plain.lasts])
+	plain.queue_free()
+	var all := crowd(a, p.position + Vector3(0, 0, -9), 7)
+	var bombs := 0
+	var was := 0
+	for k in 60 * 9:
+		await frames(1)
+		var now: int = get_nodes_in_group("rockets").size()
+		bombs += maxi(now - was, 0)
+		was = now
+	check(bombs >= 2 and hurt_of(all) >= 4, "BOMB BAY: %d grenades, and %d of 7 enemies are hurt" % [bombs, hurt_of(all)])
+	clear(a)
+	all = crowd(a, p.position + Vector3(0, 0, -2), 5)
+	bombs = 0
+	for k in 60 * 5:
+		await frames(1)
+		bombs += get_nodes_in_group("rockets").size()
+	check(bombs == 0, "and no grenade comes down beside the player")
+	q.queue_free()
+	clear(a)
+	# Three crowds, three heads
+	grown(["powder", "hydra"])
+	for at: Vector3 in [Vector3(-10, 0, -8), Vector3(2, 0, -16), Vector3(-12, 0, 6)]:
+		crowd(a, p.position + at, 4)
+	var dart: Node3D = throws_out(a, Kit.Dart, "kamikaze", p.position + Vector3(0, 90, -5), Vector3(4, 0, -18))
+	dart.mood = "circle"
+	var heads := []
+	var goals := []
+	for k in 200:
+		await frames(1)
+		heads = get_nodes_in_group("drones").filter(func(d: Node) -> bool: return "hatched" in d and is_instance_valid(d.mark))
+		if heads.size() == 3:
+			goals = heads.map(func(d: Node3D) -> Vector3: return d.goal)
+			break
+	check(heads.size() == 3 and dart.wide == Kit.Dart.WIDER, "HYDRA: the drone splits into three, and MORE POWDER is in each")
+	check(goals.size() == 3 and range(3).all(func(i: int) -> bool: return goals[i].distance_to(goals[(i + 1) % 3]) > 5), "each head takes another crowd %s" % [goals])
+	await frames(60 * 8)
+	check(get_nodes_in_group("drones").is_empty() and a.alive < 50, "and all three come down")
+	clear(a)
+	# The Apache
+	grown(["pods", "gunner"])
+	all = crowd(a, p.position + Vector3(-4, 0, -6), 9, 90000)
+	var big: Node3D = throws_out(a, Kit.Gunship, "apache", p.position + Vector3.UP)
+	var two := 0
+	var most := 0
+	var shots := 0
+	for k in 60 * 16:
+		await frames(1)
+		most = maxi(most, big.salvo)
+		if big.mood == "hunt" and big.door_shots > 0 and is_instance_valid(big.foe) and is_instance_valid(big.prey):
+			shots += 1
+			two += int(big.foe != big.prey)
+	check(most >= 3, "FULL PODS: a salvo of four or eight rockets (%d still to come)" % most)
+	check(shots > 30 and two > shots * 0.7, "DOOR GUNNER: the gunner shoots at another enemy than the big gun (%d of %d steps)" % [two, shots])
+	big.queue_free()
+	grown([])
+	a.free()
+
+func pockets_on_the_ground() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	var Kit = a.Shop.Kit
+	stand_at(a, p, Vector3(18, 0, 20))
+	a.wave = 1
+	a.timer = INF
+	p.god = true
+	grown([])
+	var plain: Node3D = throws_out(a, Kit.Pit, "pit", p.position + Vector3(0, 1, -9))
+	grown(["deeper", "spines"])
+	var pit: Node3D = throws_out(a, Kit.Pit, "pit", p.position + Vector3(0, 1, -9), Vector3(0, -4, 0))
+	check(pit.lasts > plain.lasts * 1.5, "DEEPER GRAVE: open for %.1f seconds, not %.1f" % [pit.lasts, plain.lasts])
+	pit.t = pit.OPENS + pit.lasts
+	plain.t = pit.t
+	check(pit.reach() > plain.reach() + 3, "and pulls from %.1f m, not %.1f" % [pit.reach(), plain.reach()])
+	plain.queue_free()
+	pit.queue_free()
+	var mouth: Vector3 = p.position + Vector3(0, 1.2, -5)
+	var all := []
+	for k in 16: # only where no wall is between
+		var at := mouth + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 16) * 5
+		if all.size() < 6 and a.ray(mouth, at, a.WORLD).is_empty() and a.is_roof(at):
+			all += crowd(a, at - Vector3.UP * 1.2, 1)
+	await frames(3)
+	Kit.Pit.spits(a, mouth, 24)
+	await frames(50)
+	check(hurt_of(all) >= 5, "BONES TO SPARE: the bones go through %d of 6 enemies" % hurt_of(all))
+	clear(a)
+	# Judgement
+	grown(["verdict", "second"])
+	var near := crowd(a, p.position + Vector3(0, 0, -7), 4, 90000)
+	var far := crowd(a, p.position + Vector3(-11, 0, -7), 4, 90000)
+	p.camera.look_at(p.position + Vector3(0, 0, -7))
+	var fire: Node3D = throws_out(a, Kit.Judge, "judge", p.position)
+	await frames(60 * 2)
+	var both: Array = get_nodes_in_group("drones").filter(func(d: Node) -> bool: return "hunts" in d)
+	check(fire.wide == 1.5 and both.size() == 2 and both[1].hunts and both[1].wide < 1, "HARSH VERDICT and SECOND PILLAR: one pillar %.1f times as wide, and a thin one (%d)" % [fire.wide, both.size()])
+	await frames(60 * 4)
+	check(hurt_of(near, 90000) >= 3 and hurt_of(far, 90000) >= 2, "the player burns the near crowd, and the second pillar goes for the other crowd (%d, %d)" % [hurt_of(near, 90000), hurt_of(far, 90000)])
+	await frames(60 * 4)
+	clear(a)
+	# The iron coffin
+	grown([])
+	var thin: Node3D = throws_out(a, Kit.Mech, "mech", p.position + Vector3(0, 1, -3))
+	grown(["plate", "steam"])
+	var thick: Node3D = throws_out(a, Kit.Mech, "mech", p.position + Vector3(0, 1, -3))
+	check(is_equal_approx(thick.whole, thin.whole * 1.5), "THICK PLATE: %d, not %d" % [thick.whole, thin.whole])
+	thin.queue_free()
+	thick.comes_down(thick.lands_at(p.position + Vector3(0, 0, -4)))
+	for k in 400:
+		await frames(1)
+		if thick.mood == "open":
+			break
+	thick.board()
+	for k in 300:
+		await frames(1)
+		if thick.worn():
+			break
+	all = crowd(a, p.position + Vector3(0, 0, -2.2), 1) + crowd(a, p.position + Vector3(2.2, 0, 0), 1) + crowd(a, p.position + Vector3(-2.2, 0, 0), 1)
+	await frames(4)
+	var stood: Array = all.map(func(e: Node3D) -> Vector3: return e.position)
+	thick.last_hit = 9.0
+	thick.hit(5, p.position + Vector3(0, 0, -2))
+	await frames(50)
+	var flew: int = range(3).filter(func(i: int) -> bool: return not is_instance_valid(all[i]) or all[i].position.distance_to(stood[i]) > 2 or not all[i].parts.is_empty()).size()
+	check(thick.boiler > 0 and flew == 3, "BOILING OVER: %d of 3 enemies fly" % flew)
+	thick.queue_free()
+	p.suit = null
+	grown([])
 	a.free()

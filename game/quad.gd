@@ -6,6 +6,8 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const Fire := preload("res://game/fire.gd")
+const Nails := preload("res://game/nails.gd")
+const Dart := preload("res://game/dart.gd")
 const LASTS := 30.0 # seconds of battery, which only runs while there's an enemy to shoot. The bar on the display is the battery, and not the shots
 const LOW := 5.0 # seconds before the end the drone starts to complain
 const CATCHES := 0.42 # seconds the drone falls first
@@ -18,6 +20,8 @@ const DAMAGE := 13 # on floor 1
 const BURST := 5 # shots
 const RATE := 0.085
 const PAUSE := [0.4, 0.75]
+const LONGER := 1.5 # times as long with the SPARE BATTERY of the dead tree
+const BOMBS := {every = 3.6, far = 15.0, clear = 4.2, reach = 3.6, hurts = 130} # BOMB BAY. clear: metres from the player that no grenade comes down in
 const ARMS := [[40.0, -82.0], [140.0, 262.0], [-40.0, 82.0], [220.0, 98.0]] # which way each points, unfolded and folded
 
 static var made := {}
@@ -25,7 +29,9 @@ static var made := {}
 var arena: Node3D
 var velocity := Vector3.ZERO
 var since := 0.0
-var left := LASTS
+var lasts := LASTS * (LONGER if Nails.has("battery") else 1.0)
+var left := lasts
+var next_bomb := 1.6
 var look: Node3D
 var gun: Node3D
 var blaze: MultiMeshInstance3D # what comes out of the gun
@@ -47,6 +53,15 @@ func _init() -> void:
 func _ready() -> void:
 	add_to_group("drones")
 	look = model()
+	if Nails.has("battery"): # taped on top
+		for k in 2:
+			look.add_child(Arena.mesh_box(Vector3(0.075, 0.035, 0.1), Arena.matte(Color(["c9a227", "2f6a8a"][k])), Vector3(0, 0.07 + k * 0.037, 0.02 - k * 0.01)))
+	if Nails.has("bombs"):
+		for side: float in [-1.0, 1.0]:
+			var hangs := Bomb.shell()
+			hangs.scale = Vector3.ONE * 0.32
+			hangs.position = Vector3(side * 0.085, -0.06, 0.05)
+			look.add_child(hangs)
 	add_child(look)
 	gun = look.get_node("gun")
 	blaze = Fire.at_end(gun, "smg", Vector3(0, 0, -0.24), 0.7)
@@ -87,6 +102,8 @@ func _physics_process(delta: float) -> void:
 		if gets_hit():
 			crash(velocity)
 			return
+	if Nails.has("bombs") and is_instance_valid(foe):
+		bombs(delta)
 	position = arena.lean.drift(position)
 	fly(delta, me)
 	aim(delta)
@@ -202,6 +219,63 @@ func fire(to: Vector3) -> void:
 	arena.brass.out("drone", gun.global_position, gun.global_basis.x.normalized())
 	arena.play_for_all("burst_fire", position)
 	velocity -= dir * 0.3
+
+# A grenade falls out of the drone's belly onto the thickest crowd, and the drone hops up without the weight.
+func bombs(delta: float) -> void:
+	next_bomb -= delta
+	if next_bomb > 0:
+		return
+	next_bomb = 0.5
+	var e := Dart.thickest_of(arena)
+	if not e or e.position.distance_to(position) > BOMBS.far or e.position.distance_to(arena.player.position) < BOMBS.clear or arena.ray(position, chest(e), Arena.WORLD | Arena.ROOF):
+		return
+	next_bomb = BOMBS.every * randf_range(0.85, 1.15)
+	var b := Bomb.new()
+	b.arena = arena
+	b.position = position + Vector3.DOWN * 0.35
+	var falls := sqrt(2 * maxf(b.position.y - e.position.y, 0.6) / Bomb.PULL)
+	b.velocity = ((e.position + e.velocity * falls - b.position) * Vector3(1, 0, 1) / falls).limit_length(13)
+	arena.game.add_child(b)
+	velocity.y += 2.6
+	arena.play_for_all("cast", position, 1.3)
+
+class Bomb extends Node3D:
+	const PULL := 11.0 # m/s²
+	var arena: Node3D
+	var velocity := Vector3.ZERO
+	var since := 0.0
+
+	func _init() -> void:
+		physics_interpolation_mode = Arena.GLIDES
+
+	func _ready() -> void:
+		add_to_group("rockets") # so friends see the grenade (`snap_drones` in mate.gd)
+		set_meta("kind", "bomb")
+		add_child(shell())
+
+	static func shell() -> Node3D:
+		var root := Node3D.new()
+		root.add_child(Arena.mesh_box(Vector3(0.17, 0.24, 0.17), Arena.matte(Color("4f5a34"))))
+		root.add_child(Arena.mesh_box(Vector3(0.18, 0.04, 0.18), Arena.matte(Color("c9a227")), Vector3(0, 0.03, 0)))
+		for turn: float in [0.0, PI / 2]: # fins
+			var fin := Arena.mesh_box(Vector3(0.24, 0.1, 0.02), Arena.matte(Color("2b2f2a")), Vector3(0, 0.17, 0))
+			fin.rotation.y = turn
+			root.add_child(fin)
+		root.add_child(Arena.mesh_box(Vector3(0.06, 0.05, 0.06), Arena.glow(Color("ff3a1c"), 5), Vector3(0, -0.14, 0)))
+		return root
+
+	func _physics_process(delta: float) -> void:
+		since += delta
+		velocity.y -= PULL * delta
+		rotation += Vector3(2.0, 0, 1.3) * delta
+		var hit: Dictionary = arena.ray(position, position + velocity * delta, Arena.SOLID | Arena.ENEMY | Arena.ROOF)
+		if hit or since > 4:
+			var at: Vector3 = hit.position if hit else position
+			arena.blast(at + Vector3.UP * 0.4, BOMBS.reach, int(BOMBS.hurts * arena.Enemy.toughness(arena.wave)), true, "rocket")
+			arena.player.rattle(clampf(0.9 - at.distance_to(arena.player.position) / 16, 0, 0.7))
+			queue_free()
+			return
+		position += velocity * delta
 
 # A thrown zombie or a diving crow takes the drone down.
 func gets_hit() -> bool:

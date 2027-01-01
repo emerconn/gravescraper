@@ -14,6 +14,7 @@ const Dart := preload("res://game/dart.gd")
 const Quad := preload("res://game/quad.gd")
 const Trail := preload("res://game/trail.gd")
 const Flare := preload("res://game/flare.gd")
+const Nails := preload("res://game/nails.gd")
 const LASTS := 24.0 # seconds the Apache fights
 const WAITS := 25.0 # and hangs around when there's nobody to shoot. Neither runs while the stairs are open: nobody should have to hurry (the user)
 const COMES := 1.3 # seconds after the flare
@@ -33,6 +34,7 @@ const RATE := 0.055
 const BURST := 1.35
 const REST := [0.6, 1.3]
 const ROCKET := 160
+const DOOR := {shot = 24, rate = 0.085, burst = 1.1, rest = 0.5, at = Vector3(1.05, -0.3, 1.75)} # the DOOR GUNNER of the dead tree, and where the gunner sits
 const EVERY := 4.2 # seconds between rockets
 const RIMS := 48
 const BIG := 1.3 # as big as the real one
@@ -53,6 +55,10 @@ var aimed := Vector3.ZERO # where the light is on the way to
 var spot := OmniLight3D.new()
 var flare: RigidBody3D
 var foe: Node3D
+var gunner: Node3D # a dead soldier behind a second gun (DOOR GUNNER)
+var prey: Node3D # whom the gunner shoots at
+var door_wait := 1.0
+var door_shots := 0
 var think := 0.0
 var around := 0.0 # where on the way round the Apache is
 var side: float = [-1.0, 1.0].pick_random()
@@ -94,6 +100,9 @@ func _ready() -> void:
 	gun = look.get_node("gun")
 	fire = Fire.at_end(gun, "minigun", Vector3(0, -0.1, -1.7), 2.2)
 	cone = look.get_node("cone")
+	if Nails.has("gunner"):
+		gunner = dead_gunner()
+		look.add_child(gunner)
 	spot.light_color = Color("d8ecff")
 	spot.light_energy = 3.5
 	spot.omni_range = 7
@@ -268,14 +277,16 @@ func hunt(delta: float) -> void:
 	light_up(foe.position if good else middle() + Vector3(sin(since * 0.7) * 9, ground(), cos(since * 0.5) * 9))
 	shoot(delta, good)
 	rockets(delta)
+	if gunner:
+		guns_from_the_door(delta)
 	blow(delta)
 
 # The parasite, or the enemy nearest to the player, if the enemy can be seen from out there.
-func pick() -> Node3D:
+func pick(besides: Node3D = null) -> Node3D:
 	var best: Node3D
 	var least := INF
 	for e: Node3D in get_tree().get_nodes_in_group("enemies"):
-		if e.health <= 0 or e.rising > 0 or arena.player.holds.keeps(e):
+		if e == besides or e.health <= 0 or e.rising > 0 or arena.player.holds.keeps(e):
 			continue
 		var far: float = e.position.distance_to(arena.player.position) + (randf() * 4 if e != foe else 0.0)
 		if e.kind == "leech": # before any other enemy: the parasite is the fastest, and hard to hit for the player
@@ -334,20 +345,73 @@ func shoot(delta: float, good: bool) -> void:
 		arena.play_for_all("cannon", position)
 	velocity -= dir * 0.05
 
+# The gunner leans out of the door that faces the roof, and shoots at another enemy than the big gun does.
+func guns_from_the_door(delta: float) -> void:
+	door_wait -= delta
+	if not is_instance_valid(prey) or prey.health <= 0 or door_wait <= 0 and door_shots == 0:
+		prey = pick(foe)
+	if not is_instance_valid(prey):
+		gunner.rotation = gunner.rotation.lerp(Vector3.ZERO, 0.1)
+		return
+	var at: Vector3 = Quad.chest(prey) + prey.velocity * 0.1
+	var out := signf((look.global_basis.inverse() * (at - look.global_position)).x)
+	gunner.position = gunner.position.lerp(DOOR.at * Vector3(out if out else 1.0, 1, 1), 1 - exp(-delta * 5)) # from one door to the other
+	var barrel: Node3D = gunner.get_node("barrel")
+	var to := (at - barrel.global_position).normalized()
+	gunner.global_basis = gunner.global_basis.orthonormalized().slerp(Basis.looking_at(to, Vector3.UP), 1 - exp(-delta * 9)).scaled_local(Vector3.ONE * BIG * 1.3)
+	if door_wait > 0 or (-gunner.global_basis.z.normalized()).angle_to(to) > 0.15:
+		return
+	door_shots += 1
+	door_wait = DOOR.rate
+	if door_shots * DOOR.rate > DOOR.burst:
+		door_shots = 0
+		door_wait = DOOR.rest * randf_range(0.7, 1.6)
+	var dir := (to + Vector3(randfn(0, 0.014), randfn(0, 0.014), randfn(0, 0.014))).normalized()
+	var hurts := int(DOOR.shot * sqrt(arena.Enemy.toughness(arena.wave)))
+	var from := barrel.global_position - gunner.global_basis.z.normalized() * 1.1
+	var shot: Dictionary = arena.player.shots.trace(dir, 0, from, 110.0, arena.rush.deaf())
+	for hit: Dictionary in shot.hits:
+		arena.player.shots.deal(hit, {damage = hurts}, dir, hurts)
+	arena.tracer(from, shot.end, Color("8dff70"), 0.06, 0.06) # green, so the player can tell the two guns apart
+	if shot.wall:
+		arena.hits_wall(shot, 30, dir, false, 1.4)
+	Fire.smokes(arena, "minigun", 0, Color.WHITE, from, dir)
+	if door_shots % 2:
+		arena.play_for_all("burst_fire", position, 0.8)
+
+# Bones in a flying helmet, with both hands on a gun as long as the bones are tall.
+static func dead_gunner() -> Node3D:
+	var root := Node3D.new()
+	var bone := Arena.matte(Color("d8cdb0"))
+	var olive := Arena.matte(Color("4f5a3c"))
+	var dark := Arena.matte(Color("23262a"))
+	for p: Array in [[Vector3(0.34, 0.34, 0.34), olive, Vector3(0, 0.78, 0.5)], [Vector3(0.24, 0.16, 0.08), bone, Vector3(0, 0.66, 0.31)], [Vector3(0.28, 0.09, 0.04), Arena.glow(Color("ffb040"), 2.5), Vector3(0, 0.76, 0.32)], [Vector3(0.42, 0.5, 0.24), olive, Vector3(0, 0.3, 0.55)],
+			[Vector3(0.08, 0.08, 0.55), bone, Vector3(0.2, 0.28, 0.25)], [Vector3(0.08, 0.08, 0.55), bone, Vector3(-0.2, 0.28, 0.25)], [Vector3(0.16, 0.5, 0.16), olive, Vector3(0.14, -0.1, 0.3)], [Vector3(0.16, 0.5, 0.16), olive, Vector3(-0.14, -0.1, 0.3)],
+			[Vector3(0.18, 0.2, 0.5), dark, Vector3(0, 0.2, -0.1)], [Vector3(0.22, 0.2, 0.2), Arena.matte(Color("c9a227")), Vector3(0.18, 0.12, -0.05)], [Vector3(0.62, 0.07, 1.0), dark, Vector3(0, -0.38, 0.35)]]: # and a step to sit on
+		root.add_child(Arena.mesh_box(p[0], p[1], p[2]))
+	var barrel := Arena.mesh_box(Vector3(0.09, 0.09, 1.1), dark, Vector3(0, 0.22, -0.8))
+	barrel.name = "barrel"
+	root.add_child(barrel)
+	for m: MeshInstance3D in root.get_children():
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.position = DOOR.at
+	root.scale = Vector3.ONE * 1.3 # the player sees the gunner from 24 metres away
+	return root
+
 # Two or four at a time, one after the other from each side, to where most enemies are. Never at the player's feet.
 func rockets(delta: float) -> void:
 	next_rocket -= delta
 	if next_rocket <= 0 and salvo <= 0:
 		goal = Dart.thickest_of(arena)
 		if goal and goal.position.distance_to(arena.player.position) > 5.5 and arena.ray(position, goal.position + Vector3.UP * 1.5, Arena.WORLD).is_empty():
-			salvo = 2 if randf() < 0.6 else 4
+			salvo = (2 if randf() < 0.6 else 4) * (2 if Nails.has("pods") else 1)
 			next_rocket = EVERY * randf_range(0.8, 1.2)
 		else:
 			next_rocket = 0.8
 	next_one -= delta
 	if salvo > 0 and next_one <= 0:
 		salvo -= 1
-		next_one = 0.17
+		next_one = 0.17 if not Nails.has("pods") else 0.11
 		if salvo == 0:
 			veer = 2.8
 		var r := Rocket.new()

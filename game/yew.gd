@@ -13,16 +13,16 @@ const Guns := preload("res://game/guns.gd")
 const Epitaph := preload("res://game/epitaph.gd")
 const TAB := "THE DEAD TREE"
 const STANDS := Vector3(0, 0, 6.4) # where the tree is, from the middle of the grave: behind the player's head. The player looks back at the tree from the far side, so the tower, the sky and the moon stand behind the tree
-const AWAY := 7.7 # metres from the tree to the player,
+const AWAY := 9.4 # metres from the tree to the player,
 const TALL := 1.65 # and how high the player's eyes are
 const SEES := 60.0 # degrees from top to bottom
 const WALKS := 2.6 # seconds from the grave to the tree
-const LOOKS_AT := 3.3 # metres over the ground
+const LOOKS_AT := 4.2 # metres over the ground
 const NEAR := 0.62 # metres from the thing the mouse is on
 const HITS := 0.14 # seconds from nail to nail
-const WORDS := 330.0 # how wide the words on the display may be
+const WORDS := 300.0 # how wide the words on the display may be
 # [where, colour, reach, how bright]: the moon behind the crown draws a cold edge around the wood and whatever hangs there, a little light comes from the front, and the lantern stands by the nails.
-const LIGHTS := [[Vector3(-4.0, 6.6, -1.6), "9cc4ff", 8.0, 7.0], [Vector3(4.2, 6.6, -1.6), "9cc4ff", 8.0, 7.0], [Vector3(-3.6, 2.9, -1.6), "8fb8ff", 5.5, 4.5], [Vector3(4.4, 3.0, -1.6), "8fb8ff", 5.5, 4.5], [Vector3(-3.6, 4.4, 4.4), "8fb0f0", 8.0, 1.8], [Vector3(3.8, 4.4, 4.4), "8fb0f0", 8.0, 1.8], [Vector3(1.32, 0.62, 2.25), "ff9a40", 2.6, 1.6]]
+const LIGHTS := [[Vector3(-4.0, 6.6, -1.6), "9cc4ff", 8.0, 7.0], [Vector3(4.2, 6.6, -1.6), "9cc4ff", 8.0, 7.0], [Vector3(-3.6, 2.9, -1.6), "8fb8ff", 5.5, 4.5], [Vector3(4.4, 3.0, -1.6), "8fb8ff", 5.5, 4.5], [Vector3(-3.6, 4.4, 4.4), "8fb0f0", 8.0, 1.8], [Vector3(3.8, 4.4, 4.4), "8fb0f0", 8.0, 1.8], [Vector3(-1.4, 8.3, 3.4), "b8ccf4", 6.0, 3.0], [Vector3(3.0, 8.3, 3.4), "b8ccf4", 6.0, 3.0], [Vector3(1.32, 0.62, 2.25), "ff9a40", 2.6, 1.6]]
 const CHOPS := 3 # blows with the axe until the tree is bare
 # Where everything hangs, as the player sees the tree: metres to the right of the trunk, and over the ground.
 const HANGS := {
@@ -35,9 +35,11 @@ const HANGS := {
 	heir = Vector2(1.95, 4.65), trade = Vector2(3.3, 4.75), surprise = Vector2(4.65, 4.6),
 	happy = Vector2(2.1, 3.3), encore = Vector2(3.1, 3.4), breather = Vector2(4.1, 3.4), stubborn = Vector2(5.1, 3.3), sleight = Vector2(6.1, 3.1),
 	march = Vector2(2.4, 2.1), charity = Vector2(3.5, 2.0), glass = Vector2(4.6, 2.05), gas = Vector2(5.7, 1.9),
+	battery = Vector2(-2.55, 7.35), bombs = Vector2(-2.75, 8.5), powder = Vector2(-1.45, 7.5), hydra = Vector2(-1.55, 8.65), deeper = Vector2(-0.35, 7.6), spines = Vector2(-0.35, 8.72), verdict = Vector2(0.75, 7.6), second = Vector2(0.8, 8.72),
+	plate = Vector2(1.85, 7.5), steam = Vector2(1.95, 8.65), claw = Vector2(2.95, 7.4), comet = Vector2(3.1, 8.55), pods = Vector2(4.05, 7.3), gunner = Vector2(4.25, 8.45),
 	flap = Vector2(4.5, 5.95), flap2 = Vector2(5.55, 5.95), gust = Vector2(6.35, 5.2), dive = Vector2(5.3, 4.7),
 }
-const SIGN := {wings = Vector2(4.2, 7.0), butcher = Vector2(-1.3, 2.72), evictor = Vector2(-1.3, 4.02), coffins = Vector2(-0.95, 5.2), undertaker = Vector2(-0.95, 6.75), cold = Vector2(0.95, 6.75), guns = Vector2(0.95, 5.2), sodas = Vector2(1.15, 3.9), ways = Vector2(1.4, 1.62), kits = Vector2(-3.2, 1.0)}
+const SIGN := {pockets = Vector2(5.35, 7.75), wings = Vector2(5.55, 6.75), butcher = Vector2(-1.3, 2.72), evictor = Vector2(-1.3, 4.02), coffins = Vector2(-0.95, 5.2), undertaker = Vector2(-0.95, 6.75), cold = Vector2(0.95, 6.75), guns = Vector2(0.95, 5.2), sodas = Vector2(1.15, 3.9), ways = Vector2(1.4, 1.62), kits = Vector2(-3.2, 1.0)}
 const CORD := 0.5
 const BIG := 1.28 # how much bigger than life the things on the tree are
 const CANS := {breather = ["feet"], stubborn = ["skull"], sleight = ["hands"], encore = ["grip"], happy = ["skull", "feet"]}
@@ -161,7 +163,15 @@ func grows(d: Dressing, rng: RandomNumberGenerator, branch: String) -> void:
 	points.sort_custom(func(a: Vector3, b: Vector3) -> bool: return absf(a.x) < absf(b.x))
 	var side: float = signf(points[-1].x)
 	var low: float = points[0].y - 0.75 if branch not in ["undertaker", "cold"] else 4.4
-	if branch == "wings": # high up on the right, where another branch ends. On the left the words on the display would cover the wings
+	if branch == "pockets": # the crown: one bough to each side, and a fork for each pair
+		var lower := points.filter(func(at: Vector3) -> bool: return at.y < 8.7)
+		for out: float in [-1.0, 1.0]:
+			bough(d, rng, [Vector3(0, 4.9, -0.1), Vector3(out * 0.25, 6.9, -0.35)] + lower.filter(func(at: Vector3) -> bool: return at.x * out > 0), 0.26, 0.09)
+		for pair: Array in [["battery", "bombs"], ["powder", "hydra"], ["deeper", "spines"], ["verdict", "second"], ["plate", "steam"], ["claw", "comet"], ["pods", "gunner"]]:
+			var from := holds(pair[0]) + Vector3(0, 0, -0.1)
+			var to := holds(pair[1])
+			bough(d, rng, [from, from.lerp(to, 0.5) + Vector3(0.42 * signf(to.x), 0, -0.2), to], 0.1, 0.06)
+	elif branch == "wings": # high up on the right, where another branch ends. On the left the words on the display would cover the wings
 		points.assign(["flap", "flap2", "gust"].map(holds))
 		bough(d, rng, [holds("pick")] + points, 0.16, 0.09)
 		bough(d, rng, [holds("flap"), holds("dive")], 0.11, 0.08)
@@ -256,6 +266,8 @@ func shape(id: String) -> Node3D:
 		chest(root, id)
 	elif on == "wings":
 		wings(root, id)
+	elif on == "pockets":
+		pocket(root, id)
 	elif id == "arms": # two big fists, side by side
 		for side: float in [-1.0, 1.0]:
 			boxes(root, [[Vector3(side * 0.15, 0.14, 0), Vector3(0.16, 0.3, 0.16), "6f7a55", side * 0.18], [Vector3(side * 0.13, -0.12, 0.02), Vector3(0.24, 0.22, 0.22), "7f8a60"], [Vector3(side * 0.13, -0.24, 0.05), Vector3(0.22, 0.05, 0.18), "5c6446"], [Vector3(side * 0.19, 0.3, 0), Vector3(0.18, 0.07, 0.18), "7a1410", side * 0.18]])
@@ -303,6 +315,46 @@ func wings(root: Node3D, id: String) -> void:
 		"flap2": boxes(root, pair.call(Vector3(0, 0.17, -0.03), 0.8, 0.8, 1.0) + pair.call(Vector3(0, -0.14, 0.05), 0.8, 0.8, 1.0))
 		"dive": boxes(root, pair.call(Vector3(0, 0.12, 0), 0.9, 1.2, 2.5) + [[Vector3(-0.13, -0.24, 0.02), Vector3(0.22, 0.07, 0.16), "8d8a80", 0.42], [Vector3(0.13, -0.24, 0.02), Vector3(0.22, 0.07, 0.16), "9a968a", -0.42], [Vector3(0, -0.13, 0.04), Vector3(0.05, 0.14, 0.05), "d8cdb0"]])
 		"gust": boxes(root, pair.call(Vector3(0, 0.1, 0), 0.85, 0.35, 0.5) + [[Vector3(-0.17, -0.17, 0.05), Vector3(0.3, 0.03, 0.03), "d6dcd6", 0.12], [Vector3(-0.22, -0.25, 0.05), Vector3(0.18, 0.03, 0.03), "aeb8b4", 0.12], [Vector3(0.17, -0.17, 0.05), Vector3(0.3, 0.03, 0.03), "d6dcd6", -0.12], [Vector3(0.22, -0.25, 0.05), Vector3(0.18, 0.03, 0.03), "aeb8b4", -0.12]])
+
+# What the player carries on 3 and 4: the thing as the thing is in the game, and beside the thing what the dead tree adds.
+func pocket(root: Node3D, id: String) -> void:
+	var what: String = {battery = "drone", bombs = "drone", powder = "kamikaze", hydra = "kamikaze", deeper = "pit", spines = "pit", verdict = "judge", second = "judge", plate = "mech", steam = "mech", claw = "hook", comet = "hook", pods = "apache", gunner = "apache"}[id]
+	var turn: Vector3 = {drone = Vector3(0.95, 0.5, 0), kamikaze = Vector3(0.8, 0.9, 0), pit = Vector3(0.75, 0.6, 0), judge = Vector3(0.15, 0.4, 0), mech = Vector3(0.1, 0.45, 0), hook = Vector3(0.25, 1.1, 0), apache = Vector3(0.45, 0.95, 0)}[what]
+	var many: int = {hydra = 3, claw = 2}.get(id, 1)
+	for k in many:
+		var thing: Node3D = Arena.Shop.Kit.model(what)
+		for hidden: Node in thing.find_children("*", "Light3D", true, false) + thing.find_children("star*", "", true, false) + thing.find_children("cone", "", true, false): # a searchlight is 60 metres long
+			hidden.free()
+		var box := AABB()
+		for m: GeometryInstance3D in thing.find_children("*", "GeometryInstance3D", true, false):
+			var at := Transform3D()
+			var n: Node3D = m
+			while n != thing:
+				at = n.transform * at
+				n = n.get_parent()
+			box = box.merge(at * m.get_aabb()) if box.size else at * m.get_aabb()
+		var on := Node3D.new()
+		on.scale = Vector3.ONE * (0.44 if many > 1 else 0.54 if what in ["mech", "judge"] else 0.7) / maxf(box.get_longest_axis_size(), 0.05)
+		on.rotation = turn
+		on.position = Vector3((k - (many - 1) / 2.0) * 0.26, 0.05 - 0.16 * (k % 2), 0.1 * (k % 2))
+		thing.position = -box.get_center()
+		on.add_child(thing)
+		root.add_child(on)
+	var adds: Array = {
+		battery = [[Vector3(0, -0.2, 0.08), Vector3(0.2, 0.12, 0.12), "c9a227"], [Vector3(0.12, -0.2, 0.08), Vector3(0.05, 0.06, 0.06), "c8ced2"]],
+		bombs = [[Vector3(-0.1, -0.2, 0.08), Vector3(0.1, 0.15, 0.1), "4f5a34"], [Vector3(0.1, -0.25, 0.08), Vector3(0.1, 0.15, 0.1), "4f5a34"], [Vector3(-0.1, -0.2, 0.08), Vector3(0.11, 0.03, 0.11), "ffb040"], [Vector3(0.1, -0.25, 0.08), Vector3(0.11, 0.03, 0.11), "ffb040"]],
+		powder = [[Vector3(0, -0.21, 0.08), Vector3(0.24, 0.16, 0.16), "7a4a2c"], [Vector3(0, -0.21, 0.08), Vector3(0.25, 0.04, 0.17), "ff5a2a"]],
+		deeper = [[Vector3(0, -0.24, 0.08), Vector3(0.05, 0.16, 0.05), "b06bff"], [Vector3(-0.05, -0.28, 0.08), Vector3(0.14, 0.04, 0.05), "b06bff", -0.8], [Vector3(0.05, -0.28, 0.08), Vector3(0.14, 0.04, 0.05), "b06bff", 0.8]],
+		spines = [[Vector3(-0.17, 0.18, 0.1), Vector3(0.05, 0.22, 0.05), "efe4c4", 0.6], [Vector3(0.0, 0.24, 0.1), Vector3(0.05, 0.22, 0.05), "efe4c4"], [Vector3(0.17, 0.18, 0.1), Vector3(0.05, 0.22, 0.05), "efe4c4", -0.6]],
+		verdict = [[Vector3(0, -0.24, 0.05), Vector3(0.36, 0.08, 0.1), "fff0b0"], [Vector3(0, -0.3, 0.05), Vector3(0.22, 0.05, 0.1), "ffb040"]],
+		second = [[Vector3(-0.1, -0.26, 0.05), Vector3(0.12, 0.2, 0.1), "fff0b0"], [Vector3(0.12, -0.26, 0.05), Vector3(0.06, 0.2, 0.06), "ffb040"]],
+		plate = [[Vector3(-0.2, 0.02, 0.1), Vector3(0.12, 0.3, 0.05), "8a9094", 0.1], [Vector3(0.2, 0.02, 0.1), Vector3(0.12, 0.3, 0.05), "8a9094", -0.1]],
+		steam = [[Vector3(-0.25, 0.1, 0.05), Vector3(0.18, 0.06, 0.06), "dfe4e0", -0.3], [Vector3(0.25, 0.1, 0.05), Vector3(0.18, 0.06, 0.06), "dfe4e0", 0.3], [Vector3(-0.25, -0.08, 0.05), Vector3(0.14, 0.06, 0.06), "b4bab4", 0.3], [Vector3(0.25, -0.08, 0.05), Vector3(0.14, 0.06, 0.06), "b4bab4", -0.3]],
+		comet = [[Vector3(-0.2, 0.22, 0.02), Vector3(0.26, 0.05, 0.05), "ffb040", -0.8], [Vector3(-0.08, 0.26, 0.02), Vector3(0.2, 0.04, 0.04), "ff6a2a", -0.8], [Vector3(-0.24, 0.1, 0.02), Vector3(0.2, 0.04, 0.04), "ff6a2a", -0.8]],
+		pods = [[Vector3(-0.16, -0.18, 0.1), Vector3(0.06, 0.06, 0.24), "d8dcd8"], [Vector3(-0.06, -0.22, 0.1), Vector3(0.06, 0.06, 0.24), "d8dcd8"], [Vector3(0.06, -0.22, 0.1), Vector3(0.06, 0.06, 0.24), "d8dcd8"], [Vector3(0.16, -0.18, 0.1), Vector3(0.06, 0.06, 0.24), "d8dcd8"], [Vector3(0, -0.2, 0.23), Vector3(0.4, 0.05, 0.03), "ff4a3a"]],
+		gunner = [[Vector3(0, -0.14, 0.14), Vector3(0.16, 0.15, 0.14), "e8dcc0"], [Vector3(-0.04, -0.13, 0.215), Vector3(0.04, 0.04, 0.02), "1c140e"], [Vector3(0.04, -0.13, 0.215), Vector3(0.04, 0.04, 0.02), "1c140e"], [Vector3(0, -0.06, 0.14), Vector3(0.19, 0.08, 0.17), "4f5a3c"]],
+	}.get(id, [])
+	boxes(root, adds, 1.15, Vector3(0, -0.02, 0.2))
 
 # A child's coffin with the kit's things: open for the kit the player takes along.
 func chest(root: Node3D, id: String) -> void:
@@ -374,7 +426,7 @@ func step(delta: float) -> void:
 	clock += delta
 	var was := up
 	up = float(wants) if grave.still() else move_toward(up, float(wants), delta / WALKS)
-	grave.lifted = 16 * smoothstep(0.0, 0.45, up) # the name of the game goes up into the dark on the ropes, or the letters would hang in the crown
+	grave.lifted = 26 * smoothstep(0.0, 0.45, up) # the name of the game goes up into the dark on the ropes, or the letters would hang in the crown
 	if up <= 0:
 		over = ""
 		arena.city.goes_down(0.0)

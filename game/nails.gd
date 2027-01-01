@@ -3,7 +3,7 @@ extends RefCounted
 # gravestone for each climb. yew.gd is the place in the cemetery where the player sees and buys all of that.
 #
 # The tree gives more to choose from and hardly any strength: new upgrades for the coffins (perks.gd, `grown`), new twists for the choice between two floors
-# (floors.gd, `grown`), deeper sodas, more to do with a gargoyle's wings (wings.gd), and kits that start a climb in another way, for a price. Everything that was in the game before the tree is open from the
+# (floors.gd, `grown`), deeper sodas, more to do with a gargoyle's wings (wings.gd) and with what the player carries on 3 and 4 (kit.gd), and kits that start a climb in another way, for a price. Everything that was in the game before the tree is open from the
 # first climb. What the new upgrades do is in knacks.gd.
 # With friends every player has a tree alone. Coffins, sodas and kits belong to one player anyway, and the twists are the leader's (Floors.grown).
 
@@ -33,6 +33,7 @@ const BRANCHES := {
 	sodas = {name = "SODAS", color = "ff8a5a"},
 	ways = {name = "WAYS UP", color = "a8e05a"},
 	wings = {name = "WINGS", color = "e0785a"},
+	pockets = {name = "POCKETS", color = "6ad0c0"},
 }
 # Everything that hangs on the tree. on: which branch. price: in nails. after: what has to hang there first. Upgrades and twists have the name in the script of each.
 const ALL := {
@@ -70,6 +71,20 @@ const ALL := {
 	flap = {on = "wings", price = 3, name = "SECOND WIND", what = "with a gargoyle's wings: SPACE in the air beats the wings once more, and you rise"},
 	flap2 = {on = "wings", price = 5, after = "flap", name = "THIRD WIND", what = "with a gargoyle's wings: two more beats in each flight, not one"},
 	dive = {on = "wings", price = 4, after = "flap", name = "FALLEN ANGEL", what = "with a gargoyle's wings: C in the air tucks the wings in, and you slam the floor"},
+	battery = {on = "pockets", price = 2, name = "SPARE BATTERY", what = "the GUN DRONE flies half as long again"},
+	bombs = {on = "pockets", price = 5, after = "battery", name = "BOMB BAY", what = "the GUN DRONE also drops grenades on the thickest crowd"},
+	powder = {on = "pockets", price = 3, name = "MORE POWDER", what = "the KAMIKAZE DRONE goes off in a bigger bang, a third wider"},
+	hydra = {on = "pockets", price = 5, after = "powder", name = "HYDRA", what = "up there the KAMIKAZE DRONE splits into three, and each drone takes a crowd"},
+	deeper = {on = "pockets", price = 3, name = "DEEPER GRAVE", what = "the BOTTOMLESS GRAVE stays open longer, and pulls from further away"},
+	spines = {on = "pockets", price = 5, after = "deeper", name = "BONES TO SPARE", what = "the BOTTOMLESS GRAVE spits the bones of the dead through the enemies who are left"},
+	verdict = {on = "pockets", price = 4, name = "HARSH VERDICT", what = "the pillar of JUDGEMENT is half as wide again"},
+	second = {on = "pockets", price = 6, after = "verdict", name = "SECOND PILLAR", what = "with JUDGEMENT a second, thinner pillar hunts enemies alone"},
+	plate = {on = "pockets", price = 3, name = "THICK PLATE", what = "the IRON COFFIN wears more iron, and takes half as much again"},
+	steam = {on = "pockets", price = 5, after = "plate", name = "BOILING OVER", what = "with enemies all around, the IRON COFFIN blows hot steam and throws every enemy off"},
+	claw = {on = "pockets", price = 3, name = "SPARE CLAW", what = "the ZIPLINE HOOK works twice"},
+	comet = {on = "pockets", price = 5, after = "claw", name = "LIKE A COMET", what = "the ZIPLINE HOOK throws you higher, and where you land, enemies fly"},
+	pods = {on = "pockets", price = 4, name = "FULL PODS", what = "the APACHE fires twice as many rockets"},
+	gunner = {on = "pockets", price = 6, after = "pods", name = "DOOR GUNNER", what = "a dead gunner in the APACHE's door shoots at a second enemy"},
 	gust = {on = "wings", price = 5, after = "dive", name = "FOUL WIND", what = "with a gargoyle's wings: keep V down, and one beat blows all enemies near you away"},
 }
 const KITS := ["digger", "bearer", "barman", "hanged", "will"]

@@ -3,7 +3,7 @@ extends "res://test/test_edge.gd"
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_hook.gd -- hook    With the name of a function after the suite, only that function.
 
 func _initialize() -> void:
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["own_place", "bought_once", "back_up", "too_early", "too_late", "glove_after", "off_the_crane", "sooner_or_later", "into_a_crowd", "too_deep", "last_chance", "short_fall", "clinging", "every_side"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["own_place", "bought_once", "back_up", "too_early", "too_late", "glove_after", "off_the_crane", "sooner_or_later", "into_a_crowd", "too_deep", "last_chance", "short_fall", "clinging", "every_side", "from_the_tree"]:
 		var a: Node3D = await new_game(true)
 		a.go_to_floor(4)
 		a.timer = INF
@@ -334,3 +334,31 @@ func every_side(a, p) -> void:
 			bad.append([k, p.position, p.health, p.edge.how, a.wave])
 			break
 	check(bad.is_empty(), "from eight sides of the tower the hook brings the player back %s" % [bad])
+
+# SPARE CLAW and LIKE A COMET on the dead tree.
+func from_the_tree(a, p) -> void:
+	a.Nails.open.assign(["claw", "comet"])
+	p.kit.add("hook")
+	var e := await falls(a, p)
+	check(await right_shot(p) and p.hook.has and p.hook.spent, "SPARE CLAW: after the first shot the player still has the hook")
+	var around := []
+	while p.hook.mood:
+		await frames(1)
+	for k in 6:
+		var out: Vector3 = e.out if e.has("out") else Vector3.ZERO
+		around.append(dummy(a, p.edge.top(p.edge.s) * Vector3(1, 0, 1) + Vector3.UP * a.floor_y(4) - out * 3.0 + Vector3(out.z, 0, out.x) * (k - 2.5) * 0.9))
+	var stood: Array = around.map(func(z: Node3D) -> Vector3: return z.position)
+	check(p.hook.comes, "and the player flies higher")
+	await lands_again(p)
+	await frames(30)
+	var flew: int = range(6).filter(func(k: int) -> bool: return not is_instance_valid(around[k]) or around[k].position.distance_to(stood[k]) > 1.0 or not around[k].parts.is_empty()).size()
+	check(not p.hook.comes and flew >= 4, "LIKE A COMET: where the player lands, %d of 6 enemies fly" % flew)
+	clear(a)
+	a.alive = 50
+	p.health = 100
+	await falls(a, p, e)
+	check(await right_shot(p) and not p.hook.has, "and the second shot uses the hook up")
+	await lands_again(p)
+	p.kit.add("hook")
+	check(p.hook.has and not p.hook.spent, "a new hook has two claws again")
+	a.Nails.open.clear()

@@ -6,6 +6,7 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const Trail := preload("res://game/trail.gd")
+const Nails := preload("res://game/nails.gd")
 const LASTS := 25.0 # seconds the drone waits up there for an enemy to come
 const GLIDES := 0.5 # seconds before the engine pulls
 const HIGH := 135.0 # higher than the tower. The drone overshoots, and more than 160 m can't be told to friends (`put_place` in mate.gd)
@@ -18,6 +19,8 @@ const DAMAGE := 1100 # on floor 1. Every enemy near the bang is gone
 const SURE := 6.5 # nearer than this nobody lives
 const BREAKS := 6.0 # and no crate stays whole
 const CROWD := 4.5 # how close together enemies have to be to count as one crowd
+const WIDER := 1.35 # times as wide a bang with MORE POWDER of the dead tree
+const HEADS := [-1, 1] # HYDRA: the drones that come off the drone up there, to the left and to the right
 const GROWS := 2.4 # the drone is as long as a car. In the player's hand the drone is small
 
 static var made := {}
@@ -34,6 +37,8 @@ var foe: Node3D # the middle of the crowd
 var mark: Node3D
 var bank := 0.0
 var ribbon: Trail3D
+var wide := WIDER if Nails.has("powder") else 1.0
+var hatched := false # one of the heads of the HYDRA
 
 func _init() -> void:
 	physics_interpolation_mode = Arena.GLIDES
@@ -150,6 +155,8 @@ func circle(delta: float) -> void:
 		return
 	foe = thickest()
 	if foe:
+		if Nails.has("hydra") and not hatched:
+			splits()
 		goal = foe.position
 		show_mark()
 		arena.play_for_all("lock_on", position)
@@ -179,10 +186,32 @@ func floor_here() -> float:
 	return arena.floor_y(maxi(arena.wave, 1))
 
 func thickest() -> Node3D:
-	return thickest_of(arena)
+	return thickest_of(arena, get_tree().get_nodes_in_group("drones").filter(func(d: Node) -> bool: return d != self and "hatched" in d and is_instance_valid(d.mark)).map(func(d: Node) -> Vector3: return d.goal))
+
+# The drone bursts into three, and the two others go for other crowds, one after the other.
+func splits() -> void:
+	hatched = true
+	arena.play_for_all("deploy", position, 0.8)
+	for color: String in ["ffd890", "ff7a2a"]:
+		var b = arena.burst(position, Color(color), 40, 0.5)
+		b.fastest = 22
+		b.life = 0.7
+		b.shine = 3.0
+	for way: int in HEADS:
+		var head: Node3D = get_script().new()
+		head.arena = arena
+		head.hatched = true
+		head.position = position + basis.x * way * 1.5
+		head.velocity = velocity.rotated(Vector3.UP, -way * 1.1)
+		arena.game.add_child(head)
+		head.name = "kamikaze"
+		head.mood = "circle"
+		head.since = -0.3 if way < 0 else -0.75
+		head.look.scale = look.scale
+		arena.player.kit.flying.append(head)
 
 # The enemy with the most other enemies around. A boss counts for many.
-static func thickest_of(where: Node3D) -> Node3D:
+static func thickest_of(where: Node3D, taken := []) -> Node3D:
 	var best: Node3D
 	var most := 0.0
 	var all := where.get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return e.health > 0 and e.rising <= 0 and e.kind != "crow" and not where.player.holds.keeps(e))
@@ -192,6 +221,8 @@ static func thickest_of(where: Node3D) -> Node3D:
 			if other.position.distance_to(e.position) < CROWD:
 				worth += 6.0 if other.boss else 2.5 if other.slams else 1.0
 		worth -= 0.6 * float(e.position.distance_to(where.player.position) < 4) # rather not on your head
+		if taken.any(func(at: Vector3) -> bool: return at.distance_to(e.position) < REACH * 0.7): # where another head of the HYDRA comes down
+			worth *= 0.2
 		if worth > most:
 			most = worth
 			best = e
@@ -218,23 +249,23 @@ func boom() -> void:
 	if mark:
 		mark.queue_free()
 		var much: int = int(DAMAGE * arena.Enemy.toughness(arena.wave))
-		for e: Node3D in arena.near(at + Vector3.DOWN * 0.9, REACH): # most enemies are thrown out of the bang whole. All in shreds at once takes too long
+		for e: Node3D in arena.near(at + Vector3.DOWN * 0.9, REACH * wide): # most enemies are thrown out of the bang whole. All in shreds at once takes too long
 			if randf() < 0.7 and not e.boss:
 				e.sliced = true
 				e.burst = true
-		arena.blast(at, REACH, much, true, "detonate")
-		for e: Node3D in arena.near(at + Vector3.DOWN * 0.9, SURE): # nobody this near crawls away
+		arena.blast(at, REACH * wide, much, true, "detonate")
+		for e: Node3D in arena.near(at + Vector3.DOWN * 0.9, SURE * wide): # nobody this near crawls away
 			arena.later.append([e.get_instance_id(), "hurt", [much]])
 		var here: Vector2i = arena.cell_of(at)
-		for c: Vector2i in arena.map.keys().filter(func(c: Vector2i) -> bool: return arena.map[c] == "c" and Vector2(c - here).length() * Arena.CELL < BREAKS):
+		for c: Vector2i in arena.map.keys().filter(func(c: Vector2i) -> bool: return arena.map[c] == "c" and Vector2(c - here).length() * Arena.CELL < BREAKS * wide):
 			arena.later.append([arena.get_instance_id(), "smash", [c, (arena.cell_center(c.x, c.y) - at * Vector3(1, 0, 1)).normalized()]])
-		arena.only_here(blaze.bind(arena, at))
+		arena.only_here(blaze.bind(arena, at, wide))
 		if arena.coop:
-			arena.coop.net.tell("detonates", [at])
+			arena.coop.net.tell("detonates", [at, wide])
 	queue_free()
 
 # What the player sees, hears and feels of the bang, wherever the player stands and no matter which player threw the drone.
-static func blaze(in_arena: Node3D, at: Vector3) -> void:
+static func blaze(in_arena: Node3D, at: Vector3, wide := 1.0) -> void:
 	var p = in_arena.player
 	var far: float = at.distance_to(p.position)
 	var near := clampf(1.5 - far / 26, 0, 1)
@@ -247,18 +278,18 @@ static func blaze(in_arena: Node3D, at: Vector3) -> void:
 	in_arena.faint = maxf(in_arena.faint, 0.55 * clampf(1.5 - far / 16, 0, 1)) # your ears close up for a moment
 	in_arena.play("shrapnel", at)
 	in_arena.play("concussion", at, 0.91 + 0.14 * near, 2 * near)
-	burn(in_arena, at)
+	burn(in_arena, at, wide)
 	for i in 14:
-		in_arena.splat(at + Vector3(randfn(0, 2.4), -0.68, randfn(0, 2.4)), Vector3.UP, randf_range(1.6, 3.6), in_arena.SOOT, 1)
+		in_arena.splat(at + Vector3(randfn(0, 2.4) * wide, -0.68, randfn(0, 2.4) * wide), Vector3.UP, randf_range(1.6, 3.6) * wide, in_arena.SOOT, 1)
 
 # A ball of fire that rolls up out of the roof, with smoke after the fire. The fire is fed bit by bit, because all bursts share one mesh,
 # and the blood of a whole crowd would push out a fire that is there all at once.
-static func burn(in_arena: Node3D, at: Vector3) -> void:
+static func burn(in_arena: Node3D, at: Vector3, wide := 1.0) -> void:
 	var ring = in_arena.burst(at + Vector3.DOWN * 0.3, Color("ff8a28"), 60, 1.1) # over the floor
 	ring.direction = Vector3.UP
 	ring.spread = 84
-	ring.slowest = 14
-	ring.fastest = 27
+	ring.slowest = 14 * wide
+	ring.fastest = 27 * wide
 	ring.damping = 18
 	ring.gravity = 0.0
 	ring.life = 0.85
@@ -267,8 +298,8 @@ static func burn(in_arena: Node3D, at: Vector3) -> void:
 	var dust = in_arena.burst(at + Vector3.DOWN * 0.4, Color("6a6154"), 90, 0.42) # and the wind of the bang, further out
 	dust.direction = Vector3.UP
 	dust.spread = 87
-	dust.slowest = 18
-	dust.fastest = 34
+	dust.slowest = 18 * wide
+	dust.fastest = 34 * wide
 	dust.damping = 17
 	dust.gravity = 0.3
 	dust.life = 1.5
@@ -293,7 +324,7 @@ static func burn(in_arena: Node3D, at: Vector3) -> void:
 				Vector3(randfn(0, 1), randf_range(0.5, 1.7), randfn(0, 1)).normalized() * randf_range(7, 17), look)
 		if u < 0.75:
 			for k in 2:
-				var fire = in_arena.burst(at + Vector3(randfn(0, 1.1), u * 12, randfn(0, 1.1)), [Color("ff5a10"), Color("ffb038")][k], int(lerpf(26, 11, u)), lerpf(2.3, 1.5, u) * (1.0 - k * 0.3))
+				var fire = in_arena.burst(at + Vector3(randfn(0, 1.1), u * 12, randfn(0, 1.1)) * wide, [Color("ff5a10"), Color("ffb038")][k], int(lerpf(26, 11, u)), lerpf(2.3, 1.5, u) * (1.0 - k * 0.3) * wide)
 				fire.direction = Vector3.UP
 				fire.spread = 75
 				fire.slowest = 1.5

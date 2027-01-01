@@ -769,6 +769,7 @@ func lands() -> void:
 		else:
 			arena.hurl(e, out if out.length() > 0.1 else speed * FLAT, 10, int(hurts * sqrt(e.toughness(arena.wave))))
 	me.wings.slams(at)
+	me.hook.lands(at)
 
 # The player has come up over the edge, and there's a ring of floor around the player with no enemy inside.
 func gives_way(at: Vector3) -> void:

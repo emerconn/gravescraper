@@ -8,6 +8,7 @@ extends RefCounted
 # the hook's and not the glove's (`busy`). Further down, and without a hook, the player comes in through a window of a lower floor as ever.
 
 const Arena := preload("res://game/arena.gd")
+const Nails := preload("res://game/nails.gd")
 const COMES_UP := 0.12 # seconds the player falls before the launcher comes up
 const RISES := 0.3 # and how long the launcher takes
 const OPENS := [0.55, 1.0] # seconds from the launcher to the moment, somewhere in between
@@ -20,6 +21,7 @@ const BITES := 0.3 # seconds in which the rope stops the fall
 const PULLS := 120.0 # and then how fast the rope gets faster, in m/s²
 const FASTEST := 58.0
 const HIGHER := 1.9 # metres that the player flies higher over the edge than after a swing
+const COMET := {higher = 1.6, much = 0.85} # LIKE A COMET of the dead tree: metres higher, and how hard the player lands, as after a dive with the wings
 const HELD := Vector3(-0.16, 0.03, -0.52) # where the middle of the launcher is, as the player's eyes see the launcher: in view whether the player looks up or down
 const LOW := Vector3(0, -0.5, 0.1) # where the fist comes up from, and how much lower the fist waits
 const ASIDE := Vector3(-0.07, -0.06, 0.02)
@@ -28,6 +30,8 @@ const STEEL := ["4a5056", "2c3136", "7d8488"]
 
 var me: CharacterBody3D
 var arena: Node3D
+var spent := false # the first claw is gone, with the SPARE CLAW of the dead tree
+var comes := false # the player comes down like a comet
 var has := false # whether the player has a hook. One, never two
 # "waits": the launcher is in the fist, and the moment is still to come. "opens": this is the moment.
 # "flies": the claw is on the way up. "bites": the rope is tight. "pulls": the player is on the way up
@@ -259,7 +263,10 @@ func turn_to(what: String) -> void:
 
 func fires() -> void:
 	var e: RefCounted = me.edge
-	has = false
+	has = Nails.has("claw") and not spent
+	spent = has
+	if has:
+		arena.hud.announce("ONE CLAW LEFT")
 	helped = false
 	turn_to("flies")
 	if me.last.how == "falls" and is_instance_valid(me.last.rasping):
@@ -291,7 +298,8 @@ func arrives() -> void:
 	e.nod = 0.0
 	e.grip = maxf(e.grip, 0.6)
 	e.seen_grip = e.grip
-	e.higher = HIGHER
+	comes = Nails.has("comet")
+	e.higher = HIGHER + COMET.higher * float(comes)
 	for aside: float in [0.0, 0.8, -0.8, 1.6, -1.6]: # a lamp or a gravestone may stand right there
 		if e.holds_at(e.s + aside) or aside == 0.0:
 			var was: float = e.s
@@ -309,6 +317,12 @@ func arrives() -> void:
 	if e.how == "hangs": # no room to land there, but the player has the ledge again
 		me.limbs.hold_on(e.glove, "open")
 		e.jerks(0.7)
+
+# For flight.gd: the player is down again.
+func lands(at: Vector3) -> void:
+	if comes:
+		comes = false
+		me.wings.quakes(at, COMET.much)
 
 # The launcher is out of the player's hand. As long as the player falls, the hand gropes about as without a hook.
 func gone() -> void:

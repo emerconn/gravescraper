@@ -49,3 +49,4 @@ The user (2026-12-31), put back on the roof in the middle of a glide: "that is n
 - **Friends** get one byte with the hands (`byte`): holes, open or folded, and how far into a beat.
 
 `leather` follows the wings from the floor through a beat, a puncture and the break. Each stage of rot adds faster, louder flaps. The ground answers only within five metres. Friends hear the opening, beats, folding and loss. A dive borrows `updraft` and `heel_wave`, a gust `sail_lift`, `sail_beat` (deep) and `updraft`, rested wings `sails_shut` (high, quiet), and SPACE without a beat left `torn_flap`.
+- **`quakes`** is the landing of the dive without the wings: the zipline hook uses `quakes` too (LIKE A COMET, `lands` in `hook.gd`).

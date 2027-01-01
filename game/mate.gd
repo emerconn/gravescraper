@@ -42,7 +42,7 @@ const BLOCKS := {chest = Vector3i(9, 12, 6), shoulders = Vector3i(12, 5, 7), hea
 const BEHIND := 0.1 # seconds: the player sees friends where the friends were that long ago, or there would be nothing to show when a message is late
 const FLASH := 0.05
 const DRONE := 15 # bytes for each thing a friend has in the air: what, which one, where, and how the thing is turned
-const AIR := ["drone", "kamikaze", "apache", "rocket", "sickle", "stone", "urn", "rope", "mark",
+const AIR := ["drone", "kamikaze", "apache", "bomb", "judge_wide", "judge_thin", "rocket", "sickle", "stone", "urn", "rope", "mark",
 	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye", "judge", "pit", "hand", "meat"] # what a thing in the air can be: from a friend's pockets (kit.gd), then from a friend's guns (smith.gd)
 
 var travelled := 0.0
@@ -426,7 +426,7 @@ static func snap_drones(p: CharacterBody3D, floor_now: int) -> PackedByteArray:
 					all.append(["mech_" + part.rstrip("01"), d.look[part].get_instance_id(), d.look[part].global_transform])
 		elif is_instance_valid(d) and (d is Kit.Pit or d is Kit.Judge): # the pit is told once, when the pit opens
 			if d is Kit.Judge and d.is_inside_tree() and d.look.visible:
-				all.append(["judge", d.get_instance_id(), d.global_transform])
+				all.append(["judge" if d.wide == 1 else "judge_wide" if d.wide > 1 else "judge_thin", d.get_instance_id(), d.global_transform])
 			elif d is Kit.Pit and d.is_inside_tree() and d.t < 0:
 				all.append(["pit", d.get_instance_id(), d.look.global_transform])
 		elif is_instance_valid(d) and d.is_inside_tree() and d.look.is_visible_in_tree():
@@ -436,7 +436,7 @@ static func snap_drones(p: CharacterBody3D, floor_now: int) -> PackedByteArray:
 	if is_instance_valid(p.rot.hand):
 		all.append(["hand", p.rot.hand.get_instance_id(), p.rot.hand.model.global_transform])
 	for r: Node3D in p.get_tree().get_nodes_in_group("rockets"):
-		all.append(["rocket", r.get_instance_id(), r.global_transform])
+		all.append([r.get_meta("kind", "rocket"), r.get_instance_id(), r.global_transform])
 	all = (all + p.smith.in_air()).slice(0, 60)
 	var out := PackedByteArray([all.size()])
 	out.resize(1 + all.size() * DRONE)
@@ -456,9 +456,12 @@ func take_drones(b: PackedByteArray, at: float) -> void:
 		var kind: String = AIR[b[i] % AIR.size()]
 		there[id] = true
 		if not drones.has(id):
-			var machine: Node3D = Kit.Judge.pillar() if kind == "judge" else Kit.model(kind) if kind in Kit.ALL else Kit.Mech.Look.part(kind.trim_prefix("mech_")) if kind.begins_with("mech_") else Smith.thing(kind, held, arena)
+			var machine: Node3D = Kit.Judge.pillar() if kind.begins_with("judge") else Kit.Quad.Bomb.shell() if kind == "bomb" else Kit.model(kind) if kind in Kit.ALL else Kit.Mech.Look.part(kind.trim_prefix("mech_")) if kind.begins_with("mech_") else Smith.thing(kind, held, arena)
 			machine.top_level = true
 			machine.scale = Vector3.ONE * {drone = Kit.Quad.GROWS, kamikaze = Kit.Dart.GROWS, apache = Kit.Gunship.BIG}.get(kind, 1.0)
+			if kind.begins_with("judge_"):
+				var wide: float = Kit.Judge.WIDER if kind == "judge_wide" else Kit.Judge.HUNTS.wide
+				machine.scale = Vector3(wide, 1, wide)
 			machine.hide()
 			add_child(machine)
 			if kind == "rocket":
@@ -719,11 +722,11 @@ func fly(delta: float) -> void:
 			if launch:
 				arena.sounds.passing("exhaust", d[0], d[0].global_position)
 			Kit.turn(d[0], d[1], delta)
-			if d[1] in ["drone", "apache", "kamikaze", "judge"]:
+			if d[1] in ["drone", "apache", "kamikaze"] or d[1].begins_with("judge"):
 				var dt: float = maxf(0.025, now[1][0] - now[0][0])
 				var speed: Vector3 = (now[1][1].origin - now[0][1].origin) / dt
 				match d[1]:
-					"judge": arena.sounds.engine(d[0], "inferno", 0.86 + 0.03 * minf(9, speed.length()), -4)
+					"judge", "judge_wide", "judge_thin": arena.sounds.engine(d[0], "inferno", 0.86 + 0.03 * minf(9, speed.length()), -4)
 					"apache": arena.sounds.engine(d[0], "rotor", 1.0, -3)
 					"drone": arena.sounds.engine(d[0], "quad", 0.87 + minf(speed.length() * 0.025, 0.5), -3)
 					"kamikaze":

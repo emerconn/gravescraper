@@ -1120,7 +1120,7 @@ func paint_side() -> void:
 		for row: Array in carried():
 			at.y -= label(at, row[0], row[1], row[2], seen, low and row[3])
 		if p.hook.has: # a smaller tag a little apart, not a pocket: F, and only in a fall (hook.gd)
-			at.y -= 6 + label(at - Vector2(0, 6), "F", Shop.Kit.ALL.hook.name, Color(Shop.Kit.ALL.hook.color), seen * (1.0 if p.edge.how == "falls" else 0.5), p.hook.can(), 14)
+			at.y -= 6 + label(at - Vector2(0, 6), "F", Shop.Kit.ALL.hook.name + (" x2" if arena.Nails.has("claw") and not p.hook.spent else ""), Color(Shop.Kit.ALL.hook.color), seen * (1.0 if p.edge.how == "falls" else 0.5), p.hook.can(), 14)
 	at.x = ink.size.x - 16
 	if seen > 0 and at.y < under:
 		signs.takes("side", Rect2(at.x - 200, at.y, 216, under - at.y))
@@ -1138,7 +1138,7 @@ func paint_side() -> void:
 	for helper: Array in lasting(): # what's still up there for you
 		var d: Node3D = helper[0]
 		var id: String = d.name.rstrip("0123456789")
-		var share := clampf(d.left / d.LASTS, 0, 1)
+		var share := clampf(d.left / (d.lasts if "lasts" in d else d.LASTS), 0, 1)
 		var short := share < 0.2 and fmod(time, 0.4) < 0.2
 		var width := text(at - Vector2(0, 8), Shop.Kit.ALL[id].name, 14, Color(BONE, helper[1]), 1, plain, 5)
 		ink.draw_rect(Rect2(at.x - width - 92, at.y - 17, 82, 7), Color(INK, INK.a * helper[1]))
