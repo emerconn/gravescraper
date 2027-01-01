@@ -125,12 +125,12 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **bell**: the bell, enemies upstairs. `bell` `above`
 - **horde**: `horde`
 - **collector**: `collector` `collector_body`
-- **goals**: jobs. `goals` `valves`
-- **jobs**: an objective on every floor. `jobs` `job` `altars`
-- **jobs-flesh**: roots, the plant, cold drawers. `roots` `flytrap` `drawers` `strand`
-- **jobs-graves**: graves, skulls, gallows. `graves` `skulls` `nooses`
-- **jobs-steel**: objectives: scaffold, boilers, flare. `scaffold` `boilers` `flarestack`
-- **jobs-city**: objectives of club, offices, train, hoist. `speakers` `shredder` `railway` `tipper`
+- **goals**: `goals` `valves`
+- **jobs**: a floor's objective. `jobs` `job` `altars`
+- **jobs-flesh**: roots, plant, drawers. `roots` `flytrap` `drawers` `strand`
+- **jobs-graves**: `graves` `skulls` `nooses`
+- **jobs-steel**: `scaffold` `boilers` `flarestack`
+- **jobs-city**: club, offices, train, hoist. `speakers` `shredder` `railway` `tipper`
 - **bridge**: the tower next door falls. `bridge` `bridge_look` `bridge_face` `throng`
 
 **The player**

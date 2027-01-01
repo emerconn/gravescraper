@@ -141,7 +141,7 @@ func tides() -> void:
 		if a.next:
 			break
 	check(a.next != null and not R.dark, "and the floor ends as always")
-	for of: Array in [["", 12, "drill"], ["", 11, "marked"]]:
+	for of: Array in [["", 12, "drill"], ["", 17, "marked"]]:
 		a.tower_seed = a_tower(a, of[2], of[1])
 		a.Floors.made.clear()
 		await begin(a, of[1])

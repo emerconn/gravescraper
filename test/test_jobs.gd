@@ -82,8 +82,6 @@ func whole(script: String) -> void:
 		var secs := Engine.get_physics_frames()
 		await call("plays_" + script, a, p, job)
 		check(job.done, "the player does the objective in %.0f s" % ((Engine.get_physics_frames() - secs) / 60.0))
-		for k in 60 * 90:
-		for k in 60 * 60:
 		for k in 60 * 90: # the crane alone takes half a minute to put the floor back
 			await physics_frame
 			if k % 20 == 0:
@@ -91,11 +89,6 @@ func whole(script: String) -> void:
 			if a.next:
 				break
 		check(a.next != null and a.hud.goal_text == "", "and once the enemies are dead the next floor comes%s" % ("" if a.next else " (%d alive, %d to come, strays %s, falls back %s)" % [a.alive, a.still_to_come(), a.rest.unfinished(), a.debt.phase]))
-		check(a.next != null and a.hud.goal_text == "", "and once the enemies are dead the next floor comes")
-		if not a.next:
-			if a.crane:
-				print("  the crane: %s %.1f, falling %s, home %s" % [a.crane.mood, a.crane.t, a.crane.falling, a.crane.homeward])
-			print("  what holds the floor back: alive %d, to come %d, awe %.1f, carriers %s, free fall %s, objective %s, rest %s, player %s, worm %s, enemies %s" % [a.alive, a.to_spawn, a.awe, a.carriers.busy(), a.freefall.how, job.lets_go(), a.rest.unfinished(), p.last.how, a.worm.get("mood"), get_nodes_in_group("enemies").map(func(e) -> Array: return [e.kind, e.health, e.rising, e.parts.size(), e.held, a.cell_of(e.position)])])
 	# The player falls down in the middle of the objective, and comes back: nothing is forgotten (last.gd)
 	var place := found(a, key, 3)
 	a.tower_seed = place[0]
