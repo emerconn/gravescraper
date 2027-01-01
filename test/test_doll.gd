@@ -127,6 +127,7 @@ func one_shot(a, p) -> void:
 	var doll = await given(a, p)
 	var row := range(4).map(func(k: int) -> Node3D: return walker(a, Vector3(18, 0, 14 - 2 * k), "runner" if k % 2 else "walker"))
 	await frames(3)
+	row[0].crawling = true # or one shot in four only takes the legs (CLING in enemy.gd), and the enemy that was shot lives on
 	p.shots.deal({collider = row[0], head = false, piece = 0, on_piece = Vector3(0, 0, -0.15), position = row[0].middle()}, p.weapon().stats, Vector3.FORWARD, 99999)
 	check(row[0].health <= 0 and doll.alive() and doll.victim == row[1] and doll.look.face == Doll.Look.face_of(row[1]), "a shot that kills gives the doll the face of the nearest living enemy")
 	row[1].hurt(99999)
