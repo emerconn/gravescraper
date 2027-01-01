@@ -560,3 +560,46 @@ func plays_boilers(a: Node3D, p: Node3D, job: Node3D) -> void:
 		p.god = true
 		await frames(20)
 		check(job.gone() == i + 1 and (not is_instance_valid(e) or e.health <= 0), "%d boilers are gone, and the enemy beside the boiler is dead (health %s, %s m away)" % [job.gone(), e.health if is_instance_valid(e) else 0, snappedf(e.position.distance_to(here), 0.1) if is_instance_valid(e) else "-"])
+
+# Two gas wheels with F, a shot at the burner that does nothing without gas, and the shot that lights the flare.
+func plays_flarestack(a: Node3D, p: Node3D, job: Node3D) -> void:
+	var target: Node = job.mast.find_children("*", "StaticBody3D", true, false).filter(func(b: Node) -> bool: return b.has_meta("burner"))[0]
+	check(a.cell_of(job.to_global(job.foot) + job.out * 2) not in a.map or a.map[a.cell_of(job.to_global(job.foot) + job.out * 2)] == " ", "the stack stands at the edge of the floor")
+	for i in job.MANY:
+		var here: Vector3 = job.to_global(job.spots[i])
+		stands_before(p, here, here + job.fronts[i] * 1.35 + Vector3.UP * 0.05)
+		a.wears_down(target, job.burner(), 40)
+		await frames(5)
+		check(job.prompt() != "" and job.next_place() != null and not job.done, "gas wheel %d: %s, and without gas no shot lights the flare" % [i, job.prompt()])
+		Input.action_press("use")
+		for k in 60 * 5:
+			await physics_frame
+			p.velocity = Vector3.ZERO
+			if k % 10 == 0:
+				a.slay_all()
+			if job.open[i] >= 1:
+				break
+		Input.action_release("use")
+		await frames(3)
+		check(job.open[i] >= 1, "the wheel is open")
+	check(job.has_gas() and "BURNER" in job.line() and job.next_place()[1] == "BURNER", "the player has to light the flare now: %s" % job.line())
+	a.slay_all()
+	await frames(5)
+	var e = dummy(a, job.to_global(job.foot) - job.out * 9)
+	# A real shot: the player looks at the burner from the floor, and the line of fire has to meet the burner
+	p.position = job.to_global(job.foot) - job.out * 8 + Vector3.UP * 0.05
+	var eye: Vector3 = p.position + Vector3.UP * 1.6
+	var met: Dictionary = a.ray(eye, job.burner() - Vector3.UP * 0.5, a.WORLD)
+	check(met and met.collider == target, "the player sees the burner from the floor")
+	a.wears_down(target, job.burner(), 40)
+	var most := 0 # the last enemy goes mad, and has more health than before (MAD in rush.gd)
+	for k in 60 * 4:
+		await physics_frame
+		most = maxi(most, e.health if is_instance_valid(e) else most)
+	check(job.done and not job.shown() and job.mast.visible, "a shot lights the flare")
+	check(not is_instance_valid(e) or e.health < most, "burning drops rain on the enemy (%d of %d)" % [e.health if is_instance_valid(e) else 0, most])
+	for k in 60 * 8:
+		await physics_frame
+		if job.shown():
+			break
+	check(job.shown() and not job.mast.visible, "the stack is gone before the next floor comes (%.1f s)" % job.since)
