@@ -10,12 +10,13 @@ const Floors := preload("res://game/floors.gd")
 const Jobs := preload("res://game/jobs.gd")
 const TELLS := 0.35 # seconds between two reports to friends
 const QUARTERS := 4.01 # so many crowds come for what the player gets done
-const LONELY := 4.0 # seconds without any enemy until the next crowd comes,
-const WAITS := 18.0 # and with some enemies left,
-const FEW := 9 # fewer than that
-const MORE := 4 # enemies in the first crowd,
-const WORSE := 2 # so many more in each crowd after that,
-const FULL := 14 # and never more than that
+# On floor 2, and from floor 12 on. Every floor between is a little harder than the floor before (the user, 2026-12-31: "the difficulty should scale by floor, not just immediately be insane"):
+const LONELY := [14.0, 4.0] # seconds without any enemy until the next crowd comes,
+const WAITS := [45.0, 18.0] # and with some enemies left,
+const FEW := [3.0, 9.0] # fewer than that
+const MORE := 4 # enemies in the first crowd from floor 12 on, and half as many on floor 2,
+const WORSE := [0.5, 2.0] # so many more in each crowd after that,
+const FULL := [5.0, 14.0] # and never more than that
 const LONGEST := 9.0 # seconds after the end that the next floor waits for the show at most
 
 var arena: Node3D
@@ -131,15 +132,21 @@ func presses(delta: float) -> void:
 		crowd(true)
 		return
 	alone = alone + delta if arena.to_spawn <= 0 and not arena.is_cleared() else 0.0 # the crane may be on the way home already
-	if alone > (LONELY if arena.alive <= 0 else WAITS) and arena.alive < FEW:
+	if alone > by_floor(LONELY if arena.alive <= 0 else WAITS) and arena.alive < by_floor(FEW):
 		crowd(false)
+
+func by_floor(of: Array) -> float:
+	return lerpf(of[0], of[1], clampf((number - 2) / 10.0, 0, 1))
 
 # pays: waiting must not make the player rich, but each quarter only comes once.
 func crowd(pays: bool) -> void:
 	alone = 0.0
-	var many := mini(more + crowds * WORSE, FULL)
+	var many := next_crowd()
 	crowds += 1
 	brings(arena.coop.more(many) if arena.coop else many, pays)
+
+func next_crowd() -> int:
+	return roundi(minf(by_floor([more / 2.0, more]) + crowds * by_floor(WORSE), by_floor(FULL)))
 
 # So many enemies come out of the graves now.
 func brings(many: int, pays := false) -> void:

@@ -68,7 +68,7 @@ func whole(script: String) -> void:
 			check(false, "the floor went away: floor %d, next %s, player at %s" % [a.wave, a.next, p.position])
 			break
 		var more := false
-		for k in 60 * 12:
+		for k in 60 * 16:
 			await physics_frame
 			more = more or a.worthless > 0 or a.alive > 0 # the morgue has more enemies in the drawers
 		check(a.next == null and not job.done and more, "with every enemy dead the way up stays shut, and a few more come")
@@ -87,7 +87,19 @@ func whole(script: String) -> void:
 			var still: int = a.to_spawn
 			job.crowd(true)
 			came.append(a.to_spawn - still)
-		check(came[0] >= job.MORE and (came[2] > came[0] or came[0] == job.FULL), "crowds grow with the objective %s" % [came])
+		check(came[0] >= 2 and (came[2] > came[0] or came[0] >= int(job.by_floor(job.FULL))), "crowds grow with the objective %s" % [came])
+		# And with the floor: floor 2 was "insane" (the user, 2026-12-31)
+		var at: int = job.number
+		var had: int = job.crowds
+		var sizes := {}
+		for high: int in [2, 5, 12]:
+			job.number = high
+			sizes[high] = range(8).map(func(k: int) -> int:
+				job.crowds = k
+				return job.next_crowd())
+		job.number = at
+		job.crowds = had
+		check(sizes[2][0] <= 3 and sizes[2].max() <= 5 and sizes[5].max() > sizes[2].max() and sizes[12].max() == 14, "a crowd on floor 2 is small, and grows from floor to floor %s" % [sizes])
 		a.to_spawn = 0
 		a.waking = 0
 		job.quarter = 9

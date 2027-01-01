@@ -529,7 +529,7 @@ func stream() -> int:
 	if arena.goal and arena.goal.bridge and arena.goal.bridge.is_busy():
 		return arena.goal.bridge.many()
 	var dark_still: bool = arena.wave == 4 and arena.goal and arena.goal.kind == "power" # the first floor with that goal: more zombies with every lamp
-	var long := mini(int(arena.goal.clock / GROWS), 6) if arena.goal and not arena.goal.done else 0 # the longer the goal takes, the more come at once (the user, 2026-12-31)
+	var long := mini(int(arena.goal.clock / GROWS), clampi(arena.wave / 2, 1, 6)) if arena.goal and not arena.goal.done else 0 # the longer the goal takes, the more come at once (the user, 2026-12-31)
 	return (2 if rests > 0 else 3 + arena.wave / 5 if not dark_still else 3 + arena.goal.running()) + long + (3 if arena.coop else 0)
 
 # --- Where from ---
