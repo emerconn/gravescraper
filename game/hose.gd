@@ -8,6 +8,7 @@ const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
 const Dressing := preload("res://game/dressing.gd")
 const Hemp := preload("res://game/hemp.gd")
+const Torrent := preload("res://game/torrent.gd")
 const FLAT := Vector3(1, 0, 1)
 const LONG := 17.0 # metres of hose
 const POINTS := 40
@@ -22,7 +23,6 @@ const DAMP := 40.0 # and a puddle
 const CELL := 0.5 # metres to a cell of the map of puddles
 const WHIPS := 1.7 # seconds that a hose without hands thrashes about
 const CURRENT := {reach = 15.0, lasts = 3.6, hurts = 0.85} # metres through a wet crowd, seconds, and share of an enemy's health
-const DROPS := 130 # pieces of the jet
 const SLACK := 1.9 # metres of hose more than the way is long: down from the box, and up from the floor to the hands
 const HIP := 3 # that point before the nozzle runs past the hip of the player who has the nozzle
 
@@ -48,9 +48,11 @@ class Reel:
 	var press := 0.0 # how much of the water is there, 0-1
 	var whips := 0.0
 	var calm := 0.0 # seconds that nothing has moved
-	var jet: MultiMeshInstance3D
+	var jet: Torrent # what the player sees of the water
+	var body := [] # of the first enemy in the water: [where, which way the water goes there, metres from the mouth]
 	var arc := PackedVector3Array()
 	var hit := {} # where the water ends
+	var under := {} # and the floor below that
 	var splash := 0.0
 	var rush: Node # the sound
 
@@ -60,7 +62,6 @@ var soaked := {} # enemy: [until when the enemy is wet, seconds in the water, un
 var damp := {} # cell of a puddle: when the last water came
 var clock := 0.0
 static var tube: ArrayMesh
-static var water: Material
 
 func _init() -> void:
 	name = "hose"
@@ -415,8 +416,9 @@ func quiet(r: Reel) -> void:
 	r.rush = null
 	r.press = 0.0
 	r.arc.clear()
+	r.body = []
 	if r.jet:
-		r.jet.hide()
+		r.jet.stops()
 
 func flows(r: Reel, delta: float) -> void:
 	var before := r.press
@@ -469,37 +471,56 @@ func aims(r: Reel) -> void:
 			if arena.heard.get("pane", -1) != pane:
 				arena.play("wet_pane", r.arc[k])
 
+# The first enemy in the water: there the jet bursts, on every machine.
+func meets(r: Reel) -> void:
+	r.body = []
+	var least := INF
+	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies"):
+		if e.rising > 1.2 or e.clinging:
+			continue
+		var chest := chest_of(e)
+		var k := in_water(r, chest, WATER.wide + 0.25 * e.size, 0.95 * e.size)
+		if k >= 0 and k < least:
+			least = k
+			var way := (r.arc[mini(k + 1, r.arc.size() - 1)] - r.arc[maxi(k - 1, 0)]).normalized()
+			r.body = [r.arc[k].lerp(chest, 0.6), way, k * WATER.dt * WATER.fast]
+
+func chest_of(e: Node3D) -> Vector3:
+	return e.parts[0].position if e.parts else e.position + Vector3.UP * 1.05 * e.size if not e.crawling else e.position + Vector3.UP * 0.3
+
+# Which point of the arc is at that place, or -1. wide, high: how far beside the arc still counts.
+func in_water(r: Reel, at: Vector3, wide: float, high: float) -> int:
+	var from := r.arc[0]
+	var way: Vector3 = ((r.arc[-1] - from) * FLAT).normalized()
+	var far: float = ((r.arc[-1] - from) * FLAT).length() + 0.6
+	var along := (at - from).dot(way)
+	if along < 0.2 or along > far or absf((at - from).dot(way.cross(Vector3.UP))) > wide:
+		return -1
+	var k := clampi(roundi(along / far * (r.arc.size() - 1)), 0, r.arc.size() - 1)
+	return k if absf(r.arc[k].y - at.y) <= high else -1
+
 # Where the water ends: puddles, washed stone, wet ashes. On every machine.
 func lands(r: Reel, delta: float) -> void:
+	if not r.jet:
+		r.jet = Torrent.new()
+		add_child(r.jet)
+	meets(r)
 	r.splash -= delta
-	if not r.hit or r.splash > 0:
-		return
+	if r.splash > 0 or not r.hit:
+		r.jet.lands(r.hit, r.under if r.hit else {}, r.body, r.press)
+		if not r.hit or r.splash > 0:
+			return
 	r.splash = 0.07
 	var at: Vector3 = r.hit.position
 	var n: Vector3 = r.hit.normal
 	if Time.get_ticks_msec() - arena.heard.get("wet_wall", -500) > 105:
 		arena.play("wet_wall", at, randf_range(0.83, 1.21), (r.press - 1.0) * 15)
-	arena.only_here(func() -> void:
-		var spray = arena.burst(at + n * 0.05, Color("9fcde6"), 24, 0.03)
-		spray.shine = 0.6 # drawn out into streaks (bits.gd)
-		spray.direction = (n + r.hit.way.bounce(n) * 0.7).normalized()
-		spray.spread = 48
-		spray.slowest = 1.5
-		spray.fastest = 8.5
-		spray.life = 0.55
-		spray.smallest = 0.4
-		if Engine.get_physics_frames() % 3 == 0:
-			var fog = arena.burst(at + n * 0.2, Color("b8ccd4"), 2, 0.5)
-			fog.smoke = true
-			fog.shine = -0.5
-			fog.direction = n
-			fog.slowest = 0.4
-			fog.fastest = 1.8
-			fog.life = 0.8)
 	var ground: Vector3 = at if n.y > 0.7 else at + n * 0.35
 	var under: Dictionary = r.hit if n.y > 0.7 else arena.ray(ground, ground + Vector3.DOWN * 5, Arena.SOLID)
+	r.under = under
+	r.jet.lands(r.hit, under, r.body, r.press)
 	if under:
-		wets(under.position, 1.5)
+		wets(under.position, 1.9)
 	arena.clots.blast = Vector4(at.x, at.y, at.z, 1.1) # blood that has dried comes off
 	arena.stains.wipe(AABB(at - Vector3.ONE * 0.45, Vector3.ONE * 0.9))
 	for cell: Vector2i in arena.blaze.cells.keys():
@@ -529,33 +550,20 @@ func is_wet(e: Node3D) -> bool:
 func pushes(r: Reel, delta: float) -> void:
 	if r.arc.size() < 2:
 		return
-	var from := r.arc[0]
-	var way: Vector3 = ((r.arc[-1] - from) * FLAT).normalized()
-	var far: float = ((r.arc[-1] - from) * FLAT).length() + 0.6
+	var way: Vector3 = ((r.arc[-1] - r.arc[0]) * FLAT).normalized()
 	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies"):
-		if e.rising > 1.2 or e.clinging:
-			continue
-		var chest: Vector3 = e.parts[0].position if e.parts else e.position + Vector3.UP * 1.05 * e.size if not e.crawling else e.position + Vector3.UP * 0.3
-		var along := (chest - from).dot(way)
-		if along < 0.2 or along > far or absf((chest - from).dot(way.cross(Vector3.UP))) > WATER.wide + 0.25 * e.size:
-			continue
-		var k := clampi(roundi(along / far * (r.arc.size() - 1)), 0, r.arc.size() - 1)
-		if absf(r.arc[k].y - chest.y) > 0.95 * e.size:
-			continue
-		strikes(e, way, delta * r.press)
+		if e.rising <= 1.2 and not e.clinging and in_water(r, chest_of(e), WATER.wide + 0.25 * e.size, 0.95 * e.size) >= 0:
+			strikes(e, way, delta * r.press)
 	for group: String in ["bodies", "gibs"]:
 		for n: Node3D in arena.get_tree().get_nodes_in_group(group):
 			var all: Array = n.parts if group == "bodies" else [n]
 			for b: RigidBody3D in all:
-				var off := b.global_position - from
-				var along := off.dot(way)
-				if along < 0.2 or along > far or absf(off.dot(way.cross(Vector3.UP))) > 0.7 or b.freeze:
+				if b.freeze or in_water(r, b.global_position, 0.7, 0.8) < 0:
 					continue
-				if absf(r.arc[clampi(roundi(along / far * (r.arc.size() - 1)), 0, r.arc.size() - 1)].y - b.global_position.y) < 0.8:
-					b.sleeping = false
-					b.apply_central_impulse((way * 26.0 + Vector3.UP * 5.0) * minf(b.mass, 6.0) * delta)
-					if group == "bodies":
-						n.touched = maxf(n.touched, 0.6)
+				b.sleeping = false
+				b.apply_central_impulse((way * 26.0 + Vector3.UP * 5.0) * minf(b.mass, 6.0) * delta)
+				if group == "bodies":
+					n.touched = maxf(n.touched, 0.6)
 
 func strikes(e: Node3D, way: Vector3, much: float) -> void:
 	var s: Array = soaked.get_or_add(e, [0.0, 0.0, 0.0])
@@ -607,43 +615,15 @@ func conducts(who: Variant, at: Vector3) -> void:
 
 # --- What the player sees of the jet ---
 
-static func jet_of() -> MultiMeshInstance3D:
-	if not water:
-		water = Dressing.new({}, 5).glass("a9d6ee", 0.5).duplicate()
-		water.emission_energy_multiplier = 0.32 # or an orange lamp makes breadcrumbs of the water
-	var jet := MultiMeshInstance3D.new()
-	jet.multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE), DROPS)
-	jet.material_override = water
-	jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	jet.top_level = true
-	jet.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4)
-	return jet
-
-# Long blocks of water that run along the arc: tight at the mouth, wider and torn further out.
 func draws(r: Reel) -> void:
-	if r.press <= 0 or r.arc.size() < 3:
+	if r.press <= 0 or r.arc.size() < 3 or not r.jet:
 		return
-	if not r.jet:
-		r.jet = jet_of()
-		add_child(r.jet)
-	r.jet.show()
-	var many := r.jet.multimesh.instance_count
-	var last := r.arc.size() - 1.0
 	var mouth := mouth_of(arena.player.nozzle.look.global_transform) if arena.player.nozzle.reel == r and is_instance_valid(arena.player.nozzle.look) else r.arc[0]
 	var shift: Vector3 = mouth - r.arc[0]
-	for i in many:
-		var u := fposmod(float(i) / many + clock * WATER.fast / (last * WATER.fast * WATER.dt), 1.0)
-		var k := u * last
-		var a := r.arc[int(k)]
-		var b := r.arc[mini(int(k) + 1, r.arc.size() - 1)]
-		var at := a.lerp(b, fmod(k, 1.0)) + shift * (1.0 - u)
-		var way := (b - a).normalized() if b != a else Vector3.FORWARD
-		var dice := Vector3(fposmod(i * 0.618, 1.0), fposmod(i * 0.414, 1.0), fposmod(i * 0.732, 1.0)) - Vector3.ONE * 0.5
-		var wide := lerpf(0.035, 0.42, u * u * 0.6 + u * 0.4)
-		at += dice * wide * 1.3
-		var thick := lerpf(0.05, 0.13, u) * (1.0 + dice.x) * r.press
-		var turned := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT)
-		r.jet.multimesh.set_instance_transform(i, Transform3D(turned.scaled_local(Vector3(thick, thick, lerpf(0.7, 0.34, u) + dice.z * 0.3)), at))
+	var arc := r.arc.duplicate()
+	for k in arc.size():
+		arc[k] += shift * (1.0 - float(k) / (arc.size() - 1))
+	r.jet.flows(arc, r.press, clock, r.body[2] if r.body else INF)
 
 # --- F ---
 

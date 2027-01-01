@@ -141,7 +141,7 @@ func waters() -> void:
 		var mate = a.coop.mates.values()[0]
 		var which: int = mate.LOOSE.find("nozzle")
 		check(await until(func() -> bool: return r.broken and mate.loose.has(which) and mate.loose[which].visible, 6), "sees the nozzle in the friend's hands")
-		check(await until(func() -> bool: return r.press > 0.5 and r.arc.size() > 4 and r.jet and r.jet.visible, 6), "and the water")
+		check(await until(func() -> bool: return r.press > 0.5 and r.arc.size() > 4 and r.jet and r.jet.jet.visible, 6), "and the water")
 		check(await until(func() -> bool: return a.hose.damp.size() > 8, 6), "and puddles")
 		check(await until(func() -> bool: return far.call() + 4 - a.coop.roll.size() >= 2, 6), "and the enemies go")
 		check(r.points[-1].distance_to(mate.global_position) < 2.5, "the hose runs to the friend (%.1f m)" % r.points[-1].distance_to(mate.global_position))

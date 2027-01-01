@@ -78,6 +78,7 @@ shader_type spatial;
 render_mode skip_vertex_transform, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled, vertex_lighting, diffuse_lambert_wrap; // lit at the corners only: each puff covers much of the screen
 uniform sampler2D swirls : repeat_enable, filter_linear_mipmap;
 uniform sampler2D depth : hint_depth_texture, repeat_disable, filter_nearest;
+uniform vec3 shine = vec3(0.22, 0.121, 0.0616); // lit by the hot grate from below
 varying flat float u; // how far through the life of the puff
 varying flat float dice;
 varying float much;
@@ -103,7 +104,7 @@ void fragment() {
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth, SCREEN_UV).r, 1.0);
 	ALBEDO = vec3(1.3, 1.42, 1.5);
 	ROUGHNESS = 1.0;
-	EMISSION = to_light(vec3(1.0, 0.55, 0.28)) * 0.22 * exp(-u * 6.0); // lit by the hot grate from below
+	EMISSION = to_light(shine / 0.22) * 0.22 * exp(-u * 6.0);
 	ALPHA = clamp(COLOR.a * much * thick * 2.0, 0.0, 1.0) * smoothstep(0.0, 0.3, VERTEX.z - behind.z / behind.w); // no hard line where the steam meets a wall
 }
 """

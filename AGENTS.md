@@ -62,7 +62,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 | Frame rate before and after | `test/moments.gd` with `AT=<commit>` ([measuring](notes/measuring.md)) |
 | Try something in the game | the console, `help` lists everything: `-- "--cmd=god;floor 3;give grav 2"` |
 
-- Which suite checks what is a table in [suites](notes/suites.md). After changing combat or movement, run `bot` several times: zombies are random even on seeded floors.
+- What each suite checks: [suites](notes/suites.md). After changing combat or movement, run `bot` several times: zombies are random even on seeded floors.
 - After changing effects or a fight, compare the frame rate before and after: the user wants 120 frames a second always.
 
 ## What matters everywhere
@@ -104,7 +104,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **ride**: `ride` `saddle`
 - **sled**: a ride on the dead. `sled`
 - **loose**: throwing. `loose` `lug`
-- **hose**: `hose` `nozzle`
+- **hose**: `hose` `nozzle` `torrent`
 - **shock**: `shock`
 - **kinds**: bloated, gargoyles, spitters. `floater` `downpour` `gargoyle` `orb`
 - **parasite**: `leech` `stab` `maw`

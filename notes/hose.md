@@ -2,6 +2,7 @@
 paths:
   - "game/hose.gd"
   - "game/nozzle.gd"
+  - "game/torrent.gd"
 ---
 
 # The fire hose: water that pushes, puts out fires and carries current
@@ -16,6 +17,7 @@ To try: `hose` in the console puts the player before the box, on this floor or t
 |---|---|
 | `game/hose.gd` | The box, the hose as a rope, the water, puddles, wet enemies, current, and what friends hear (`arena.hose`). |
 | `game/nozzle.gd` | The nozzle in both hands of the player (`player.nozzle`): the hold `hose`, the push of the water, the end of the hose. |
+| `game/torrent.gd` | What the player sees of the water: the jet, and the spray, foam and mist where the jet hits. |
 
 The suites are `hose` (`test_loose.gd`) and, with a friend, `loose` (`test_coop_loose.gd`).
 
@@ -31,6 +33,7 @@ The suites are `hose` (`test_loose.gd`) and, with a friend, `loose` (`test_coop_
 ## The water
 
 - **The arc** (`aims`) ends at the first solid thing, and breaks panes on the way.
+- **What the water looks like** (`torrent.gd`; the user, 2026-12-31: "like water from a powerful hose does"; the old jet was a white plank with sparks): one shader runs 520 strands along the arc, hard at the mouth and torn further out. Where the jet hits, the engine's own particles do the rest (`SPRAYS`): a crown that comes back at the player, water that shoots along the wall and runs down (`sheet`) or over the floor (`ring`), drops that patter below a wall, white foam and mist. Around the first enemy the jet bursts (`meets`), with less mist, or nobody sees the enemy. Drops right before the eyes fade. The water has a blue of the water's own, or an orange lamp makes breadcrumbs of the drops. 191 frames a second with the jet on a near wall, 174 with the old water.
 - **Enemies** (`pushes`, `strikes`): a stagger every tenth of a second, and after `PUSHES.throws` seconds in the water the enemy flies. A brute only feels a push of 12 or more (`stagger` in `enemy.gd`), and gives way step by step. Bosses don't.
 - **The player** is pushed back (`BACK`), more in the air, and never over the edge (`edge.yours`).
 - **Puddles** are the third channel of the picture of the blood (`waters` in `pools.gd`): the water spreads, dries within half a minute, and washes the blood away in the same step. `paint.gd` draws the puddle, and puddles reflect like all others. `damp` is the rough map for the main thread.
