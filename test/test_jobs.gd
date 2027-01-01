@@ -257,3 +257,77 @@ func plays_flytrap(a: Node3D, p: Node3D, job: Node3D) -> void:
 			await physics_frame
 		check(job.hp[i] <= 0, "head %d is dead" % i)
 	await frames(10)
+
+func plays_drawers(a: Node3D, p: Node3D, job: Node3D) -> void:
+	a.slay_all()
+	var was: int = a.alive + a.to_spawn
+	for i in job.mood.size(): # no other drawer opens meanwhile
+		if job.mood[i] != job.SEALED:
+			job.turns(i, job.SHUT)
+	job.next_in = 999.0
+	job.turns(0, job.KNOCKS) # nobody comes to shut this one
+	for k in 60 * 9:
+		await physics_frame
+		if job.mood[0] == job.EMPTY:
+			break
+	check(a.alive > 0 and job.mood[0] == job.EMPTY, "a body climbs out and is an enemy (%d before, %d now)" % [was, a.alive])
+	var near: Array = a.near(job.front_of(0), 2.4)
+	check(near.any(func(e: Node3D) -> bool: return e.points == 0 and e.rising <= 0 and e.health > 0), "the enemy stands before the drawer and pays nothing (%d there)" % near.size())
+	a.slay_all()
+	for i in job.mood.size():
+		if job.mood[i] == job.SHUT:
+			job.turns(i, job.KNOCKS)
+		for k in 60 * 6:
+			if job.mood[i] in [job.SITS, job.EMPTY]:
+				break
+			await physics_frame
+		var out: Vector3 = job.roots[job.of[i]].global_basis.z
+		var there: Vector3 = job.front_of(i) * Vector3(1, 0, 1) + Vector3.UP * job.to_global(Vector3.ZERO).y
+		stands_before(p, there, there + out * 1.0 + Vector3.UP * 0.05)
+		p.camera.rotation.x = (job.front_of(i).y - p.camera.global_position.y) * 0.5
+		await frames(3)
+		if i % 2:
+			job.struck(2.5, false) # V
+		else:
+			check(job.prompt() == "[F] SLAM THE DRAWER", "drawer %d: %s" % [i, job.prompt()])
+			Input.action_press("use")
+			await frames(3)
+			Input.action_release("use")
+		await frames(20)
+		check(job.mood[i] == job.LOOSE, "the drawer is shut, and the handle still has to be turned (%d)" % job.mood[i])
+		there = job.front_of(i) * Vector3(1, 0, 1) + Vector3.UP * job.to_global(Vector3.ZERO).y
+		stands_before(p, there, there + out * 1.0 + Vector3.UP * 0.05)
+		if i == 2: # too late
+			await frames(60 * 4)
+			check(job.mood[i] in [job.KNOCKS, job.OPENS], "a drawer whose handle nobody turns opens again")
+			for k in 60 * 6:
+				await physics_frame
+				if job.mood[i] == job.SITS:
+					break
+			job.does(["slam", i])
+			await frames(20)
+			stands_before(p, there, there + out * 1.0 + Vector3.UP * 0.05)
+		await frames(3)
+		for tries in 4:
+			if tries: # an enemy has pushed the player away, and the drawer may be open again
+				a.slay_all()
+				for k in 60 * 6:
+					if job.mood[i] in job.OUT + [job.LOOSE]:
+						break
+					await physics_frame
+				job.does(["slam", i])
+				await frames(20)
+				stands_before(p, there, there + out * 1.0 + Vector3.UP * 0.05)
+				await frames(3)
+			Input.action_press("use")
+			for k in 90:
+				await physics_frame
+				p.velocity = Vector3.ZERO
+				if job.mood[i] == job.SEALED:
+					break
+			Input.action_release("use")
+			await frames(3)
+			if job.mood[i] == job.SEALED:
+				break
+		check(job.mood[i] == job.SEALED and job.tags[i].visible or job.done, "a red tag on drawer %d" % i)
+		a.slay_all()
