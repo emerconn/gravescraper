@@ -892,6 +892,32 @@ func vaults() -> void:
 	await frames(10)
 	var said: Dictionary = await goes.call(false, 1.6)
 	check(said.how == "vault" and (p.position - pane).dot(one.out) > 0.9 or said.onto, "the player gets through the window %s" % [said])
+	# Space half a second too early, and beside the middle (the user, 2026-12-31: Space had to be timed very precisely)
+	var gets := {}
+	for run: bool in [false, true]:
+		for early: float in [1.3, 1.7, 2.1, 2.5]:
+			for aside: float in [-0.5, 0.0, 0.35]:
+				before.call(3.6, 0.0)
+				p.position += one.out.cross(Vector3.UP) * aside
+				p.stamina = 1.0
+				await frames(6)
+				Input.action_press("forward")
+				if run:
+					Input.action_press("sprint")
+				var took := 0
+				while took < 150 and (p.position - pane).dot(one.out) < 1.2:
+					await physics_frame
+					took += 1
+					if (pane - p.position).dot(one.out) < early + 1:
+						Input.action_press("jump")
+					if (pane - p.position).dot(one.out) < early + 0.5:
+						Input.action_release("jump")
+				for key: String in ["forward", "sprint", "jump"]:
+					Input.action_release(key)
+				if took >= 150:
+					gets["%s, Space %.1f m before the wall, %.2f m aside" % ["runs" if run else "walks", early, aside]] = (p.position - pane).snappedf(0.1)
+				await frames(20)
+	check(gets.is_empty(), "24 jumps at a window, early and beside the middle, all end behind the window %s" % [gets])
 	var crates: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "c" and [-3, -2, -1, 1, 2, 3].all(func(k: int) -> bool: return a.map.get(c + Vector2i(k, 0)) == "."))
 	if crates.is_empty():
 		crates = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "c" and [-2, -1, 1, 2].all(func(k: int) -> bool: return a.map.get(c + Vector2i(k, 0)) == "."))

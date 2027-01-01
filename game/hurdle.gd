@@ -12,6 +12,8 @@ const LOW := 0.55 # and to the lowest that is worth a hand. Anything lower is a 
 const WIDE := 2.7 # metres of a crate or a wall that the player gets across in one go
 const SLOW := 2.0 # metres a second: any slower, and the player gets up onto something as wide as a crate
 const NEAR := [0.74, 0.1] # metres to the railing, and seconds of run on top
+const EARLY := 0.7 # metres more to a window
+const BROAD := 1.9 # metres from one side to the other: any wider, and the opening is no window but a passage
 const PAST := 0.58 # metres behind the railing where the player has a body again, clear of the fence
 const KERB := 1.13 # metres from the floor to the top of the railing on a kerb
 const DEEP := 3.4 # metres from the player's boots down to where the player lands, at most: the height of a walkway
@@ -39,6 +41,9 @@ var ease_in := 1.0
 var past := PAST
 var wide := 0.0 # metres from the edge where the hand is to the edge on the other side
 var leaves := 0.5 # the share of the time in which the player gets there
+var gap := 0.0 # how wide the opening of a window is, 0 for anything else
+var center := 0.0 # metres to the right from the player to the middle of the opening
+var steers := 1.0 # the share of the way after which the player is in the middle
 var onto := false # the player ends on the top
 var speed := Vector3.ZERO # behind the railing
 var stood := 0.0 # how high the floor was that the player jumped from
@@ -95,6 +100,7 @@ func vault() -> bool:
 # The railing the player would run into that way.
 func finds(way: Vector3) -> bool:
 	wide = 0.0
+	gap = 0.0
 	onto = false
 	if not arena.rig: # no other floor has railings that anybody bumps into
 		return false
@@ -127,15 +133,20 @@ func finds(way: Vector3) -> bool:
 	var lid: Dictionary = arena.ray(bar + Vector3.UP * 0.5, bar + Vector3.DOWN * 1.2, Arena.WORLD)
 	return lid and absf(lid.position.y - arena.level.position.y - Arena.KERB_H) < 0.05
 
-# Anything solid before the player with a flat top, on any floor. Only with a key towards the thing: Space alone is a jump. In a jump only what is thin, or nobody could jump onto a crate.
+# Anything solid before the player with a flat top, on any floor. Only with a key towards the thing: Space alone is a jump. In a jump only what is thin, or nobody could jump onto a crate,
+# and the opening of a window: Space once had to come in the last tenth of a second before the sill. A window also takes a player who comes in half beside the opening.
 func finds_block() -> bool:
 	var way: Vector3 = me.edge.wish()
 	if way == Vector3.ZERO or way.dot((-me.basis.z * FLAT).normalized()) < 0.5:
 		return false
 	var far: float = NEAR[0] + NEAR[1] * maxf(me.velocity.dot(way), 0)
+	return [0.0, -0.35, 0.35, -0.65, 0.65].any(func(aside: float) -> bool: return finds_top(way, way.cross(Vector3.UP) * aside, far) and (aside == 0 or gap > 0))
+
+func finds_top(way: Vector3, aside: Vector3, far: float) -> bool:
+	gap = 0.0
 	for high: float in [0.45, 0.95, 1.5]:
-		var eye := me.position + Vector3.UP * high
-		var hit: Dictionary = arena.ray(eye, eye + way * far, Arena.WORLD)
+		var eye := me.position + aside + Vector3.UP * high
+		var hit: Dictionary = arena.ray(eye, eye + way * (far + EARLY), Arena.WORLD)
 		if not hit or absf(hit.normal.y) > 0.1 or hit.collider.has_meta("steps"):
 			continue
 		out = -(hit.normal * FLAT).normalized()
@@ -145,23 +156,32 @@ func finds_block() -> bool:
 		rises = 0.0
 		var lid := func(deep: float) -> Dictionary: return arena.ray(Vector3(hit.position.x, stood + TALL + 0.3, hit.position.z) + out * deep, Vector3(hit.position.x, stood + LOW, hit.position.z) + out * deep, Arena.WORLD)
 		var up: Dictionary = lid.call(0.08)
-		if not up or up.normal.y < 0.95 or up.position.y - stood > TALL or up.position.y < me.position.y + 0.3:
+		if not up or up.normal.y < 0.95 or up.position.y - stood > TALL:
 			return false
 		bar = up.position
+		for deep: float in [0.15, 0.7]: # stone on both sides of the opening
+			var middle := bar + out * deep + Vector3.UP * 0.7
+			var sides := [right, -right].map(func(to_side: Vector3) -> float: return middle.distance_to(arena.ray(middle, middle + to_side * 2, Arena.WORLD).get("position", Vector3.INF)))
+			if sides[0] + sides[1] < BROAD:
+				gap = sides[0] + sides[1]
+				center = (bar - me.position).dot(right) + (sides[0] - sides[1]) / 2
+				break
+		if bar.y < me.position.y + (0.3 if not gap else -0.1) or not gap and eye.distance_to(hit.position) > far:
+			return false
 		wide = 0.08
 		while wide < WIDE + 0.2:
 			var on: Dictionary = lid.call(wide + 0.15)
 			if not on or absf(on.position.y - bar.y) > 0.12:
 				break
 			wide += 0.15
-		return me.is_on_floor() or wide < 1.0
+		return me.is_on_floor() or wide < 1.0 or gap > 0
 	return false
 
 # Across, or up onto the top.
 func plans_block() -> bool:
 	past = wide + 0.52
 	onto = false
-	if wide < WIDE and (wide < 1.0 or (me.velocity * FLAT).dot(out) > SLOW) and plans():
+	if wide < WIDE and (wide < 1.0 or gap > 0 or (me.velocity * FLAT).dot(out) > SLOW) and plans():
 		return true
 	past = 0.42
 	onto = true
@@ -175,12 +195,14 @@ func plans() -> bool:
 	ease_in = lerpf(1.5, 1.0, run)
 	from = me.position
 	var near := maxf((bar - from).dot(out), 0.05)
-	var aside := clampf(pace.dot(right) * long * 0.8, -1, 1)
+	var aside := clampf(pace.dot(right) * long * 0.8, -1, 1) if not gap else center
 	var share := near / (near + past)
+	steers = share if gap else 1.0
 	over = pow(share, 1 / ease_in)
 	leaves = pow((near + wide) / (near + past), 1 / ease_in) if not onto else over
-	bar.y += rises * ((from - bar).dot(right) + aside * share)
-	bar += right * ((from - bar).dot(right) + aside * share)
+	var by := (from - bar).dot(right) + aside * share / steers
+	bar.y += rises * by
+	bar += right * by
 	if bar.y - stood > TALL:
 		return false
 	to = from + out * (near + past) + right * aside
@@ -209,8 +231,10 @@ func plans() -> bool:
 	ask.shape.height = 0.9
 	ask.collision_mask = Arena.AIR | Arena.ROOF
 	var high := maxf(bar.y + 0.6, from.y + 1.1)
-	var goes := [Vector3(from.x, from.y + 1.1, from.z), Vector3(from.x, high, from.z), Vector3(to.x, high, to.z), to + Vector3.UP * 0.6]
-	for i in 3:
+	var goes := [from + Vector3.UP * 1.1, Vector3(from.x, high, from.z), Vector3(to.x, high, to.z), to + Vector3.UP * 0.6]
+	if gap:
+		goes.insert(2, Vector3(from.x, high, from.z) + out * near * 0.5 + right * center) # before the sill already in the middle
+	for i in goes.size() - 1:
 		ask.transform.origin = goes[i]
 		ask.motion = goes[i + 1] - goes[i]
 		if space.cast_motion(ask)[0] < 1:
@@ -251,7 +275,10 @@ func moves(delta: float) -> Vector3:
 	return (at - me.position) / delta
 
 func spot(u: float) -> Vector3:
-	var on := from.lerp(to, pow(u, ease_in))
+	var far := pow(u, ease_in)
+	var on := from.lerp(to, far)
+	if steers < 1:
+		on += right * (to - from).dot(right) * (smoothstep(0, steers, far) - far)
 	if u < leaves:
 		on.y = lerpf(from.y, top, sin(minf(u / over, 1) * PI / 2))
 	else:
