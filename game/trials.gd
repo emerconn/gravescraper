@@ -6,6 +6,9 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[0, "TODAY", "Hands at the gunsmith's bench", "god;money 99999;give rifle 1;floor 3;clear;wait 6;go gunsmith", 61901, "Put on and take off some parts: a long barrel, a laser, a cheek rest, a special attachment. Does the work of both hands look real on every gun? Too slow, or right?"],
+	[0, "TODAY", "Parasites that glow", "god;ammo;give smg 1;floor 4;calm;spawn host 4", 61901, "Kill the hosts, look at the parasites on the floor, and wait for a leap. Do you see every parasite in time now? Does the flare before the leap help you?"],
+	[0, "TODAY", "Double money", "god;ammo;give smg 1;floor 3;calm;carry gold;spawn walker 8", 61901, "Walk over the golden skull, then shoot. Is the skull easy to find? Half a minute of double money: too long, or right?"],
 	[0, "TODAY", "The flesh floor is alive", "god;ammo;give smg 1;bowels;calm", 61901, "Walk up to an eye in the wall, and past a mouth. Do the eyes stare at you and blink like real eyes? Disgusting enough? Then follow the beat and kill the heart: no way up before that."],
 	[0, "TODAY", "A broken church window", "god;ammo;give revolver 1;floor 4;calm", 126785, "Shoot a window in a wall, look at the glass that stays in the stone, then run and press SPACE early. Also shoot the stone under a window first. Do you get through every time?"],
 	[0, "TODAY", "Ring the bell in your hand", "god;ammo;give smg 1;floor 2;things bell;spawn walker 6", 11, "F takes the bell, F again rings the bell, V throws the bell. Do the dead come to you? Does the hand hold the bell right?"],
