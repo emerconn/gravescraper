@@ -188,16 +188,17 @@ func bottom() -> Array:
 	var soil := ["1c140e", "241a12", "2c2016", "1e1610", "33251a", "3f2c1d"]
 	var around_us := PackedVector2Array(OUTLINE)
 	var size := 0.17
+	d.add(Vector3(5, 0.06, 5), Vector3(0, -0.01, 0), d.paint(soil[0])) # the glowing street of the city runs through the grave just as high (STREET)
 	for i in range(-13, 14):
 		for j in range(-12, 9):
 			var at := Vector2(i + rng.randf_range(-0.25, 0.25), j + rng.randf_range(-0.25, 0.25)) * size
 			if Geometry2D.is_point_in_polygon(at * 0.94, around_us):
-				d.add(Vector3(size * rng.randf_range(1.0, 1.6), 0.12, size * rng.randf_range(1.0, 1.6)), Vector3(at.x, -0.07 + rng.randf_range(-0.025, 0.02), at.y), d.paint(soil[rng.randi() % soil.size()]), Vector3(rng.randf_range(-0.1, 0.1), rng.randf() * TAU, rng.randf_range(-0.1, 0.1)))
+				d.add(Vector3(size * rng.randf_range(1.0, 1.6), 0.12, size * rng.randf_range(1.0, 1.6)), Vector3(at.x, -0.01 + rng.randf_range(-0.03, 0.02), at.y), d.paint(soil[rng.randi() % soil.size()]), Vector3(rng.randf_range(-0.1, 0.1), rng.randf() * TAU, rng.randf_range(-0.1, 0.1)))
 	for i in 90: # crumbs, and small stones
 		var at := Vector2(rng.randf_range(-1.9, 1.9), rng.randf_range(-1.8, 1.25))
 		if Geometry2D.is_point_in_polygon(at * 1.05, around_us):
 			var big := rng.randf_range(0.02, 0.06)
-			d.add(Vector3(big, big * 0.7, big * rng.randf_range(0.8, 1.5)), Vector3(at.x, 0.005, at.y), d.paint("5a5850" if rng.randf() < 0.2 else soil[rng.randi() % soil.size()]), Vector3(rng.randf(), rng.randf() * TAU, rng.randf()))
+			d.add(Vector3(big, big * 0.7, big * rng.randf_range(0.8, 1.5)), Vector3(at.x, 0.06, at.y), d.paint("5a5850" if rng.randf() < 0.2 else soil[rng.randi() % soil.size()]), Vector3(rng.randf(), rng.randf() * TAU, rng.randf()))
 	var wood := ["3b2a1a", "4a3522", "2e2115", "54402a"]
 	for i in 7: # the boards, rotten and broken in the middle
 		var x := -0.66 + i * 0.22
@@ -205,24 +206,25 @@ func bottom() -> Array:
 			var long := rng.randf_range(0.5, 1.0) if i != 3 else 0.42
 			var z := (1.1 - long / 2) if half else (-1.45 + long / 2)
 			var lies := Vector3(rng.randf_range(0.02, 0.07) * (1 - half * 2), rng.randf_range(-0.07, 0.07), rng.randf_range(-0.09, 0.09))
-			var at := Vector3(x + rng.randf_range(-0.02, 0.02), 0.012, z)
+			var at := Vector3(x + rng.randf_range(-0.02, 0.02), 0.075, z)
 			d.add(Vector3(0.19, 0.028, long), at, d.paint(wood[rng.randi() % wood.size()]), lies)
-			for k in 3: # splinters where the board broke
-				d.add(Vector3(0.03, 0.018, rng.randf_range(0.06, 0.2)), at + Vector3(-0.06 + k * 0.06, 0.005, (long / 2 + 0.03) * (half * -2 + 1)), d.paint(wood[rng.randi() % wood.size()]), lies)
+			for k in 9: # splinters where the board broke, no two alike
+				var reach := rng.randf_range(0.02, 0.17) * (1.0 if k % 3 else 0.4)
+				d.add(Vector3(rng.randf_range(0.01, 0.03), rng.randf_range(0.008, 0.022), reach), at + Vector3(-0.084 + k * 0.021, rng.randf_range(-0.006, 0.006), (long / 2 + reach * 0.42) * (half * -2 + 1)), d.paint(wood[rng.randi() % wood.size()]), lies + Vector3(rng.randf_range(-0.1, 0.1), rng.randf_range(-0.12, 0.12), 0))
 			d.add(Vector3(0.022, 0.014, 0.022), at + Vector3(0, 0.02, (long / 2 - 0.07) * (half * 2 - 1)), d.paint("7a6a5a", 0.5), lies) # a nail
-	var bone := ["cabd98", "b8a986", "a89a78"]
+	var bone := ["a08c66", "8c7a58", "7a6a4c"]
 	for k in 6: # ribs, half in the earth
 		for side: float in [-1.0, 1.0]:
 			for part in 3:
 				var out := 0.035 + part * 0.05
-				d.add(Vector3(0.062, 0.02, 0.022), Vector3(0.34 + side * out, 0.05 - part * part * 0.014, -0.05 - k * 0.062 + rng.randf_range(-0.01, 0.01)), d.paint(bone[rng.randi() % 3]), Vector3(0, 0.1 * side, -side * 0.35 * part))
-		d.add(Vector3(0.04, 0.04, 0.045), Vector3(0.34, 0.052, -0.05 - k * 0.062), d.paint(bone[k % 3]))
-	for of: Array in [[Vector3(0.05, 0.04, 0.34), Vector3(-0.42, 0.035, -0.35), 0.5], [Vector3(0.045, 0.035, 0.3), Vector3(-0.62, 0.03, 0.2), -0.9], [Vector3(0.05, 0.04, 0.32), Vector3(0.75, 0.03, -0.75), 1.3]]: # long bones, each with two knobs
+				d.add(Vector3(0.062, 0.02, 0.022), Vector3(0.34 + side * out, 0.1 - part * part * 0.014, -0.05 - k * 0.062 + rng.randf_range(-0.01, 0.01)), d.paint(bone[rng.randi() % 3]), Vector3(0, 0.1 * side, -side * 0.35 * part))
+		d.add(Vector3(0.04, 0.04, 0.045), Vector3(0.34, 0.1, -0.05 - k * 0.062), d.paint(bone[k % 3]))
+	for of: Array in [[Vector3(0.05, 0.04, 0.34), Vector3(-0.42, 0.095, -0.35), 0.5], [Vector3(0.045, 0.035, 0.3), Vector3(-0.62, 0.09, 0.2), -0.9], [Vector3(0.05, 0.04, 0.32), Vector3(0.95, 0.065, -0.75), 1.3]]: # long bones, each with two knobs
 		d.add(of[0], of[1], d.paint(bone[0]), Vector3(0, of[2], 0))
 		for side: float in [-1.0, 1.0]:
 			d.add(Vector3(0.08, 0.055, 0.06), of[1] + Vector3(sin(of[2]), 0, cos(of[2])) * of[0].z / 2 * side, d.paint(bone[1]), Vector3(0, of[2], 0))
 	for i in 9: # roots that creep over the boards, and worms
-		var at := Vector3(rng.randf_range(-1.3, 1.3), 0.02, rng.randf_range(-1.3, 1.0))
+		var at := Vector3(rng.randf_range(-1.3, 1.3), 0.095 if i < 5 else 0.1, rng.randf_range(-1.3, 1.0))
 		var way := rng.randf() * TAU
 		for k in 7 if i < 5 else 4:
 			var long := 0.12 if i < 5 else 0.03
@@ -240,7 +242,7 @@ func earth() -> Array:
 	var soil := ["241a12", "2c2016", "33251a", "1e1610", "3a2a1c"]
 	var clay := ["4a3322", "553b26", "3f2c1d"]
 	var size := 0.15
-	for k: int in [4, 5, 0, 1, 2]:
+	for k: int in [4, 5, 0, 1, 2, 3]: # the last one is behind the player's head, and only seen by a player who turns around in the grave
 		var wall: int = [5, 0, 1].find(k)
 		var a: Vector2 = OUTLINE[k]
 		var b: Vector2 = OUTLINE[(k + 1) % 6]
