@@ -31,9 +31,10 @@ static func wall(d, at: Vector3, sides: Array) -> void:
 	d.add(Vector3(1.96, 0.22, 1.96), at + Vector3.UP * 0.4, meat("7a5a56"))
 	d.add(Vector3(2.04, 0.26, 2.04), at + Vector3.UP * (H - 0.13), meat(tone))
 	var each := func(way: Vector3, face: Vector3, turned: bool) -> void:
-		for k in 2:
-			swells(d, face + Vector3.UP * (1.1 + k * 1.55 + d.some(-0.3, 0.3)) + d.aside(d.some(-0.35, 0.35), turned), way, turned, tone, d.some(0.7, 1.15))
-		match d.rng.randi() % 11:
+		var what: int = d.rng.randi() % 11
+		for k in 2 if what not in [3, 9] else 0: # no lump over an eye
+			d.lives.append(["lump", Vector2i(d.on.x, d.on.z), face + Vector3.UP * (1.1 + k * 1.55 + d.some(-0.3, 0.3)) + d.aside(d.some(-0.35, 0.35), turned), way, d.some(0.8, 1.35)])
+		match what:
 			9: # a nest of eyes, each as big as a fist
 				for k in 3:
 					eye(d, face + Vector3.UP * (1.25 + k * 0.62) + d.aside(d.some(0.1, 0.5) * (k % 2 * 2 - 1), turned), way, turned)
@@ -64,23 +65,9 @@ static func wall(d, at: Vector3, sides: Array) -> void:
 				for k in 4:
 					var next: float = y + d.some(-0.22, 0.22)
 					var slope := atan2(next - y, 0.5)
-					d.add(d.flat(0.58, 0.15, 0.17, turned), face + way * 0.049 + Vector3.UP * (y + next) / 2 + d.aside(-0.75 + k * 0.5, turned), meat("57465e"), Vector3(-slope, 0, 0) if turned else Vector3(0, 0, slope))
+					d.add(d.flat(0.58, 0.15, 0.17, turned), face - way * 0.004 + Vector3.UP * (y + next) / 2 + d.aside(-0.75 + k * 0.5, turned), meat("57465e"), Vector3(-slope, 0, 0) if turned else Vector3(0, 0, slope))
 					y = next
 	d.faces(at, sides, each)
-
-# A swelling under the skin: lumps that lie half over each other, thick in the middle. Each lump is two boxes across each other, so that no lump has four corners: big single boxes looked like
-# cardboard (the user, 2026-12-31: "should feel disgusting and real").
-static func swells(d, at: Vector3, way: Vector3, turned: bool, tone: String, big: float) -> void:
-	var tones := [tone, tone, FLESH[(FLESH.find(tone) + 1) % 4], "8a4a46"]
-	for k in 8:
-		var off := 0.0 if k == 0 else 0.2 * big + 0.05 * k
-		var turn: float = k * 2.4 + d.some(-0.4, 0.4)
-		var size: float = big * (0.6 if k == 0 else d.some(0.2, 0.44))
-		var spot: Vector3 = at - way * 0.05 + d.aside(cos(turn) * off, turned) + Vector3.UP * sin(turn) * off * 1.15
-		var lean: float = d.some(-0.3, 0.3)
-		var thick: float = (0.33 if k == 0 else 0.14 + 0.024 * k) + d.some(0.0, 0.02)
-		for half in 2:
-			d.add(d.flat(size * (1.0 - 0.14 * half), size * d.some(0.72, 0.95), thick - 0.011 * half, turned), spot, meat(tones[k % 4]), way * (lean + half * 0.79))
 
 # A rib comes out of the floor, bends out into the room and goes into the ceiling.
 static func rib(d, foot: Vector3, way: Vector3, turned: bool) -> void:
@@ -90,19 +77,9 @@ static func rib(d, foot: Vector3, way: Vector3, turned: bool) -> void:
 		var lean := atan2(out.call(k + 1.0) - out.call(float(k)), H / PARTS)
 		d.add(d.flat(0.2 - 0.02 * absf(k - 3), H / PARTS + 0.05, 0.2, turned), foot + way * (out.call(k + 0.5) - 0.05) + Vector3.UP * (k + 0.5) * H / PARTS, d.paint(BONE[k % 3], 0.0, "worn"), Vector3(0, 0, -lean * way.x) if turned else Vector3(lean * way.z, 0, 0))
 
-# An eye in the wall that never shuts quite.
-static func eye(d, at: Vector3, way: Vector3, turned: bool) -> void:
-	var there := func(x: float, y: float, out: float) -> Vector3: return at + d.aside(x, turned) + Vector3.UP * y + way * out
-	d.add(d.flat(1.0, 0.72, 0.134, turned), at, meat("8f6564")) # flatter than every swelling, or two sides lie in one place
-	d.add(d.flat(0.62, 0.34, 0.24, turned), at, d.paint("d8cfb6", 0.4, "worn"))
-	d.add(d.flat(0.4, 0.42, 0.25, turned), at, d.paint("cfc4a8", 0.4, "worn"))
-	for k in 5: # bloodshot. Iris, pupil and lids are alive (bowels_life.gd)
-		var turn: float = 0.5 + k * 1.3
-		d.add(d.flat(0.13, 0.012, 0.2505, turned), there.call(cos(turn) * 0.19, sin(turn) * 0.1, 0.0), d.paint("a03028", 0.4, "worn"), way * turn * (1.0 if way.x + way.z > 0 else -1.0))
+# An eye in the wall. All of the eye is alive (bowels_life.gd).
+static func eye(d, at: Vector3, way: Vector3, _turned: bool) -> void:
 	d.lives.append(["eye", Vector2i(d.on.x, d.on.z), at, way, 1.0])
-	for up: float in [-1, 1]: # the lids, bent round the ball
-		for k: float in [-1, 0, 1]:
-			d.add(d.flat(0.36, 0.17 if k else 0.2, 0.36 - 0.05 * absf(k), turned), there.call(k * 0.27, up * (0.25 - 0.09 * absf(k)), 0.0), meat("a57c72"), way * (k * up * (0.45 if turned else -0.45) * (1.0 if way.x + way.z > 0 else -1.0)))
 
 # The inside of a chest: a spine along the ceiling, and a rib to each side of the spine.
 static func ceiling(d, at: Vector3, cell: Vector2i, open: bool) -> void:
