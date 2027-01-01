@@ -209,6 +209,7 @@ func same(at: String, but := -1) -> void:
 	await wait(0.4)
 	for k in 3: # a zombie may just be falling off the roof
 		await wait(0.5)
+		await all_at("%s %d" % [at, k], but) # a machine that stood still for some seconds has lost the zombies to the friend meanwhile, so both look at the same moment
 		note("%s %d" % [at, k])
 	for i in many:
 		if i == who or i == but:
