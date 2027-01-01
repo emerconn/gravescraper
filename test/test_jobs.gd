@@ -50,6 +50,7 @@ func whole(script: String) -> void:
 		a.tower_seed = there[0]
 		var n: int = there[1]
 		a.go_to_floor(n)
+		a.worm.left = 0 # the worm swallowed the player before a boiler
 		await frames(60 * 4)
 		var job = a.job
 		check(job != null and job.key == key and job.number == n and job.line() != "" and not job.done, "tower %d, floor %d: %s (%s)" % [there[0], n, a.Jobs.ALL[key][1], job.line() if job else "nothing"])
@@ -90,7 +91,7 @@ func whole(script: String) -> void:
 		a.to_spawn = 0
 		a.waking = 0
 		job.quarter = 9
-		job.alone = -1e6
+		job.alone = -1e6 if script != "railway" else 0.0 # the horn needs enemies
 		for k in 40: # an enemy of the crowds may have the player in hand, or on the floor
 			await physics_frame
 			if k % 10 == 0:

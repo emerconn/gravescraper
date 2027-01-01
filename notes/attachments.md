@@ -33,7 +33,7 @@ In the console, `give laser` puts the part on the gun in the player's hands, and
 
 ## Rules from the user
 
-- **Every weapon has parts of that weapon only, drawn for that weapon** (the user, 2026-12-27, about one long barrel between the two barrels of the sawed-off: "wtf is that?"): five to eight parts for each weapon. **Never make one part for all weapons again.**
+- **Every weapon has parts of that weapon only, drawn for that weapon** (the user, 2026-12-27, about one long barrel between the two barrels of the sawed-off: "wtf is that?"): five to eight for each. **Never make one part for all weapons again.**
 - **Each weapon has exactly two special attachments** (`fits.gd`; the user), and everything else is standard.
 - **Never one part over another** (the user): one part goes in each place, and a special attachment takes one or two places (`takes` in `fits.gd`, `beside` in `extras.gd`).
 - **A special attachment changes what the player does and visibly moves**, and is not only a number (the user: creative, unique, immersive).
