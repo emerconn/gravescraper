@@ -26,6 +26,7 @@ const TAKES := 0.32 # seconds until the hand has the part,
 const BRINGS := 0.66 # until the part is at the gun,
 const TURNS := 1.24 # and until the part is on
 const MEETS := 0.2 # seconds after the hand took the part, when the other hand may take the part over,
+const GLANCE := 0.24 # seconds that the eyes have before the hand, when one part goes back and the next part comes
 const OVER := 0.36 # and for how long both hands have the part then
 const WIDE := 0.27 # metres on the bench: a longer part takes both hands
 const MIDDLE := 0.05 # metres from the middle of the gun: the right hand does what lies there
@@ -492,10 +493,13 @@ func works(delta: float) -> void:
 	var there := gun.global_transform
 	var middle := Rack.middle_of(part)
 	var node: Node3D = job.node
-	var to: Vector3 = there * middle - me.camera.global_position # the player's eyes follow the part to the gun
-	var follows := (1 - exp(-delta * 7)) * smoothstep(TAKES * 0.6, BRINGS * 0.8, u)
+	# The player always looks at what the hand is about to do (the user, 2026-12-31): up at the board to take a part or to hang a part back, down at the gun to put a part on or to take a part off.
+	# The eyes are a little ahead of the hand, both ways.
+	var down := smoothstep(TAKES, lerpf(TAKES, BRINGS, 0.75), u) if not job.off else smoothstep(lerpf(TAKES, BRINGS, 0.5), BRINGS + 0.14, u)
+	var to: Vector3 = rack.gun.global_position.lerp(there * middle, down) - me.camera.global_position
+	var follows := 1 - exp(-delta * 10)
 	me.rotation.y = lerp_angle(me.rotation.y, atan2(-to.x, -to.z), follows)
-	me.camera.rotation.x = lerpf(me.camera.rotation.x, atan2(to.y, Vector2(to.x, to.z).length()) + 0.05, follows)
+	me.camera.rotation.x = lerpf(me.camera.rotation.x, atan2(to.y, Vector2(to.x, to.z).length()) + 0.05 * down, follows)
 	node.visible = u > TAKES * 0.8
 	var way := comes_from(part)
 	var close := there * Transform3D(Basis(), way) # just before the place
@@ -536,6 +540,7 @@ func works(delta: float) -> void:
 	job = {}
 	if goes:
 		next_job()
+		job.t = -GLANCE
 	elif on:
 		change(part, true)
 		arena.play("install", gun.global_transform * middle)
@@ -561,7 +566,7 @@ func hands_go(delta: float) -> void:
 	var rolls := [0.0, 0.0] # of the wrist
 	if wiping >= 0:
 		goals[0] = rag_at() + Vector3.UP * 0.035
-	if job:
+	if job and job.t >= 0:
 		var u := how_far()
 		var has: bool = u > TAKES
 		var at: Vector3 = job.node.global_transform * job.middle if has else on_board(job.part).gun.global_position
