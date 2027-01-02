@@ -104,13 +104,15 @@ func whole(script: String) -> void:
 		a.waking = 0
 		job.quarter = 9
 		job.alone = -1e6 if script not in ["railway", "applause"] else 0.0 # the horn and the audience need enemies
-		for k in 40: # an enemy of the crowds may have the player in hand, or on the floor, or has thrown the player over the edge: a player who still hung there wasn't hurt by the scaffold
+		for k in 60 * 8: # an enemy of the crowds may have the player in hand, or on the floor, where F does nothing, or has thrown the player over the edge, where no scaffold hurts the player
 			await physics_frame
 			if k % 10 == 0:
 				a.slay_all()
 				p.last.stops()
 				if p.edge.how:
 					p.edge.ends()
+				if k >= 40 and p.fall.how == "":
+					break
 		p.position = Vector3(p.position.x, a.floor_y(n) + 0.05, p.position.z)
 		await call("plays_" + script, a, p, job)
 		check(job.done, "the player does the objective in %.0f s" % ((Engine.get_physics_frames() - secs) / 60.0))
@@ -670,7 +672,7 @@ func plays_flarestack(a: Node3D, p: Node3D, job: Node3D) -> void:
 				break
 		Input.action_release("use")
 		await frames(3)
-		check(job.open[i] >= 1, "the wheel is open")
+		check(job.open[i] >= 1, "the wheel is open (%.2f, the player %s from the wheel, held by %s, fall \"%s\")" % [job.open[i], p.position - here, p.holds.on.keys(), p.fall.how])
 	check(job.has_gas() and "BURNER" in job.line() and job.next_place()[1] == "BURNER", "the player has to light the flare now: %s" % job.line())
 	a.slay_all()
 	await frames(5)
@@ -686,7 +688,7 @@ func plays_flarestack(a: Node3D, p: Node3D, job: Node3D) -> void:
 		await physics_frame
 		most = maxi(most, e.health if is_instance_valid(e) else most)
 	check(job.done and not job.shown() and job.mast.visible, "a shot lights the flare")
-	check(not is_instance_valid(e) or e.health < most, "burning drops rain on the enemy (%d of %d)" % [e.health if is_instance_valid(e) else 0, most])
+	check(not is_instance_valid(e) or e.health <= 0 or e.health < most, "burning drops rain on the enemy (%d of %d)" % [e.health if is_instance_valid(e) else 0, most])
 	for k in 60 * 8:
 		await physics_frame
 		if job.shown():

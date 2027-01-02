@@ -27,7 +27,7 @@ The user, 2026-12-31: every type of floor has an objective that only fits there,
 - **No floor breaks away under an objective** (`fits` in `freefall.gd`) until the objective is done.
 - **A new objective** is one script that extends `job.gd`, a line in `ALL`, and a `plays_` function for the suite `jobs`. The functions to write stand at the top of `job.gd`.
 - **Tests of other things** run with `Jobs.off`, or no floor would be over when every enemy is dead.
-- **Before `plays_` begins the player has to stand on the floor** (`whole` in `test_jobs.gd`): in the crowds before, a blow threw the player over the edge in 3 of 80 runs, and a player who hangs there isn't hurt by a falling scaffold.
+- **Before `plays_` begins the player has to stand on the floor** (`whole` in `test_jobs.gd`): in the crowds before, a blow threw the player over the edge in 3 of 80 runs, where no falling scaffold hurts the player, or knocked the player down in 12 of 160, where F does nothing.
 
 ## Three altars
 
