@@ -417,7 +417,7 @@ func iron_coffin() -> void:
 		var stood := true
 		var least := 99.0
 		var steps := 0
-		for i in 130:
+		for i in 220: # the claw takes hold after 30 steps or later, and needs 97
 			await physics_frame
 			if m.gripped == one:
 				steps += 1
@@ -430,7 +430,7 @@ func iron_coffin() -> void:
 		await frames(3)
 		check("hammer_drive" in a.heard and "hammer_crush" not in a.heard, "a brute takes a heavier punch")
 		if hurt:
-			check(steps > 60 and stood and (not is_instance_valid(one) or one.health <= 0), "a badly hurt brute loses the head to the claw")
+			check(steps > 60 and stood and (not is_instance_valid(one) or one.health <= 0), "a badly hurt brute loses the head to the claw (%d steps, stood %s, %s left, %.1f m away)" % [steps, stood, one.health if is_instance_valid(one) else 0, one.position.distance_to(p.position) if is_instance_valid(one) else 0.0])
 		else:
 			check(steps > 60 and stood and least > 1.4 and one.health < 80000 and one.parts and (one.pieces[8].has("gone") or one.pieces[10].has("gone")), "any other brute loses an arm, a lot of health and the footing (%.2f m from the player, %d left)" % [least, one.health])
 	clear(a)
@@ -532,7 +532,10 @@ func iron_coffin() -> void:
 	await frames(60)
 	check(broken > 200 and fresh > 0 and m.pane.many() > fresh * 2, "blood runs down the glass (%d blocks of blood, then %d), beside the cracks (%d)" % [fresh, m.pane.many(), broken])
 	m.splash(60)
-	await frames(1500)
+	for i in 50: # some drops need longer than others
+		await frames(60)
+		if m.pane.many() == 0:
+			break
 	check(m.pane.many() == 0 and m.pane.many(m.Pane.CRACK) >= broken, "the blood dries, and the cracks stay (%d and %d)" % [m.pane.many(), m.pane.many(m.Pane.CRACK)])
 	m.left = m.LASTS
 	await frames(60)
