@@ -13,31 +13,17 @@ func loose() -> void:
 	await all_at("the end")
 
 func sleds() -> void:
-	for ride in 3: # once more when the machine of TWO stood still, and TWO has seen next to nothing of the ride
-		var off := await sled_ride(ride)
-		if who == 1 and (off.size() > 5 or ride == 2):
-			check(off.size() > 5 and off[off.size() / 2] < 1.6, "sees the body slide with the friend on top (%.2f m off, half of the time less, in ride %d)" % [off[off.size() / 2] if off else 99.0, ride + 1])
-			FileAccess.open(notes + "/has seen the sled", FileAccess.WRITE).close()
-		await all_at("ride %d is over" % ride)
-		if FileAccess.file_exists(notes + "/has seen the sled"):
-			return
-
-# How far TWO saw the friend from the body, picture after picture.
-func sled_ride(ride: int) -> Array:
 	var p = a.player
 	var at := Vector3(18, 0, 26)
-	var off := []
-	a.pools.wet.clear() # in the blood of the ride before the sled is faster with every ride, and in the end goes over the edge
-	p.velocity = Vector3.ZERO
 	p.position = at if who == 0 else at + Vector3(9, 0, -8)
 	p.rotation.y = 0.0
 	await wait(1.0)
-	await all_at("ready for the sled %d" % ride)
+	await all_at("ready for the sled")
 	if who == 0:
 		put("walker", at + Vector3(0, 0, -1.0), 0, 0.0)
 	check(await until(func() -> bool: return a.coop.roll.size() == 1, 6), "everybody knows the enemy")
 	var e: Node3D = a.coop.roll.values()[0]
-	await all_at("the enemy is there %d" % ride)
+	await all_at("the enemy is there")
 	if who == 0:
 		e.limp()
 		e.hurt(e.health)
@@ -60,18 +46,16 @@ func sled_ride(ride: int) -> Array:
 		block.collision_layer = a.WORLD
 		a.level.add_child(block)
 		await until(func() -> bool: return mate.sled and is_instance_valid(e) and e.parts and e.parts[0].linear_velocity.length() > 4, 3)
-		var well := 0.0 # seconds since the machine last stood still. After that the friend is in the new place at once, and the body needs a moment
-		while off.size() < 30 and mate.sled and is_instance_valid(e) and e.parts and e.parts[0].linear_velocity.length() > 4: # after the ride the body goes on alone
-			await create_timer(0.0).timeout
-			well = well + a.get_process_delta_time() if a.get_process_delta_time() < 0.05 else 0.0
-			if well > 0.15 and mate.sled and is_instance_valid(e) and e.parts:
-				off.append(((mate.global_position - e.parts[0].global_position) * Vector3(1, 0, 1)).length())
+		var off := []
+		while off.size() < 30 and mate.sled and is_instance_valid(e) and e.parts: # after the ride the body goes on alone
+			await physics_frame
+			if mate.sled and is_instance_valid(e) and e.parts:
+				off.append(((mate.rode_at - e.parts[0].global_position) * Vector3(1, 0, 1)).length()) # from the place where the friend was in the last step: on a slow machine the friend is a picture ahead
 		off.sort()
+		check(off.size() > 5 and off[off.size() / 2] < 1.6, "sees the body slide with the friend on top (%.2f m off, half of the time less)" % (off[off.size() / 2] if off else 99.0))
 		check(await until(func() -> bool: return a.pools.wet.size() > 10, 4), "and the red trail")
 		block.free()
-	await all_at("the sled stands %d" % ride)
-	await until(func() -> bool: return a.coop.roll.is_empty(), 4)
-	return off
+	await all_at("the sled stands")
 
 func things_there() -> Array:
 	var all: Array = a.loose.things.keys()
