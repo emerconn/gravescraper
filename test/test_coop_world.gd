@@ -560,12 +560,17 @@ func let_go() -> void:
 
 # A fight leaves hardly any zombies, and then there's nothing to compare: waits for more zombies, and hurts the zombies.
 func more_come() -> void:
-	check(await until(func() -> bool: return a.coop.roll.size() >= 6, 16), "more zombies come for everybody (%d)" % a.coop.roll.size())
+	check(await until(func() -> bool: return a.coop.roll.size() >= 6, 16), "more zombies come for everybody (%d, %s)" % [a.coop.roll.size(), game_now()])
 	await havoc(0.4)
 
 func fight() -> void:
 	await in_order([1, 2, 0]) # TWO is here first, and leads, unless the line of TWO breaks on a busy machine
 	await enter_room()
+	var heals := func() -> void: # all the time, also while a player waits for the others: on a busy machine the zombies killed all three meanwhile, the run was over, and no more zombies came
+		while is_instance_valid(a) and a.player:
+			a.player.health = 100
+			await wait(0.1)
+	heals.call()
 	await wait(1) # for the state of the game
 	await all_at("in")
 	var first: bool = a.coop.leads()

@@ -179,6 +179,11 @@ func noted(by: int, at: String) -> Dictionary:
 		await process_frame
 	return {}
 
+# Why no zombie comes, in one line.
+func game_now() -> String:
+	var p = a.player
+	return "leads %s, %d to come, %d here, timer %.1f, mood \"%s\", thrown off \"%s\", next %s, over %s, alone %s, player at %s, health %d, down %s, last \"%s\", fall \"%s\", edge \"%s\"" % [a.coop.leads(), a.to_spawn, a.alive, a.timer, a.rush.mood, a.debt.phase, a.next != null, a.over, a.coop.waiting or a.coop.ahead, p.position.snappedf(0.1), p.health, p.down, p.last.how, p.fall.how, p.edge.how]
+
 func wait(secs: float) -> void:
 	await create_timer(secs).timeout
 
