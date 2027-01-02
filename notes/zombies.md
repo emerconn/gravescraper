@@ -44,6 +44,8 @@ Other notes: [wounds](wounds.md) (losing parts, blades, blood, organs), [thrown]
 - **Near and far** (`CLOSE`, `shamble`): only within `CLOSE` of the player do the feet stay put. Further off zombies walk the cheap way, every second or third step, because a crowd is 30 and more. Keep that split, and measure after a change.
 - **No two zombies walk alike**: `lame`, `stiff`, `broken` (neck), `jerky`, `sway`, `carry`. Zombies hurry, dawdle and stop to listen (`be_moody`) without being slower on the whole.
 - **In a crowd** (`jostle`): zombies knock shoulders and turn sideways to get past other zombies. Zombies trip over bodies and find the balance again (`stumble_on`), and feel along walls (`wall_at`).
+- **Dead stops** (`unsticks` in `ways.gd`, called in each step of every enemy and of the player; 2027-01-02): where the floor meets the end of a railing or a fence, Godot (`floor_block_on_wall`) now and then stops a body dead and puts the body back. The next step begins at the same place to the last digit, and the same thing happens again, for ever. One walker of 600 stood there for good, and the player in one pass of 1500. After a dead stop the next step slides freely.
+- **Nobody climbs over the edge into a thing** (`is_taken` in `ways.gd`): an enemy landed inside a stand that isn't on the map.
 - **Crawlers** (`crawl`) prop up on the arms and haul: the hand stays planted while the body lurches past the hand. Lying flat with waving arms looks like swimming. Crawlers should be common: legs are shot off, some zombies that should have died lose the legs instead (`clings_on`), and some rise without legs (`LEGLESS` in `arena.gd`).
 
 ## Which zombies come, and zombies that lost the player

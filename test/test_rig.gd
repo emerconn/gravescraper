@@ -5,7 +5,9 @@ extends "res://test/test_fps.gd"
 func _initialize() -> void:
 	match Array(OS.get_cmdline_user_args()):
 		["rig"]: await rigs()
-		["rig2"]: await under_walkways()
+		["rig2"]:
+			await under_walkways()
+			await no_jams()
 		["railings"]: await railings()
 		_: check(false, "pass rig or rig2 or railings after --")
 	await finish()
@@ -656,3 +658,78 @@ func under_walkways() -> void:
 	await frames(120)
 	check(get_nodes_in_group("crows").is_empty() and a.is_cleared(), "the player can shoot all the crows from under there, and the floor is over (%d shots)" % shots)
 	a.free()
+
+# Nobody stands still for good on a rig: a crawler gets out from under a ramp, and a walker gets past the end of a railing. Both jams were rare, and one enemy of a crowd stood there until the
+# player came (2027-01-02).
+func no_jams() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	var never := []
+	var many := 0
+	for here: Array in [[861501, 3], [2477, 3], [905298, 16]]:
+		a.tower_seed = here[0]
+		a.go_to_floor(here[1])
+		a.timer = INF
+		a.alive = 100
+		await frames(10)
+		p.set_physics_process(false)
+		for r: Dictionary in a.rig.rig.ramps:
+			if r.level == 0: # nobody gets under a ramp down a shaft
+				continue
+			var c: Vector2i = r.top + r.way * 2
+			var at: Vector3 = a.cell_center(c.x, c.y) + Vector3.UP * (a.floor_y(here[1]) + 0.02) - Vector3(r.way.x, 0, r.way.y) * 0.3
+			var foot: Vector2i = r.top + r.way * 5 # the player stands beyond the low end
+			p.position = a.cell_center(foot.x, foot.y) + Vector3.UP * (a.floor_y(here[1]) + 0.05)
+			var e = a.make_enemy("walker")
+			e.position = at
+			a.game.add_child(e)
+			a.Wounds.start_legless(e)
+			e.rising = 0
+			e.position = at
+			e.rotation.y = atan2(-r.way.x, -r.way.y)
+			e.attack = 999
+			many += 1
+			for k in 60 * 8:
+				await physics_frame
+				if a.cell_of(e.position) != c and a.cell_of(e.position) != r.top + r.way:
+					break
+			if a.cell_of(e.position) in [c, r.top + r.way]:
+				never.append([here, r.top, e.position, e.route.slice(0, 3)])
+			e.free()
+	check(many > 5 and never.is_empty(), "a crawler gets out from under every ramp (%d) %s" % [many, never.slice(0, 3)])
+	# The end of an invisible fence on a walkway: thousands of ways past, as the engine moves a body, because only one in hundreds stood still
+	a.tower_seed = 861501
+	a.go_to_floor(3)
+	a.timer = INF
+	a.alive = 100
+	await frames(10)
+	var ground: float = a.floor_y(3) + a.rig.HIGH
+	for kind: String in ["walker", "player"]:
+		var e: CharacterBody3D = p if kind == "player" else dummy(a, Vector3(23, ground, 5))
+		e.set_physics_process(false)
+		await physics_frame
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 7
+		var still := {false: 0, true: 0}
+		for cured: bool in [false, true]:
+			for k in 2000:
+				e.position = Vector3(dice.randf_range(22.47, 22.6), ground + 0.0009, dice.randf_range(5.05, 5.9))
+				e.velocity = Vector3.ZERO
+				e.floor_block_on_wall = true
+				var stands := 0
+				for n in 240:
+					var way := (Vector3(21, 0, 5) - e.position) * Vector3(1, 0, 1)
+					if way.length() < 0.7 or stands > 40:
+						break
+					if cured:
+						a.Ways.unsticks(e)
+					var want := way.normalized() * (2.1 if e != p else 5.0)
+					var was := e.position
+					e.velocity = Vector3(move_toward(e.velocity.x, want.x, 0.2167 if e != p else 0.7), e.velocity.y - 0.3, move_toward(e.velocity.z, want.z, 0.2167 if e != p else 0.7))
+					e.move_and_slide()
+					stands = stands + 1 if e.position.distance_to(was) < 0.0002 else 0
+				still[cured] += int(stands > 40)
+		check(still[true] == 0, "the %s never stands still for good at the end of a railing (%d of 2000, and %d without the cure)" % [kind, still[true], still[false]])
+	a.free()
+	await frames(2)

@@ -12,6 +12,12 @@ var arena: Arena
 func _init(from: Arena) -> void:
 	arena = from
 
+# For every body that walks, once in each step. Now and then the engine stops a body dead where the floor meets the end of a railing, and puts the body back: the next step begins at the very same
+# place, and the same thing happens again, for ever. One walker of 600 stood still for good there, and the player in one pass of 1500. After such a dead stop the next step may slide along the wall. Not along
+# anything that slants, or the body would climb.
+static func unsticks(body: CharacterBody3D) -> void:
+	body.floor_block_on_wall = body.velocity.x != 0 or body.velocity.z != 0 or not body.is_on_wall() or absf(body.get_wall_normal().y) > 0.1
+
 # Which way to fall for a body or item lying over the edge of the floor. Zero if the body or item lies on the floor.
 func off_edge(p: Vector3) -> Vector3:
 	var at := arena.cell_of(p)
@@ -147,6 +153,10 @@ func way_back() -> Vector3:
 		return pick_grave()
 	return by_way(all, arena.player.position).slice(0, 3).pick_random() + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.2, 0.2))
 
+# Whether something stands in that cell that isn't on the map: a stand, a coffin, a boiler. Nobody climbs over the edge into such a thing.
+func is_taken(at: Vector2i) -> bool:
+	return at in arena.dear or arena.grid.is_in_boundsv(at) and arena.grid.is_point_solid(at)
+
 # A place at the edge of the roof where an enemy can climb over: [where the enemy comes down, which way is out], or null.
 # side: the side a player leans out over, who'll get to see the enemy there.
 func way_over(near_to: Vector3, side := Vector3.ZERO) -> Variant:
@@ -156,7 +166,7 @@ func way_over(near_to: Vector3, side := Vector3.ZERO) -> Variant:
 		if far > 6 and far < 22 and not side:
 			found.append([w.at, w.out])
 	for at: Vector2i in arena.map:
-		if arena.map[at] != "." or Floors.kept_clear(at, arena.wave):
+		if arena.map[at] != "." or Floors.kept_clear(at, arena.wave) or is_taken(at):
 			continue
 		var here := arena.cell_center(at.x, at.y) + Vector3.UP * Arena.floor_y(arena.wave)
 		var far := Vector2(here.x - near_to.x, here.z - near_to.z).length()

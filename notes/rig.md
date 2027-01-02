@@ -38,6 +38,8 @@ paths:
 - **Nobody walks off a walkway** (`keeps_on`, asked by `drive`): the railings have gaps, and a crowd pushed enemies through the gaps, who then walked all the way round. Only an enemy whose way goes down there goes over the side, and an enemy who is shot, pushed or charges, and everybody while the tower falls.
 - **A brute leaves the route only on even floor** (`is_even`, asked by `is_open` in `brute.gd`): rays from the floor up to a walkway pass over a shaft and meet nothing.
 - **Half over the side** (`tips_over`, `point_at`): an enemy whose middle is over the side goes all the way over, and the way goes on from the floor below. A crawler is long, and once turned back to the walkway there and began again, for ever.
+- **Under a ramp** (`ways_out`, `UNDER`, 2027-01-02): a crawler is 97 cm high, and the fences beside the middle of a ramp begin one metre over the floor, so crawlers slip in. The game took such a crawler for a crawler on the ramp, and sent the crawler into the low end for good. The way out is the high end, or the side where the high end hangs over a shaft.
+- **In a cell where something stands** (`point_at`): a closed point has no way, and an enemy who had cut a corner into the cell of a stand stood there for good. The way begins at the nearest open point now.
 - **On top of a crate** (`crates`): an enemy who has fallen there gets down on a side without a walkway overhead, or the head stays under the steel for good.
 - **For everybody that flies**: `covers` says whether there is steel over a place, `way_up` gives the way out from under the steel, `glances` slides along the steel.
 

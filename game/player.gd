@@ -308,6 +308,7 @@ func _physics_process(delta: float) -> void:
 	if arena.arrival and arena.arrival.carries(): # the player hangs under a helicopter
 		arena.arrival.drive(delta)
 		return
+	Arena.Ways.unsticks(self)
 	holds.step()
 	tiny.step(delta)
 	if suit: # the iron coffin moves the player

@@ -13,6 +13,7 @@ const HIGH := 3.0 # from one level to the next. Everybody but a boss fits under 
 const THICK := 0.12
 const LONG := 3 # cells a ramp takes
 const RAIL := 1.05
+const UNDER := 0.9 # metres below the middle of a ramp's cell: an enemy there isn't on the ramp but under the ramp. Only a crawler gets in so far
 const KEEPS := 0.55 # metres an enemy who walks up there keeps from a side without a railing
 const STEEL := ["4a5056", "3c4146", "565d64"]
 const YELLOW := "c8941c"
@@ -34,7 +35,7 @@ var ids := {} # Vector3i(x, level, y): the point at that place
 var low: Array[int] = [] # the points under the upper end of a ramp, where big enemies don't fit
 var slopes := {} # cell: the points of ramps there, as [point, height]
 var crates := {} # cell: the point on top of the crate there, for enemies who have fallen onto the crate
-var ways_out := {} # and from under the high end of a ramp, which has a fence on both sides: to there
+var ways_out := {} # and from under a ramp: places to get out to, the best first. By the high end, or, where that end hangs over a shaft, to the side, where the fence leaves a gap over the floor
 var boxes := []
 var lower := [] # the same, for what hangs below the floor
 var rails := {} # the sides of walkways that have a railing, as [cell, way], while the railings are built
@@ -234,7 +235,7 @@ func setup(from: Node3D, floor_number: int, look: Dictionary, b: Arena.Mason.Sit
 			if c not in slopes:
 				slopes[c] = []
 			slopes[c].append([id, high])
-			ways_out[c] = Vector3i(r.top.x, r.level - 1, r.top.y)
+			ways_out[c] = [Vector3i(r.top.x, r.level - 1, r.top.y), Vector3i(c.x + r.way.y, r.level - 1, c.y + r.way.x), Vector3i(c.x - r.way.y, r.level - 1, c.y - r.way.x)]
 			last = id
 		var foot: Vector2i = r.top + r.way * (LONG + 1)
 		nav.connect_points(last, ids[Vector3i(foot.x, r.level - 1, foot.y)])
@@ -293,18 +294,19 @@ func point_at(p: Vector3) -> int:
 			least = off
 			best = ids[Vector3i(at.x, level, at.y)]
 	for s: Array in slopes.get(at, []):
-		if absf(local.y - s[1]) < least:
+		if absf(local.y - s[1]) < least and local.y - s[1] > -UNDER:
 			least = absf(local.y - s[1])
 			best = s[0]
 	if at in crates and absf(local.y - Arena.CRATE_H) < least:
 		least = absf(local.y - Arena.CRATE_H)
 		best = crates[at]
-	if best < 0 and ways_out.get(at) in ids:
-		return ids[ways_out[at]]
+	for out: Vector3i in ways_out.get(at, []) if best < 0 else []:
+		if out in ids and not nav.is_point_disabled(ids[out]):
+			return ids[out]
 	var below: int = ids.get(Vector3i(at.x, 0, at.y), -1) if best < 0 and absf(local.y - HIGH) < 1 else -1
 	if below >= 0 and not nav.is_point_disabled(below): # half over the side of a walkway, on the way down. Else a crawler turned back there, and began again, for ever
 		return below
-	return best if best >= 0 else nav.get_closest_point(local)
+	return best if best >= 0 and not nav.is_point_disabled(best) else nav.get_closest_point(local) # an enemy who cut a corner into a cell with a stand, a valve or a boiler had no way at all, and stood there
 
 func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
 	var all: Array[Vector2i] = []

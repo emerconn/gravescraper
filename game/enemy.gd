@@ -914,6 +914,7 @@ func is_head(at: Vector3) -> bool:
 	return not crawling and at.y - global_position.y > HEAD_Y * size
 
 func _physics_process(delta: float) -> void:
+	Arena.Ways.unsticks(self)
 	if chief:
 		chief.step(delta)
 	if goes_down:

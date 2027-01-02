@@ -49,6 +49,7 @@ Which suite checks what is in [suites](suites.md). Pictures and frame rates are 
 - **Shooting at a zombie on the wall:** `aim` takes a player who leans out back in. Stand right over the zombie and look a little past straight down, as `debts` does. A body that goes over the edge takes along any zombie that hangs there.
 - **Go after the enemy** (`goes_after`): a shotgun throws a gargoyle 20 metres away or behind a wall, and from there not one of 60 shots kills.
 - **Every loop that waits needs an end.**
+- **A jam that comes once in hundreds of passes** is quick to find without the game's steps: call `move_and_slide` in a loop from thousands of random places (`no_jams` in `test_rig.gd`, seconds for 8,000 passes), and count who stands still.
 - **Measure free room with the body** (`test_move`), not with rays: rays look over a low ledge, where the bot got stuck.
 - **In `carry`** a horizontal scythe cut can take just the legs: check that the crawler still has the warhead before the kill. Clear loose arms before checking F and V on the dropped shell: a club in reach takes F.
 

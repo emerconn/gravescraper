@@ -572,7 +572,7 @@ func gather(reach := FAR) -> Array[Dictionary]:
 		return found
 	var decks: Dictionary = arena.rig.rig.decks if arena.rig else {}
 	for at: Vector2i in arena.map:
-		if arena.map[at] != "." or Floors.kept_clear(at, arena.wave):
+		if arena.map[at] != "." or Floors.kept_clear(at, arena.wave) or arena.ways.is_taken(at):
 			continue
 		var here: Vector3 = arena.cell_center(at.x, at.y) + Vector3.UP * ground
 		var far := nearest(here, all)

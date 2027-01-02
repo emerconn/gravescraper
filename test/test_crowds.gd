@@ -292,9 +292,10 @@ func sends(goal: Vector3) -> Array:
 	p.velocity = Vector3.ZERO
 	p.position = goal
 	var from: Array = a.spawns.filter(func(s: Vector3) -> bool: return s.distance_to(goal) > 8)
-	while from.size() < MANY:
+	var graves: Array = from.duplicate() if from else a.spawns
+	while from.size() < MANY: # beside a grave, never beside a place at the edge: there the enemy began inside the parapet, and stood there for good
 		var edge: Variant = a.ways.way_over(a.spawns.pick_random()) if from.size() % 2 or not from else null
-		from.append(edge[0] if edge else from.pick_random() + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)))
+		from.append(edge[0] if edge else graves.pick_random() + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)))
 	return await walks(goal, from)
 
 func walks(goal: Vector3, from: Array, kinds := KINDS) -> Array:
@@ -370,9 +371,15 @@ func looks(w: Dictionary, goal: Vector3, secs: float) -> void:
 	elif secs - w.since > w.still:
 		w.still = secs - w.since
 		w.where = w.at
+		if w.still > STANDS * 2: # what holds the enemy
+			w.held = "on the way %s, goes %s, touches %s" % [e.route.slice(0, 3), e.velocity.snappedf(0.01), range(e.get_slide_collision_count()).map(func(i: int) -> String: return touched(e.get_slide_collision(i)))]
 		if (trace == w.kind or trace == "all") and w.still > 2 and w.still < 8:
 			print("TRACE %s %.2f s at %s goal %s left %.1f of %.1f route %s goes %s sees %s wall %s touches %s" % [w.kind, secs, (w.at - Vector3.UP * ground()).snappedf(0.01), (goal - Vector3.UP * ground()).snappedf(0.01), left, w.left, e.route.slice(0, 6), e.velocity.snappedf(0.01), e.sees, e.is_on_wall(),
 				range(e.get_slide_collision_count()).map(func(i: int) -> Array: return [e.get_slide_collision(i).get_collider().name, e.get_slide_collision(i).get_position().snappedf(0.01), e.get_slide_collision(i).get_normal().snappedf(0.01)])])
+
+func touched(hit: KinematicCollision3D) -> String:
+	var shape: Node3D = hit.get_collider_shape()
+	return "%s %s from %s" % [hit.get_collider().name, shape.shape.size.snappedf(0.01) if shape.shape is BoxShape3D else "slanted", hit.get_normal().snappedf(0.01)]
 
 # Where enemies stood, the worst places first.
 func places(bad: Array) -> void:
