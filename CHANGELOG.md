@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.1](https://github.com/emerconn/gravescraper/compare/v0.7.0...v0.7.1) (2027-01-02)
+
+
+### What is fixed
+
+* Enemies and the player no longer get stuck for good at the end of a railing, crawlers get out from under a ramp, and nobody climbs over the edge into something that stands there ([8295d82](https://github.com/emerconn/gravescraper/commit/8295d82ed756765c5006b8250c6b20dbd3b63425))
+* Friends always see the dead body under the boots of a player who rides on the body, also when something lies in the way ([88345b6](https://github.com/emerconn/gravescraper/commit/88345b678e3414b45feef095ba5ed9323b58ff48))
+* The night train reaches the floor at the same moment for all friends, also when a friend joins while the train is on the way ([704c448](https://github.com/emerconn/gravescraper/commit/704c448e94753d945982cd1111639bd3af365627))
+
 ## [0.7.0](https://github.com/emerconn/gravescraper/compare/v0.6.0...v0.7.0) (2027-01-01)
 
 
