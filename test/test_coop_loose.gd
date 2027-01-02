@@ -51,6 +51,14 @@ func sled_ride(ride: int) -> Array:
 		check(far and (p.position - at).length() > 5, "and slides %.1f m" % (p.position - at).length())
 	else:
 		var mate = a.coop.mates.values()[0]
+		var block := StaticBody3D.new() # something in the way, only here: the sled slides on, as on the machine of the rider
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = Vector3(3, 0.8, 0.3)
+		block.add_child(shape)
+		block.position = at + Vector3(0, 0.4, -3)
+		block.collision_layer = a.WORLD
+		a.level.add_child(block)
 		await until(func() -> bool: return mate.sled and is_instance_valid(e) and e.parts and e.parts[0].linear_velocity.length() > 4, 3)
 		var well := 0.0 # seconds since the machine last stood still. After that the friend is in the new place at once, and the body needs a moment
 		while off.size() < 30 and mate.sled and is_instance_valid(e) and e.parts and e.parts[0].linear_velocity.length() > 4: # after the ride the body goes on alone
@@ -60,6 +68,7 @@ func sled_ride(ride: int) -> Array:
 				off.append(((mate.global_position - e.parts[0].global_position) * Vector3(1, 0, 1)).length())
 		off.sort()
 		check(await until(func() -> bool: return a.pools.wet.size() > 10, 4), "and the red trail")
+		block.free()
 	await all_at("the sled stands %d" % ride)
 	await until(func() -> bool: return a.coop.roll.is_empty(), 4)
 	return off

@@ -19,6 +19,7 @@ const SLOW := 1.5 # metres a second. Any slower and the player steps off
 const CRASH := 4.6 # metres a second into a wall that end the ride. Anything less, and the body scrapes along
 const CRATE := 6.0 # and into a crate, which breaks
 const OVER := 6.8 # and into a parapet, a window or a railing at the edge of the tower: then the sled goes over the top. Any slower is a wall like all walls
+const LOST := 1.5 # metres: a body that far behind a friend who rides is put under the friend's boots at once
 const THICK := 0.16 # metres from the floor to the middle of a chest that lies there
 const WARNS := 1.1 # seconds before a wall or an edge when the tag says so
 const SEES := 1.7 # metres ahead where the floor is asked for blood. Any nearer, and the sled would feel the sled's own trail
@@ -116,11 +117,7 @@ func mounts(e: Node3D) -> void:
 	ahead = INF
 	at_edge = false
 	met.clear()
-	Ragdoll.stirs(e)
-	e.wracked = true # no cramp any more (muscles.gd): arms and legs trail behind
-	if e.sinews:
-		e.sinews.ends()
-	e.toss_time = 0
+	rests(e)
 	e.hurled = 0
 	e.impact = 0
 	var torso: RigidBody3D = e.parts[0]
@@ -140,6 +137,14 @@ func mounts(e: Node3D) -> void:
 	arena.hud.learn.call("sled")
 	if arena.coop:
 		arena.coop.net.tell("sled", [e.tag])
+
+# No cramp any more (muscles.gd), and no throw: arms and legs trail behind.
+static func rests(e: Node3D) -> void:
+	Ragdoll.stirs(e)
+	e.wracked = true
+	if e.sinews:
+		e.sinews.ends()
+	e.toss_time = 0
 
 func still() -> bool:
 	return body != null and can(body) and body.health <= 0 and me.edge.how == "" and arena.level != null
@@ -271,7 +276,14 @@ func follows(friend: Node3D, tag: int, delta: float) -> void:
 		return
 	var spine: Vector3 = e.parts[0].basis.y * FLAT
 	var along := went.normalized() if went.length() > 0.01 else spine.normalized() if spine.length() > 0.1 else Vector3.FORWARD
-	drives(e, friend.global_position + went + along * 0.1 + Vector3.UP * THICK * e.size, Basis(), along, Vector3.UP, 1.0 if e.parts[0].basis.z.y < 0 else -1.0, delta, 1.0)
+	var under: Vector3 = friend.global_position + went + along * 0.1 + Vector3.UP * THICK * e.size
+	rests(e)
+	if e.parts[0].position.distance_to(under) > LOST: # here something lies in the way, or the computer stood still: the friend slid on without the body, up to 6 m ahead
+		var off: Vector3 = under - e.parts[0].position
+		for b: RigidBody3D in e.parts:
+			b.position += off
+			b.reset_physics_interpolation()
+	drives(e, under, Basis(), along, Vector3.UP, 1.0 if e.parts[0].basis.z.y < 0 else -1.0, delta, 1.0)
 
 	arena.sounds.sled(friend, went.length() / maxf(delta, 0.001), blood_at(friend.global_position + along * SEES) if arena.level else 0.0, friend.aloft == 0 and friend.visible, delta)
 

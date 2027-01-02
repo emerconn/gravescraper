@@ -38,7 +38,7 @@ To try: `sled` in the console, then run with SHIFT and jump onto the body with S
 
 ## Friends
 
-- **Who rides which body** is the message `sled`, and every machine keeps that body under the friend's boots (`follows`). With the messages about bodies alone (`pack_bodies` in `coop.gd`) the body came 2 m behind the friend. The boots come with the friend's body.
+- **Who rides which body** is the message `sled`, and every machine keeps that body under the friend's boots (`follows`). With the messages about bodies alone (`pack_bodies` in `coop.gd`) the body came 2 m behind the friend. The boots come with the friend's body. On the friend's machine something else may lie in the way (a crate, a chair, another body), or the machine stands still for a moment: then the body stayed behind and the friend slid on alone, 2 to 6 m ahead. So a body further behind than `LOST` is put under the boots at once (2027-01-01). The suite `loose` puts a block in the way.
 
 ## Sound
 
