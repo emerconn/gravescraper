@@ -175,8 +175,8 @@ func shot_at(a, p) -> void:
 	p.shots.deal(hit, p.weapon().stats, Vector3.FORWARD, 20)
 	var lost: float = (life - e.feud.life) / e.feud.LIFE
 	check(absf(lost - 0.5 * 20 / foe.max_health) < 0.02 and e.health > 0, "a shot takes half as much from a friendly zombie as from an enemy (%.2f, %.2f)" % [lost, 20.0 / foe.max_health])
-	var seen: Dictionary = a.ray(e.middle() + Vector3(2, 0, 0), e.middle(), a.ENEMY)
-	check(seen and seen.collider == e, "and shots meet the friendly zombie")
+	var meets := func(way: Vector3) -> bool: return a.ray(e.middle() + way * 2, e.middle(), a.ENEMY).get("collider") == e
+	check([Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK].any(meets), "and shots meet the friendly zombie") # another one may stand in the way
 	var shots := 0
 	while is_instance_valid(e) and e in allies() and shots < 40:
 		shots += 1
