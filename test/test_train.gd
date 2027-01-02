@@ -81,6 +81,7 @@ func train() -> void:
 		check(line.up < 0.1 and line.bars[0].collision_layer == a.WORLD and line.hull.collision_layer == 0, "the gates are shut again")
 		a.slay_all()
 		await thrown_aside(a, line)
+		await catches_up(a)
 		var held = a.train
 		a.floor_cleared()
 		await frames(120)
@@ -92,6 +93,28 @@ func train() -> void:
 		await frames(3)
 		Floors.picked = {}
 	await holds()
+
+# A friend's computer that stood still for a moment hears once a second where the train of the player who leads is.
+func catches_up(a) -> void:
+	var T = a.train
+	T.comes(1, -9.0)
+	var passes: int = T.passes
+	T.hear([T.number, 1, T.t + 0.8])
+	var from: float = T.t
+	await frames(6)
+	check(absf(T.t - from - 0.9) < 0.02 and T.passes == passes, "a train that is late catches up, and stays the same train (%.2f s in a tenth of a second)" % (T.t - from))
+	T.hear([T.number, 1, T.t - 0.5])
+	from = T.t
+	await frames(6)
+	var waits: bool = T.t == from
+	await frames(30)
+	check(waits and absf(T.t - from - 0.1) < 0.02, "a train that is early waits (%.2f s)" % (T.t - from))
+	T.t = -1.0
+	T.hear([T.number, 1, -1.5])
+	from = T.t
+	await frames(6)
+	check(T.t > from + 0.09, "but never right before the player")
+	T.ends()
 
 # High up, where the free fall may come at any moment, the floor with the tracks never breaks away (the suite `horde` stood in a church all at once).
 func holds() -> void:

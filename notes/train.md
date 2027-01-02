@@ -28,7 +28,7 @@ An elevated railway runs through the floor (issue 84, number 17), and again and 
 
 ## A pass
 
-- **Everything comes from the clock `t`** (the list on top of `train.gd`). Only the player who leads says when a train comes, and which way (`train`). A friend who joins in the middle gets the same clock (`state`).
+- **Everything comes from the clock `t`** (the list on top of `train.gd`). Only the player who leads says when a train comes, and which way (`train`). A friend who joins in the middle gets the same clock (`state`). Once a second the leader says the clock again, and a train that is late there catches up at once (`late`): a computer that stood still while joining had the train 0.5 to 0.85 s later, which is up to 30 metres (2027-01-01).
 - **Like a deer before a car** (`dazzles`): in the last seconds everybody on the tracks stands still and stares into the headlight (`hark`), because a walker is over the tracks in two seconds. The player lures the crowd across, and counts.
 - **The train takes everybody**, the brute too: half of the enemies burst, half fly. Who walks into the side is thrown back. A boss loses a third. Every enemy pays as if the player had shot the enemy.
 - **The player loses 60 of 100** and flies aside over the tracks' edge (`leaps` in `flight.gd`). A player in stronger hands is pushed off, and the iron coffin takes the blow.

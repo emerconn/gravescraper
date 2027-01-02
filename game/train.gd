@@ -35,6 +35,7 @@ var number := 0
 var from := 0.0 # where the tracks come onto the floor, and leave the floor
 var to := 0.0
 var t := INF
+var late := 0.0 # seconds: how far the train of the player who leads is ahead of the train here
 var way := 1 # to +x or to -x
 var rests := FIRST
 var passes := 0
@@ -195,7 +196,10 @@ func _physics_process(delta: float) -> void:
 				comes(1 if randf() < 0.5 else -1)
 		return
 	var was := t
-	t += delta
+	t += maxf(delta + late, 0) # a train that is too early waits
+	late = minf(late + delta, 0)
+	if arena.coop and leads() and t < gone() and floori(t) != floori(was): # a friend's computer that stood still for a moment is behind, and the train went through the friend half a second late
+		arena.coop.net.tell("train", [number, way, t])
 	signals(was, delta)
 	moves()
 	if t > -STARES and t < 0:
@@ -210,6 +214,7 @@ func _physics_process(delta: float) -> void:
 func comes(to_way: int, at := -COMES) -> void:
 	way = to_way
 	t = at
+	late = 0.0
 	passes += 1
 	took = 0
 	met.clear()
@@ -449,6 +454,9 @@ func crowd(many: int) -> void:
 
 func hear(v: Array) -> void:
 	if Arena.Coop.fits(v, [TYPE_INT, TYPE_INT, TYPE_FLOAT]) and v[0] == number and absi(v[1]) == 1 and v[2] >= -COMES and v[2] < gone() + LEAVES:
+		if t < INF and way == v[1] and absf(v[2] - t) < 5: # the same train
+			late = v[2] - t if v[2] - t > 0.1 or v[2] - t < -0.1 and t < -STARES else 0.0 # never back once everybody sees the train
+			return
 		if t < INF:
 			ends()
 		comes(v[1], v[2])
