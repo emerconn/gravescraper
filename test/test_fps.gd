@@ -8,7 +8,7 @@ var failed := false
 
 # Making all the sounds is two thirds of what a suite costs a processor, and all the suites on a machine wait for each other. So only the suites
 # that check sounds make sounds. For the rest each sound is a second of nothing: the game plays, stops and counts the empty sound as ever.
-const HEARS := ["noises", "threads", "mech"]
+const HEARS := ["noises", "threads"]
 func _init() -> void:
 	load("res://game/rot.gd").chance = 0.0 # the player's left hand goes bad by chance, and would do something in the middle of any other suite
 	var args := OS.get_cmdline_user_args()
@@ -28,6 +28,16 @@ func deaf() -> void:
 	sfx.setup_buses()
 	for n: String in sfx.recipes():
 		sfx.all[n] = [nothing]
+
+# In a suite that is deaf: only the sounds with such names are real. All sounds together take minutes on a busy machine.
+func hears(names: Array) -> void:
+	var sfx = load("res://game/sfx.gd")
+	sfx.bank.resize(sfx.BANDS)
+	for b in sfx.BANDS:
+		sfx.bank[b] = sfx.make_band(b)
+	var list: Dictionary = sfx.recipes()
+	for n: String in names:
+		sfx.all[n] = (list[n] if list[n] is Array else [list[n]]).map(func(r: Dictionary) -> AudioStreamWAV: return sfx.render(n, r))
 
 func finish() -> void:
 	await frames(3)

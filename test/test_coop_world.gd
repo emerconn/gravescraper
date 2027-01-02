@@ -159,7 +159,7 @@ func hosts() -> void:
 		one.dial()
 		check(await lines_until(others, func() -> bool: return one.is_in() and one.here.size() == 4, 5) and one.me == place and others[1].here.size() == 4, "also when the room hasn't noticed yet")
 		old.close()
-		for k in Host.RATE * Wire.SILENT + 20: # far too many messages at once
+		for k in Host.RATE * Wire.SILENT * 2: # far too many messages at once. Only some too many, and a host who reads slowly has allowed some more by then
 			others[1].line.say(PackedByteArray([255, 0, 0, 0, 0, 0]))
 		check(await lines_until(others, func() -> bool: return others[1].lost >= 0, 5), "a player who floods the room is out")
 		for k in 50:

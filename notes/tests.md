@@ -31,6 +31,7 @@ Which suite checks what is in [suites](suites.md). Pictures and frame rates are 
 
 - **`ONCE, so X runs again`:** zombies are random, so only a second failure counts. Make the named test less strict, or fix what the test found.
 - **Why suites turned red by chance** (all red runs of two days, 2027-01-01): one body shot in four that would kill only takes the legs (`CLING`), so an enemy that has to die of a shot in a test gets `crawling = true`. An enemy right beside the player is in the way, gets torn apart by the iron coffin, or is a summoner that attacks instead of casting: put player and enemy back in place right before the check. Enemies of a tide hang at the edge before the tide comes, so count `to_spawn` and `alive` together.
+- **Five suites with friends at once on a GitHub machine** (`scripts/test.sh`), never more: with seven the games stood still for moments, and 9 of 20 runs had a chance failure in `loose`, `hosts` or `faces`. With five, 2 of 145 suites had one (2027-01-01).
 - **With friends, every machine looks at the same moment:** first `all_at`, then write the number down. What one machine sets (`to_spawn`) the other machine may overwrite with a message that was still on the way, so set the number once more when all clocks stand (`empty_floor`).
 - **`SCRIPT ERROR` fails at once:** the tests go on after the error, but the real app may crash there.
 - **`FAIL X hangs`:** no end after 300 seconds on GitHub, 900 in Docker. The log also says after which check, and in which line (`GDScript backtrace`).
@@ -41,7 +42,7 @@ Which suite checks what is in [suites](suites.md). Pictures and frame rates are 
 
 - **A new suite needs two places:** the function in a test script, and `<script>:<suite>` on one line of `test/suites.txt`, the list that `scripts/test.sh` and GitHub both read. Add a row to the table below.
 - **No suite takes longer than about a minute** (`TOOK`), because all wait for the longest. The 16 machines are full (four cores each, `test/suites.txt`), so only cheaper suites make a run faster. Cut a long suite in pieces, each with a separate game (`on_the_range`).
-- **Suites are deaf** (`_init` in `test_fps.gd`): every sound is a second of silence, which the game plays, stops and counts as ever, because making sounds was two thirds of the cost. `HEARS` lists the suites with real sounds, and a script that isn't called `test_…gd` always has real sounds.
+- **Suites are deaf** (`_init` in `test_fps.gd`): every sound is a second of silence, which the game plays, stops and counts as ever, because making sounds was two thirds of the cost. `HEARS` lists the suites with real sounds, `hears([...])` makes single sounds real in a deaf suite (all 1,500 take minutes on a busy machine), and a script that isn't called `test_…gd` always has real sounds.
 - **On a busy machine the game is slower than the clock**, because a frame counts for 67 ms at most, and bodies and fires last longer than a `wait` thinks. Wait by the clock, never by a number of frames. A late friend waits for a file of the first player, never for seconds.
 - **Other threads do nothing in suites** except in `threads`, because suites count frames.
 - **Ask `is_instance_valid` first** about every enemy that may be gone: calling a freed object kills even the debug engine.

@@ -180,6 +180,7 @@ func hold() -> void:
 	b.begins()
 	b.t = b.SLAMS - 0.1
 	p.position = b.middle() - b.out * 12 + Vector3.UP * 0.05
+	a.carriers.came = true # no warhead: a shot carrier is a KABOOM now and then, and a KABOOM ends the holding
 	var most := 0
 	for i in 60 * 100:
 		await physics_frame

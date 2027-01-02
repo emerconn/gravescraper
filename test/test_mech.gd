@@ -38,8 +38,7 @@ func toys() -> void:
 	for k in 9:
 		all.append(dummy(a, Vector3(12 + k * 1.6, 0, 12 + k % 3 * 2.0)))
 	var brute_one = dummy(a, Vector3(18, 0, 10), "brute")
-	while not ["beam", "gears", "firefront", "vortex"].all(func(n: String) -> bool: return n in a.Sfx.all): # still being made
-		await process_frame
+	hears(["beam", "gears", "firefront", "vortex"])
 	kit.have[0] = "pit"
 	await press.call("kit1")
 	while kit.how:
@@ -132,10 +131,7 @@ func iron_coffin() -> void:
 	a.alive = 50
 	stand_at(a, p, Vector3(18, 0, 24))
 	var blows := ["hammer_blow", "hammer_drive", "hammer_crush"]
-	var deadline := Time.get_ticks_msec() + 90000
-	while (a.Sfx.all.is_empty() or a.Sfx.pending > 0) and Time.get_ticks_msec() < deadline:
-		await process_frame
-		OS.delay_msec(10)
+	hears(blows)
 	var previous := -INF
 	for cue: String in blows:
 		check(a.Sfx.all.get(cue, []).size() == 3 and cue in a.sounds.Mixer.BLOWS, "three takes on the blows bus for " + cue)

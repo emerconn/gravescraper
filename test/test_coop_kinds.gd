@@ -131,7 +131,7 @@ func kinds() -> void:
 	await until(func() -> bool:
 		most[0] = maxi(most[0], a.coop.roll.values().map(func(e) -> int: return e.revivals.size() if e.kind == "necromancer" else 0).max() if a.coop.roll else 0)
 		return a.coop.roll.size() > 1, 16)
-	var fate: Array = ["freed"] if who == 0 and not is_instance_valid(necro) else [necro.health, necro.position, necro.whose, necro.casting] if who == 0 else [] # the necromancer was gone twice in 30 runs, and nobody knows why
+	var fate: Array = ["freed"] if who == 0 and not is_instance_valid(necro) else [necro.health, necro.position, necro.whose, necro.casting, "attack %.1f, fierce %.1f, reeling %.1f, staff %s, %d bodies to raise of %d" % [necro.attack, necro.fierce, necro.reeling, not necro.unarmed(), necro.subjects().size(), get_node_count_in_group("bodies")], p.position, a.coop.mates.values().map(func(m: Node3D) -> Vector3: return m.position)] if who == 0 else []
 	check(most[0] > 0, "bodies come together for everybody (%d at once) %s" % [most[0], fate])
 	check(a.coop.roll.size() > 1, "and get up (%d)" % (a.coop.roll.size() - 1))
 	await wait(1.5)

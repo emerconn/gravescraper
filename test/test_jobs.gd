@@ -481,11 +481,12 @@ func plays_skulls(a: Node3D, p: Node3D, job: Node3D) -> void:
 			await physics_frame
 			if p.grabs.what == "thing" and a.loose.finds(p, 1.9) == b:
 				break
+		var before := "F takes '%s', the hands hold %s, near is %s, %s" % [p.grabs.what, p.holds.on.keys(), a.loose.finds(p, 1.9), p.edge.how]
 		Input.action_press("use")
 		await frames(2)
 		Input.action_release("use")
 		await frames(30)
-		check(p.lug.kind == job.KIND, "the left hand takes skull %d (%s)" % [i, "%s, on '%s'" % [b.global_position - p.position, a.map.get(a.cell_of(b.global_position), " ")] if is_instance_valid(b) else "gone"])
+		check(p.lug.kind == job.KIND, "the left hand takes skull %d (%s)" % [i, "%s, on '%s', before: %s, now: the hands hold %s, '%s'" % [b.global_position - p.position, a.map.get(a.cell_of(b.global_position), " "), before, p.holds.on.keys(), p.lug.kind] if is_instance_valid(b) else "gone"])
 		var there: Vector3 = job.hole(i)
 		var out: Vector3 = job.wall.global_basis.z
 		stands_before(p, there, Vector3(there.x, job.global_position.y + 0.05, there.z) + out * (1.3 if i != 1 else 2.6))
