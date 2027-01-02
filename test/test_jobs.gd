@@ -592,9 +592,11 @@ func plays_scaffold(a: Node3D, p: Node3D, job: Node3D) -> void:
 	print("  a step of the fall takes %d us for %d poles and planks" % [(Time.get_ticks_usec() - since) / 20, job.parts.size()])
 	p.god = false
 	p.health = 100
+	p.velocity = Vector3.ZERO
+	p.position = job.to_global(job.foot) + job.falls * 5 + job.along * 2 + Vector3.UP * 0.05 # the blast pushes the player out of the way now and then
 	while job.t < job.FALLS + 0.6:
 		await physics_frame
-	check(p.health < 100 and p.health > 0, "the steel hurts the player, and never kills the player (%d)" % p.health)
+	check(p.health < 100 and p.health > 0, "the steel hurts the player, and never kills the player (%d, at %s)" % [p.health, p.position - job.to_global(job.foot)])
 	p.god = true
 	await frames(60)
 	check((not is_instance_valid(e) or e.health <= 0) and is_instance_valid(far) and far.health > 0, "the scaffold kills who stands below (%s), and nobody else (%s)" % [e.health if is_instance_valid(e) else 0, far.health if is_instance_valid(far) else "gone"])

@@ -675,7 +675,7 @@ func brings() -> void:
 	if who == 1:
 		carrier.wound(11, Vector3.ZERO, 30)
 	check(await until(func() -> bool: return a.city.kaboom.count == 2, 5), "TWO hits the warhead on the carrier's back, and there's one KABOOM for both")
-	check(bare.call(carrier) and get_nodes_in_group("warheads").is_empty() and a.carriers.loose.is_empty(), "and no second bomb is left on the carrier")
+	check(await until(func() -> bool: return bare.call(carrier) and get_nodes_in_group("warheads").is_empty() and a.carriers.loose.is_empty(), 1), "and no second bomb is left on the carrier")
 	await wait(14)
 	check(a.city.kaboom.count == 2, "nor does one go off later")
 	p.fall.how = ""

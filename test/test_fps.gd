@@ -30,7 +30,7 @@ func deaf() -> void:
 		sfx.all[n] = [nothing]
 
 # In a suite that is deaf: only the sounds with such names are real. All sounds together take minutes on a busy machine.
-func hears(names: Array) -> void:
+func makes_real(names: Array) -> void:
 	var sfx = load("res://game/sfx.gd")
 	sfx.bank.resize(sfx.BANDS)
 	for b in sfx.BANDS:
