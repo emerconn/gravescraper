@@ -104,11 +104,14 @@ func whole(script: String) -> void:
 		a.waking = 0
 		job.quarter = 9
 		job.alone = -1e6 if script not in ["railway", "applause"] else 0.0 # the horn and the audience need enemies
-		for k in 40: # an enemy of the crowds may have the player in hand, or on the floor
+		for k in 40: # an enemy of the crowds may have the player in hand, or on the floor, or has thrown the player over the edge: a player who still hung there wasn't hurt by the scaffold
 			await physics_frame
 			if k % 10 == 0:
 				a.slay_all()
 				p.last.stops()
+				if p.edge.how:
+					p.edge.ends()
+		p.position = Vector3(p.position.x, a.floor_y(n) + 0.05, p.position.z)
 		await call("plays_" + script, a, p, job)
 		check(job.done, "the player does the objective in %.0f s" % ((Engine.get_physics_frames() - secs) / 60.0))
 		for k in 60 * 90: # the crane alone takes half a minute to put the floor back
@@ -593,10 +596,10 @@ func plays_scaffold(a: Node3D, p: Node3D, job: Node3D) -> void:
 	p.god = false
 	p.health = 100
 	p.velocity = Vector3.ZERO
-	p.position = job.to_global(job.foot) + job.falls * 5 + job.along * 2 + Vector3.UP * 0.05 # the blast pushes the player out of the way now and then
+	p.position = job.to_global(job.foot) + job.falls * 5 + job.along * 2 + Vector3.UP * 0.05
 	while job.t < job.FALLS + 0.6:
 		await physics_frame
-	check(p.health < 100 and p.health > 0, "the steel hurts the player, and never kills the player (%d, at %s)" % [p.health, p.position - job.to_global(job.foot)])
+	check(p.health < 100 and p.health > 0, "the steel hurts the player, and never kills the player (%d, at %s, held by %s)" % [p.health, p.position - job.to_global(job.foot), p.holds.on.keys()])
 	p.god = true
 	await frames(60)
 	check((not is_instance_valid(e) or e.health <= 0) and is_instance_valid(far) and far.health > 0, "the scaffold kills who stands below (%s), and nobody else (%s)" % [e.health if is_instance_valid(e) else 0, far.health if is_instance_valid(far) else "gone"])
